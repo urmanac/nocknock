@@ -24,9 +24,10 @@ import { LiteCollectibleLines } from './CollectibleEarnings';
 import { lpFeeReasonOfDetail } from '../rewards';
 import {
   connectWallet,
-  connectedAccount,
   disconnectWallet,
   getProvider,
+  pairedAccount,
+  subscribePairedAccount,
   sendClaimTransaction,
   walletConnectConfigured,
 } from '../walletconnect';
@@ -72,28 +73,23 @@ function shortAddr(a: string | undefined): string {
 }
 
 export function WalletConnectBadge() {
-  const [account, setAccount] = React.useState<string | undefined>(undefined);
+  // The account comes from the page's one pairing (walletSession.ts), so a pairing made
+  // by the sign-in bar, or ended in the wallet app, shows here without a reload.
+  const account = React.useSyncExternalStore(subscribePairedAccount, pairedAccount, () => undefined);
   const [busy, setBusy] = React.useState(false);
   const [hint, setHint] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     if (!walletConnectConfigured()) return;
-    let cancelled = false;
-    getProvider()
-      .then((p) => {
-        if (!cancelled) setAccount(connectedAccount(p));
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
+    // Resume a stored pairing; a failure here is shown when PAIR is pressed.
+    getProvider().catch(() => {});
   }, []);
 
   const connect = async () => {
     setBusy(true);
     setHint(null);
     try {
-      setAccount(await connectWallet());
+      await connectWallet();
     } catch (e) {
       setHint(e instanceof Error ? e.message : String(e));
     } finally {
@@ -104,8 +100,8 @@ export function WalletConnectBadge() {
   const disconnect = async () => {
     setBusy(true);
     try {
+      setHint(null);
       await disconnectWallet();
-      setAccount(undefined);
     } catch (e) {
       setHint(e instanceof Error ? e.message : String(e));
     } finally {

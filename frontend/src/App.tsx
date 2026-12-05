@@ -5,6 +5,7 @@ import { AverageCostPanel, COST_PANEL_TITLE } from './components/AverageCostPane
 import { LitePhoneSetup, LiteStatusCard } from './components/LitePhoneCards';
 import { NotificationTestPanel } from './components/NotificationTestPanel';
 import { createRoot } from 'react-dom/client';
+import { reloadOnStaleBuild } from './staleBuild';
 import {
   AreaChart,
   Area,
@@ -1302,6 +1303,14 @@ class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { has
 }
 
 // Bootstrap
+// A tab left open across a deploy reloads itself once when a file of its build is gone.
+reloadOnStaleBuild({
+  addEventListener: (type, listener) => window.addEventListener(type, listener as EventListener),
+  storage: (() => { try { return window.sessionStorage; } catch { return null; } })(),
+  reload: () => window.location.reload(),
+  now: () => Date.now(),
+});
+
 const root = createRoot(document.getElementById('root')!);
 root.render(
   <React.StrictMode>

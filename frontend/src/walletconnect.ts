@@ -11,17 +11,18 @@
  * explicit setup hint — everything else in the dashboard keeps working.
  */
 import { EthereumProvider } from '@walletconnect/ethereum-provider';
+import { createWalletSession } from './walletSession';
 
 type EthereumProviderInstance = InstanceType<typeof EthereumProvider>;
 
 const PROJECT_ID: string = import.meta.env.VITE_WALLETCONNECT_PROJECT_ID || '';
 const BASE_CHAIN_ID = 8453; // Base mainnet
 
-let providerPromise: Promise<EthereumProviderInstance> | null = null;
-
 export const walletConnectConfigured = (): boolean => PROJECT_ID.trim().length > 0;
 
-export function getProvider(): Promise<EthereumProviderInstance> {
+// One pairing for the whole page (walletSession.ts): the provider is made again after an
+// unpair or a failed start-up, and every surface reads the same account.
+const session = createWalletSession<EthereumProviderInstance>(() => {
   if (!walletConnectConfigured()) {
     return Promise.reject(
       new Error(
@@ -29,40 +30,31 @@ export function getProvider(): Promise<EthereumProviderInstance> {
       ),
     );
   }
-  if (!providerPromise) {
-    providerPromise = EthereumProvider.init({
-      projectId: PROJECT_ID.trim(),
-      chains: [BASE_CHAIN_ID],
-      showQrModal: true,
-      metadata: {
-        name: 'NockNock',
-        description: 'Sovereign Asset State Room - Golden Path execution',
-        url: typeof window !== 'undefined' ? window.location.origin : 'https://nocknock.xyz',
-        // Shown by the wallet app when it asks to pair (#89). Same origin as the dashboard.
-        icons: typeof window !== 'undefined' ? [`${window.location.origin}/icons/icon-192.png`] : [],
-      },
-    });
-  }
-  return providerPromise;
-}
+  return EthereumProvider.init({
+    projectId: PROJECT_ID.trim(),
+    chains: [BASE_CHAIN_ID],
+    showQrModal: true,
+    metadata: {
+      name: 'NockNock',
+      description: 'Sovereign Asset State Room - Golden Path execution',
+      url: typeof window !== 'undefined' ? window.location.origin : 'https://nocknock.xyz',
+      // Shown by the wallet app when it asks to pair (#89). Same origin as the dashboard.
+      icons: typeof window !== 'undefined' ? [`${window.location.origin}/icons/icon-192.png`] : [],
+    },
+  });
+});
+
+export const getProvider = (): Promise<EthereumProviderInstance> => session.getProvider();
 
 /** Pair (or resume) a session; resolves with the connected account. */
-export async function connectWallet(): Promise<string> {
-  const provider = await getProvider();
-  if (!provider.session) {
-    await provider.connect();
-  }
-  const account: string | undefined = provider.accounts?.[0];
-  if (!account) throw new Error('WalletConnect session has no account');
-  return account;
-}
+export const connectWallet = (): Promise<string> => session.connect();
 
-export async function disconnectWallet(): Promise<void> {
-  const provider = await getProvider();
-  if (provider.session) {
-    await provider.disconnect();
-  }
-}
+/** End the pairing; the next PAIR starts from a new provider. */
+export const disconnectWallet = (): Promise<void> => session.disconnect();
+
+/** The paired account as every surface of the page sees it, and its change feed. */
+export const pairedAccount = (): string | undefined => session.account();
+export const subscribePairedAccount = (listener: () => void): (() => void) => session.subscribe(listener);
 
 export function connectedAccount(provider: EthereumProviderInstance): string | undefined {
   return provider.accounts?.[0];

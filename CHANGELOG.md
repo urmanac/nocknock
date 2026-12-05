@@ -119,6 +119,25 @@ WETH/NOCK bet card is new.
 - Snapshot spec 2.12.0 (additive): `derived_metrics.bet_suggestion` (left out of the state
   hash) and `Position.role: "bet"`. With `nock_bets` unset no byte of the snapshot changes.
 
+### Fixed
+
+- **A phone that had the page before a deploy showed nothing until a full refresh.**
+  There is no service worker; the cause was the web server. `index.html` went out with no
+  `Cache-Control`, so a browser could reuse an old copy, and a request for a script that
+  no longer existed was answered with the page's HTML and a 200 (both read from the
+  deployed dashboard on 2026-12-05). `frontend/nginx.conf` now sends `no-cache` with the
+  page, keeps the hashed files under `/assets/` for good, and answers a missing one
+  with a 404. Checked in a local nginx container. A page left open across a deploy also
+  reloads itself once when a file of its build is gone (`staleBuild.ts`), at most once a
+  minute.
+- **Unpair then pair needed a page reload.** The page kept one WalletConnect provider for
+  its whole life, including one that had been disconnected or had failed to start, and
+  each surface kept its own copy of the paired account. The pairing is now one shared
+  store (`walletSession.ts`): the provider is made again after an unpair, a failed start
+  is retried on the next PAIR, a pairing ended in the wallet app clears the badge, and a
+  pairing made by the sign-in bar shows in the badge. Found by reading the code and
+  tested against a stand-in provider; not yet tried with a real wallet.
+
 ### Known issues
 
 - **The cost basis is known to be wrong and is not fixed in this release.** LP ranges
