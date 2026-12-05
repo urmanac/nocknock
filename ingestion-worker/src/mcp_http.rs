@@ -153,7 +153,7 @@ pub(crate) async fn mcp_http_handler(
                     Some(env) => {
                         let now = Utc::now();
                         let lag = now.signed_duration_since(env.meta.generated_at).num_seconds().max(0);
-                        let health = health_status(true, lag, state.config.sync_window_seconds as i64, last_error.is_some());
+                        let health = health_status(true, lag, state.health_window_seconds(std::time::Instant::now()) as i64, last_error.is_some());
                         simulate_ladder_mcp(args, env, now, health)
                     }
                     None => (no_snapshot_mcp_text(last_error.as_deref()), true),
@@ -172,7 +172,7 @@ pub(crate) async fn mcp_http_handler(
                 let data_val = serde_json::to_value(&env.data).unwrap_or_default();
                 let now = Utc::now();
                 let lag = now.signed_duration_since(env.meta.generated_at).num_seconds().max(0);
-                let health = health_status(true, lag, state.config.sync_window_seconds as i64, last_error.is_some());
+                let health = health_status(true, lag, state.health_window_seconds(std::time::Instant::now()) as i64, last_error.is_some());
                 let body = match tool_name {
                     "get_portfolio_state" => format_portfolio_state_text(&data_val),
                     // The ladder suggestion (#168) shows only while the snapshot is fresh.

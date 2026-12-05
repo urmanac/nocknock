@@ -186,8 +186,27 @@ eth_price_pool: "0xd0b53d9277642d899df5c87a3966a349a798f224"
 # NockNock reads AERO and states amounts. It sets no target and gives no advice about it.
 aero_price_pool: "0xd0acf293547457fb4fe9ee32ca93e89497626816"
 
-# Sync interval in seconds
+# How often the worker reads the chain. Every full cycle is about 170 RPC requests
+# (about 4,400 Alchemy compute units), so the schedule depends on who is looking:
+#
+#   sync_window_seconds       seconds between ticks while a signed-in viewer is on screen.
+#                             A viewer signs in once with a wallet from tracked_wallets
+#                             (one signature, no transaction); the sign-in lasts 30 days
+#                             from the last visit.
+#   idle_sync_window_seconds  seconds between ticks while nobody is looking.
+#   quiet_full_read_seconds   a tick first checks two cheap things: the wallet's
+#                             transaction count and the NOCK token's transfers since the
+#                             last full cycle. When neither changed the snapshot stands
+#                             and the cycle is skipped. With nobody looking it is read in
+#                             full anyway once it is this old (prices of ETH and AERO are
+#                             not part of the cheap check). With a viewer present that
+#                             limit is idle_sync_window_seconds.
+#
+# POST /v1/ingest (the dashboard's "Refresh now") always runs a full cycle and needs a
+# signed-in viewer.
 sync_window_seconds: 300
+idle_sync_window_seconds: 1800
+quiet_full_read_seconds: 86400
 
 # API server port
 port: 8080

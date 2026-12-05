@@ -36,6 +36,11 @@ ulid = "1.0"
 sha2 = "0.10"
 hex = "0.4"
 once_cell = "1.21"
+# Wallet sign-in (presence.rs): recover the signer of a personal_sign message, and
+# random bytes for nonces and session tokens.
+k256 = { version = "0.13", default-features = false, features = ["ecdsa", "std"] }
+sha3 = "0.10"
+getrandom = "0.2"
 
 [[bin]]
 name = "nocknock-ingestion-worker"

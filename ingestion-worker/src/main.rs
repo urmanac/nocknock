@@ -57,6 +57,10 @@ use api::*;
 mod claims;
 use claims::*;
 mod mcp_http;
+mod presence;
+use presence::*;
+mod quiet;
+use quiet::*;
 use mcp_http::*;
 mod aero_rewards;
 use aero_rewards::*;
@@ -526,8 +530,18 @@ struct AppConfig {
     fee_contracts: Vec<String>,
     #[serde(default)]
     lp_tokens: Vec<String>,
+    /// Seconds between cycles while a signed-in viewer is present (presence.rs).
     #[serde(default = "default_sync_window")]
     sync_window_seconds: u64,
+    /// Seconds between cycles while nobody is looking. Never shorter than
+    /// `sync_window_seconds`: a smaller value is read as that one.
+    #[serde(default = "default_idle_sync_window")]
+    idle_sync_window_seconds: u64,
+    /// While nobody is looking and the cheap evidence (quiet.rs) says nothing moved, the
+    /// snapshot is read in full again once it is this old. Never shorter than the idle
+    /// window.
+    #[serde(default = "default_quiet_full_read")]
+    quiet_full_read_seconds: u64,
     #[serde(default = "default_port")]
     port: u16,
     /// Tracked LP positions (v2.0.0) — replaces the single hardcoded v4_position_id.
@@ -584,6 +598,12 @@ fn default_tracked_wallets() -> Vec<String> {
 }
 fn default_sync_window() -> u64 {
     300
+}
+fn default_idle_sync_window() -> u64 {
+    1800
+}
+fn default_quiet_full_read() -> u64 {
+    86_400
 }
 fn default_port() -> u16 {
     8080
@@ -2203,6 +2223,8 @@ struct AppState {
     cycle_gate: CycleGate,
     /// When POST /v1/accumulation/quotes/refresh last read the chain (issue #133).
     quote_refresh_at: std::sync::Mutex<Option<std::time::Instant>>,
+    /// Signed-in viewers, their heartbeat and when the last cycle started (presence.rs).
+    presence: Presence,
 }
 
 // ============================================================
@@ -2309,7 +2331,10 @@ async fn main() -> Result<()> {
         last_ingest_error: std::sync::Mutex::new(None),
         cycle_gate: CycleGate::default(),
         quote_refresh_at: std::sync::Mutex::new(None),
+        presence: Presence::default(),
     });
+    // Sessions stored before the restart: nobody is signed out by it.
+    restore_sessions(&state).await;
 
     // Historical price backfill (v0.3.0): heal multi-hour/multi-day gaps left by
     // laptop sleep or downtime before the first cycle computes the daily RSI.
@@ -2319,20 +2344,25 @@ async fn main() -> Result<()> {
     // Start ingestion scheduler
     let state_clone = state.clone();
     tokio::spawn(async move {
-        // Run immediately on boot to guarantee freshness
-        if let Err(e) = run_cycle_tracked(&state_clone).await {
-            eprintln!("Initial ingestion error: {e}");
-        }
-        let mut interval = tokio::time::interval(
-            tokio::time::Duration::from_secs(
-                state_clone.config.sync_window_seconds as u64,
-            ),
-        );
-        interval.tick().await; // consume first tick since we just ran
+        // The first pass finds no cycle yet and runs one at once (freshness on boot).
+        // After that a tick is due one window after the last one STARTED, scheduled or
+        // requested, and a tick is a full cycle only when the cheap evidence does not
+        // show that nothing moved (quiet.rs). The window is `idle_sync_window_seconds` while nobody is looking,
+        // `sync_window_seconds` while a signed-in viewer is present (presence.rs). A
+        // viewer's heartbeat wakes this loop, so an arrival is served without waiting
+        // out the idle window.
         loop {
-            interval.tick().await;
-            if let Err(e) = run_cycle_tracked(&state_clone).await {
-                eprintln!("Ingestion error: {e}");
+            let now = std::time::Instant::now();
+            let delay = next_cycle_delay(state_clone.presence.since_last_cycle(now), state_clone.cycle_window_seconds(now));
+            if delay.is_zero() {
+                if let Err(e) = run_scheduled_tick(&state_clone).await {
+                    eprintln!("Ingestion error: {e}");
+                }
+                continue;
+            }
+            tokio::select! {
+                _ = tokio::time::sleep(delay) => {}
+                _ = state_clone.presence.wake.notified() => {}
             }
         }
     });
@@ -2647,5 +2677,9 @@ mod tests_position_detect;
 mod tests_ladder_maintenance;
 #[cfg(test)]
 mod tests_ladder_profile;
+#[cfg(test)]
+mod tests_presence;
+#[cfg(test)]
+mod tests_quiet;
 #[cfg(test)]
 mod tests_bets;

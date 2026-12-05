@@ -88,7 +88,13 @@ pub(crate) async fn run_requested_cycle(state: &Arc<AppState>) -> Result<()> {
 }
 
 async fn run_cycle_recorded(state: &Arc<AppState>) -> Result<()> {
+    // The schedule counts from here, so a requested cycle postpones the next scheduled one.
+    state.presence.note_cycle_started(std::time::Instant::now());
+    // What later quiet checks compare the chain against (quiet.rs): read before the
+    // cycle's own reads, kept only if the cycle succeeds.
+    let baseline = baseline_for_cycle(state).await;
     let result = run_ingestion_cycle(state).await;
+    state.presence.set_baseline(if result.is_ok() { baseline } else { None });
     if let Ok(mut slot) = state.last_ingest_error.lock() {
         *slot = result.as_ref().err().map(|e| (Utc::now(), e.to_string()));
     }
@@ -360,7 +366,8 @@ pub(crate) async fn run_ingestion_cycle(state: &Arc<AppState>) -> Result<()> {
     // Measurements only: the directive strings and the pushes were decided above.
     {
         let prev = state.latest_snapshot.lock().await;
-        let gap_limit = state.config.sync_window_seconds as i64 + HEALTH_SYNC_GRACE_SECONDS;
+        // The longest gap the schedule itself leaves: a quiet chain with nobody looking.
+        let gap_limit = max_snapshot_age_seconds(false, state.idle_window_seconds(), state.config.quiet_full_read_seconds) as i64 + HEALTH_SYNC_GRACE_SECONDS;
         attach_maintenance_and_events(&mut snapshot_data, &profile, prev.as_ref(), gap_limit, Utc::now());
     }
 

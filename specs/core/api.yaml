@@ -1137,7 +1137,31 @@ components:
           description: Measured duration in milliseconds of the most recent sync cycle
         sync_window_seconds:
           type: integer
-          description: Configured sync window interval in seconds
+          description: |
+            The age, in seconds, the snapshot is to be judged against right now: how old
+            it may get while the worker's cheap check says nothing moved. It is
+            `idle_sync_window_seconds` while a signed-in viewer is present and
+            `quiet_full_read_seconds` otherwise.
+        active_sync_window_seconds:
+          type: integer
+          description: Seconds between scheduled ticks while a signed-in viewer is present
+        idle_sync_window_seconds:
+          type: integer
+          description: Seconds between scheduled ticks while nobody is looking
+        quiet_full_read_seconds:
+          type: integer
+          description: With nobody looking, the snapshot is read in full once it is this old even if nothing moved
+        viewer_present:
+          type: boolean
+          description: A signed-in viewer sent a heartbeat (POST /presence) in the last 150 seconds
+        last_quiet_check_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: |
+            When the cheap check (the wallet's transaction count and the NOCK token's
+            transfers) last showed nothing had moved since `last_sync`. Null when it has
+            not run since that snapshot.
         errors:
           type: array
           items:
