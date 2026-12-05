@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-05
+
+A minor release: the worker's schedule and `POST /v1/ingest` change behaviour, and the
+WETH/NOCK bet card is new.
+
 ### Changed
 
 - **The worker no longer reads the chain every 5 minutes for nobody.** Measured on
@@ -43,6 +48,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with wallet button (a browser wallet when there is one, WalletConnect otherwise),
   Refresh now, and when the cheap check last found nothing. The heartbeat is sent only
   while the page is on screen. New dependencies: `k256`, `sha3`, `getrandom`.
+
+- **Dependencies brought up to date inside their declared ranges** (lockfiles only): 36
+  crates in `ingestion-worker/Cargo.lock` (among them `rustls` 0.23.48, `hyper` 1.13.0,
+  `h2` 0.4.21, `http` 1.6.0, `uuid` 1.29.3) and, in `frontend/package-lock.json`,
+  `vite` 8.4.1, `vitest` 5.1.2, `@vitejs/plugin-react` 6.3.1, `@typescript-eslint/*`
+  8.74.0, `@types/react` 18.3.32 and `@walletconnect/ethereum-provider` 2.26.1. No major
+  version was crossed: `axum` 0.8, `sqlx` 0.9, `reqwest` 0.13, React 19, `recharts` 3 and
+  TypeScript 7 each need code changes and their own testing, and are left for a later
+  release. `npm audit` still reports the WalletConnect/`zod` advisories described under
+  0.5.x; nothing new.
 
 - **WETH/NOCK bets (#181).** A standing card that suggests a small two-sided WETH/NOCK
   range in the Aero CL200 pool around the price, staked for AERO, only while no bet is in
