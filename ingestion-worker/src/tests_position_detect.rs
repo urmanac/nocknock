@@ -1566,6 +1566,7 @@ fn offline_state() -> Arc<AppState> {
         last_ingest_error: std::sync::Mutex::new(None),
         cycle_gate: CycleGate::default(),
         quote_refresh_at: std::sync::Mutex::new(None),
+        presence: Presence::default(),
     })
 }
 

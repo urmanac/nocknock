@@ -662,6 +662,7 @@ async fn test_no_call_is_made_without_a_due_tranche_or_an_rpc_key() {
             last_ingest_error: std::sync::Mutex::new(None),
         cycle_gate: CycleGate::default(),
         quote_refresh_at: std::sync::Mutex::new(None),
+        presence: Presence::default(),
         })
     };
     let state = state_with("alchemy_api_keys: [\"YOUR_ALCHEMY_API_KEY\"]\n");
@@ -731,6 +732,7 @@ async fn test_refresh_quotes_the_snapshots_tranche_and_attaches_the_answer() {
         last_ingest_error: std::sync::Mutex::new(None),
         cycle_gate: CycleGate::default(),
         quote_refresh_at: std::sync::Mutex::new(None),
+        presence: Presence::default(),
     });
 
     let (status, body) = body_json(refresh_route_quotes_handler(Extension(state.clone())).await).await;
@@ -1394,6 +1396,7 @@ fn keyless_state(snapshot: Option<SnapshotEnvelope>) -> Arc<AppState> {
         last_ingest_error: std::sync::Mutex::new(None),
         cycle_gate: CycleGate::default(),
         quote_refresh_at: std::sync::Mutex::new(None),
+        presence: Presence::default(),
     })
 }
 

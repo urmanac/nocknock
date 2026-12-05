@@ -61,6 +61,7 @@ import { ladderSuggestionOf } from './ladderSuggestion';
 import { BetQuietLine, BetSuggestionCard } from './components/BetSuggestionCard';
 import { betAtTop, betSuggestionOf } from './betSuggestion';
 import { FoundPositionsCard } from './components/FoundPositions';
+import { ViewerSessionBar } from './components/ViewerSession';
 import { positionDetectionOf } from './foundPositions';
 import { priceSourceIsClosedText } from './closedPositions.ts';
 import {
@@ -76,7 +77,8 @@ import {
 } from './rewards.ts';
 
 function Dashboard() {
-  // The worker's real cadence when the historical response reports it; 300 s otherwise.
+  // The age the snapshot is judged against, as /health reports it (ViewerSessionBar
+  // reads it): it depends on whether a signed-in viewer is present. 300 s until then.
   const [syncWindowSeconds, setSyncWindowSeconds] = React.useState<number>(syncWindowOrDefault(null));
   const { snapshot, loading, error, freshness, refetch, ageDisplay } = useFreshness<
     DerivedMetrics
@@ -93,7 +95,6 @@ function Dashboard() {
   const loadHistory = React.useCallback(() => {
     api.historicalSnapshots({ limit: 288 })
       .then(res => {
-        setSyncWindowSeconds(syncWindowOrDefault(res?.sync_window_seconds));
         if (res?.snapshots?.length) {
           setHistory([...res.snapshots].reverse());
         }
@@ -356,6 +357,9 @@ function Dashboard() {
         </div>
         <AeroPillarLines global={global} positions={positionsList} />
       </header>
+
+      {/* Who is looking decides how often the chain is read (presence-gated refresh). */}
+      <ViewerSessionBar snapshotAt={snapshot?.meta?.generated_at} onRefreshed={refetch} onWindow={setSyncWindowSeconds} />
 
       {/* Tactical Shot Advice Cockpit */}
       <section style={styles.shotAdviceBanner}>

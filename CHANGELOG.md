@@ -7,7 +7,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **The worker no longer reads the chain every 5 minutes for nobody.** Measured on
+  2026-12-05 with the operator's positions, one cycle is 172 RPC requests (159 `eth_call`),
+  about 4,434 Alchemy compute units; at 288 cycles a day that is about 38 million a month.
+  - The schedule now depends on who is looking: a tick every `idle_sync_window_seconds`
+    (new, default 1800) while nobody is, every `sync_window_seconds` (300) while a
+    signed-in viewer is on screen.
+  - A tick first checks two cheap things (`quiet.rs`): the wallet's transaction count and
+    the NOCK token's `Transfer` logs since the last full cycle. When neither changed, the
+    snapshot stands and the cycle is skipped. A standing snapshot is read in full anyway
+    once it is `idle_sync_window_seconds` old with a viewer present and
+    `quiet_full_read_seconds` (new, default 86400) old otherwise, because the cheap check
+    does not cover the ETH and AERO prices, the gas price, fees in pools without a NOCK
+    leg, rewards accruing with time, or other tokens sent to the wallet. A failed cycle, a
+    failed check and an operator's write (a position tracked, a buy recorded) always lead
+    to a full cycle.
+  - **`POST /v1/ingest` now needs a signed-in viewer** (401 `SIGN_IN_REQUIRED` without
+    one). Scripts that called it with no header must send the token.
+  - `/health`: `sync_window_seconds` is now the age the snapshot is judged against (1800
+    with a viewer, 86400 without, by default); new `active_sync_window_seconds`,
+    `idle_sync_window_seconds`, `quiet_full_read_seconds`, `viewer_present`,
+    `last_quiet_check_at`.
+
 ### Added
+
+- **Wallet sign-in and presence (`presence.rs`).** `POST /v1/session/challenge`,
+  `/v1/session/verify`, `/v1/session/end` and `/v1/presence`. A viewer signs one text with
+  a wallet from `tracked_wallets` (`personal_sign`; no transaction, no RPC call: the
+  signer is recovered in the worker) and gets a token that lasts 30 days from its last
+  use and survives a restart (migration `20261205000014_viewer_sessions`; the table
+  holds the token's SHA-256). No accounts and no other identities: only a tracked wallet
+  can sign in. The dashboard and the phone view show the schedule in force, a Sign in
+  with wallet button (a browser wallet when there is one, WalletConnect otherwise),
+  Refresh now, and when the cheap check last found nothing. The heartbeat is sent only
+  while the page is on screen. New dependencies: `k256`, `sha3`, `getrandom`.
 
 - **WETH/NOCK bets (#181).** A standing card that suggests a small two-sided WETH/NOCK
   range in the Aero CL200 pool around the price, staked for AERO, only while no bet is in

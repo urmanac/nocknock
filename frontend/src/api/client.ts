@@ -14,6 +14,7 @@ export interface SnapshotMeta {
 }
 
 import type { DataProvenance, RouteQuotes } from '../types/snapshot';
+import { viewerAuthHeader } from '../viewerToken';
 
 export interface SnapshotEnvelope<T = unknown> {
   meta: SnapshotMeta;
@@ -27,8 +28,42 @@ export interface HealthResponse {
   last_sync: string;
   ingestion_lag_seconds: number;
   sync_duration_ms?: number;
+  /** The window the snapshot's age is judged against right now: the idle one, or the
+   *  short one while a signed-in viewer is present. */
   sync_window_seconds?: number;
+  /** Seconds between cycles while a signed-in viewer is present. */
+  active_sync_window_seconds?: number;
+  /** Seconds between cycles while nobody is looking. */
+  idle_sync_window_seconds?: number;
+  viewer_present?: boolean;
+  /** When the worker's cheap check last showed nothing had moved since `last_sync`. */
+  last_quiet_check_at?: string | null;
+  /** How old a snapshot may get, with nobody looking, before it is read in full anyway. */
+  quiet_full_read_seconds?: number;
   errors?: string[];
+}
+
+/** POST /session/challenge: the text a tracked wallet signs to sign in. */
+export interface SessionChallenge {
+  nonce: string;
+  message: string;
+  expires_in_seconds: number;
+}
+
+/** POST /session/verify: the session token, good for 30 days from its last use. */
+export interface SessionGrant {
+  token: string;
+  expires_in_seconds: number;
+  heartbeat_seconds: number;
+}
+
+/** POST /presence: this viewer is on screen. */
+export interface PresenceResponse {
+  viewer_present: boolean;
+  present_for_seconds: number;
+  heartbeat_seconds: number;
+  sync_window_seconds: number;
+  idle_sync_window_seconds: number;
 }
 
 export interface MetadataEntry {
@@ -299,7 +334,17 @@ export const api = {
     }),
 
   // Ask the worker to ingest now (used after recording a buy so the plan advances).
-  ingestNow: () => request<unknown>('/ingest', { method: 'POST' }),
+  // A cycle costs RPC compute units: the worker runs one only for a signed-in viewer
+  // (401 SIGN_IN_REQUIRED otherwise).
+  ingestNow: () => request<unknown>('/ingest', { method: 'POST', headers: viewerAuthHeader() }),
+
+  // Wallet sign-in and the viewer's heartbeat (worker: presence.rs).
+  sessionChallenge: (address: string) =>
+    request<SessionChallenge>('/session/challenge', { method: 'POST', body: JSON.stringify({ address }) }),
+  sessionVerify: (address: string, nonce: string, signature: string) =>
+    request<SessionGrant>('/session/verify', { method: 'POST', body: JSON.stringify({ address, nonce, signature }) }),
+  sessionEnd: () => request<unknown>('/session/end', { method: 'POST', headers: viewerAuthHeader() }),
+  presence: () => request<PresenceResponse>('/presence', { method: 'POST', headers: viewerAuthHeader() }),
 
   // Receipt-verified fills, oldest first, with each fill's cost over spot (v0.6.0).
   accumulationEvents: () => request<AccumulationEventsResponse>('/accumulation/events'),

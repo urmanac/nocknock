@@ -37,10 +37,14 @@ pub(crate) async fn health_handler(Extension(state): Extension<Arc<AppState>>) -
 
     let sync_duration_ms = state.last_sync_duration_ms.load(std::sync::atomic::Ordering::Relaxed);
 
+    // The age the snapshot is judged against: how old it may get while the cheap
+    // evidence says nothing moved (quiet.rs), shorter while a viewer is present.
+    let now = std::time::Instant::now();
+    let window_seconds = state.health_window_seconds(now);
     let status = health_status(
         latest.is_some(),
         ingestion_lag_seconds,
-        state.config.sync_window_seconds as i64,
+        window_seconds as i64,
         last_error.is_some(),
     );
     Json(json!({
@@ -50,7 +54,13 @@ pub(crate) async fn health_handler(Extension(state): Extension<Arc<AppState>>) -
         "last_sync": last_sync.map(|dt| dt.to_rfc3339()),
         "ingestion_lag_seconds": ingestion_lag_seconds,
         "sync_duration_ms": sync_duration_ms,
-        "sync_window_seconds": state.config.sync_window_seconds,
+        "sync_window_seconds": window_seconds,
+        "active_sync_window_seconds": state.config.sync_window_seconds,
+        "idle_sync_window_seconds": state.idle_window_seconds(),
+        "viewer_present": state.presence.viewer_present(now),
+        // When the cheap evidence last showed nothing had moved since `last_sync`.
+        "last_quiet_check_at": state.presence.last_quiet_check().map(|dt| dt.to_rfc3339()),
+        "quiet_full_read_seconds": state.config.quiet_full_read_seconds,
     }))
 }
 
@@ -145,7 +155,12 @@ pub(crate) fn no_snapshot_body(last_error: Option<&str>) -> serde_json::Value {
 
 pub(crate) async fn trigger_ingest_handler(
     Extension(state): Extension<Arc<AppState>>,
-) -> impl IntoResponse {
+    headers: HeaderMap,
+) -> Response {
+    // A cycle costs RPC compute units: only a signed-in viewer may ask for one.
+    if !request_has_session(&state, &headers) {
+        return sign_in_required();
+    }
     // The cycle runs in its own task (issue #134): a client that disconnects, or nginx
     // giving up after 60 seconds, drops this handler but never a cycle half-way
     // between storing the snapshot and sending its notification.
@@ -161,14 +176,16 @@ pub(crate) async fn trigger_ingest_handler(
                 "status": "triggered",
                 "message": "Ingestion cycle completed successfully"
             })),
-        ),
+        )
+            .into_response(),
         Err(e) => (
             StatusCode::INTERNAL_SERVER_ERROR,
             Json(json!({
                 "status": "error",
                 "message": format!("Ingestion failed: {}", e)
             })),
-        ),
+        )
+            .into_response(),
     }
 }
 
@@ -434,6 +451,11 @@ pub(crate) fn api_router(state: Arc<AppState>) -> axum::Router {
             "/v1/ingest",
             axum::routing::post(trigger_ingest_handler),
         )
+        // Wallet sign-in and the viewer's heartbeat (presence.rs).
+        .route("/v1/session/challenge", axum::routing::post(session_challenge_handler))
+        .route("/v1/session/verify", axum::routing::post(session_verify_handler))
+        .route("/v1/session/end", axum::routing::post(session_end_handler))
+        .route("/v1/presence", axum::routing::post(presence_handler))
         .route(
             "/v1/mcp",
             axum::routing::post(mcp_http_handler),
@@ -522,8 +544,31 @@ pub(crate) fn api_router(state: Arc<AppState>) -> axum::Router {
             "/v1/positions/restore",
             axum::routing::post(restore_position_handler),
         )
+        .layer(axum::middleware::from_fn(operator_writes_end_the_quiet))
         .layer(axum::middleware::from_fn(refuse_cross_site_writes))
         .layer(Extension(state))
+}
+
+/// True for a write that changes what the next snapshot must say without changing the
+/// chain: a position tracked or dismissed, a buy or a harvest recorded. Pure.
+pub(crate) fn is_operator_write(method: &axum::http::Method, path: &str) -> bool {
+    *method == axum::http::Method::POST
+        && ["/v1/execute/", "/v1/accumulation/candidates/", "/v1/positions/"].iter().any(|prefix| path.starts_with(prefix))
+}
+
+/// After an operator's write succeeds, the cheap evidence (quiet.rs) no longer speaks for
+/// the snapshot: the chain did not move, but what the snapshot must say did. The
+/// baseline is dropped, so the next scheduled tick runs a full cycle.
+pub(crate) async fn operator_writes_end_the_quiet(req: axum::extract::Request, next: axum::middleware::Next) -> Response {
+    let watched = is_operator_write(req.method(), req.uri().path());
+    let state = req.extensions().get::<Arc<AppState>>().cloned();
+    let response = next.run(req).await;
+    if watched && response.status().is_success() {
+        if let Some(state) = state {
+            state.presence.set_baseline(None);
+        }
+    }
+    response
 }
 
 /// Why a state-changing request is refused as cross-site, or None to let it through

@@ -3937,7 +3937,7 @@ pub(crate) async fn simulate_ladder_handler(
     };
     let now = Utc::now();
     let lag = now.signed_duration_since(env.meta.generated_at).num_seconds().max(0);
-    let health = health_status(true, lag, state.config.sync_window_seconds as i64, last_error.is_some());
+    let health = health_status(true, lag, state.health_window_seconds(std::time::Instant::now()) as i64, last_error.is_some());
     match simulate_ladder(env, &req, now, health) {
         Ok(body) => (StatusCode::OK, Json(body)).into_response(),
         Err(e) => ladder_error_response(&e),
