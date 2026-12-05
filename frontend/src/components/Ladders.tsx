@@ -29,6 +29,7 @@ import {
   ladderSummary,
   laddersOf,
 } from '../ladderTrack';
+import { emptyRungsSummary } from '../quietPositions';
 import { maintenanceFor, maintenanceLine, maintenanceOf } from '../events';
 
 const MUTED = '#8b949e';
@@ -48,16 +49,10 @@ export function LaddersCard({ data }: { data: any | null | undefined }) {
   const ladders = laddersOf(data);
   const maintenance = maintenanceOf(data);
   if (ladders.length === 0) return null;
-  return (
-    <div
-      data-testid="ladders"
-      style={{ marginTop: 12, padding: '12px 14px', border: '1px solid #30363d', borderRadius: 10, background: '#0d111766', boxSizing: 'border-box', ...WRAP }}
-    >
-      <div style={{ fontSize: '0.7rem', letterSpacing: 2, color: MUTED, marginBottom: 4 }}>
-        {LADDERS_TITLE.toUpperCase()} ({ladders.length})
-      </div>
-      <div style={{ fontSize: '0.72rem', color: MUTED, marginBottom: 8, ...WRAP }}>{LADDERS_COUNTED}</div>
-      {ladders.map((r) => {
+  // An empty rung (v0.10.0) has nothing to report: the empty ones share one folded line.
+  const holding = ladders.filter((r) => r.state !== 'empty');
+  const empty = ladders.filter((r) => r.state === 'empty');
+  const row = (r: (typeof ladders)[number]) => {
         const status = ladderStatus(r);
         const since = ladderSinceDeposit(r);
         const m = maintenanceFor(maintenance, r.position_id);
@@ -86,7 +81,23 @@ export function LaddersCard({ data }: { data: any | null | undefined }) {
             </details>
           </div>
         );
-      })}
+  };
+  return (
+    <div
+      data-testid="ladders"
+      style={{ marginTop: 12, padding: '12px 14px', border: '1px solid #30363d', borderRadius: 10, background: '#0d111766', boxSizing: 'border-box', ...WRAP }}
+    >
+      <div style={{ fontSize: '0.7rem', letterSpacing: 2, color: MUTED, marginBottom: 4 }}>
+        {LADDERS_TITLE.toUpperCase()} ({ladders.length})
+      </div>
+      <div style={{ fontSize: '0.72rem', color: MUTED, marginBottom: 8, ...WRAP }}>{LADDERS_COUNTED}</div>
+      {holding.map(row)}
+      {empty.length > 0 && (
+        <details data-testid="ladder-empty-rungs" style={WRAP}>
+          <summary style={{ color: MUTED, cursor: 'pointer', fontSize: '0.75rem' }}>{emptyRungsSummary(empty.length)}</summary>
+          <div style={{ marginTop: 6 }}>{empty.map(row)}</div>
+        </details>
+      )}
     </div>
   );
 }

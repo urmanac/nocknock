@@ -11,6 +11,7 @@
 /** Series colors for the per-position stacked chart. */
 import { betSummaryClause, isBet, isLadder, ladderStatus, ladderSummaryClause } from './ladderTrack';
 import type { LadderReading } from './types/snapshot';
+import { isEmptyRangedPosition } from './aeroCl';
 
 export const POSITION_COLORS = ['#38bdf8', '#a855f7', '#f59e0b', '#ec4899', '#14b8a6', '#f97316'];
 
@@ -219,6 +220,8 @@ export interface NockBracketRow {
   fullRange: boolean;
   /** A tracked ladder (#167): drawn and named apart from NOCK LP. */
   ladder: boolean;
+  /** The position the row is for, when the bracket pairs with one. */
+  positionId?: string | null;
 }
 
 /**
@@ -241,6 +244,8 @@ export function nockBracketRows(
     const pos = bracketPosition(b, i, list);
     if (pos && !hasNockLeg(pos)) return;
     if (b?.full_range) return;
+    // An emptied range (v0.10.0) covers nothing now: it is listed with the empty positions.
+    if (pos && isEmptyRangedPosition(pos)) return;
     const ethDenominated = !!pos && ['ETH', 'WETH'].includes(pos.token0?.symbol) && pos.token1?.symbol === 'NOCK';
     const converted = ethDenominated && ethUsd != null;
     const fx = converted ? (ethUsd as number) : 1;
@@ -264,6 +269,7 @@ export function nockBracketRows(
       converted,
       fullRange: !!b.full_range,
       ladder,
+      positionId: pos?.position_id ?? b?.position_id ?? null,
     });
   });
   return rows;
@@ -322,6 +328,7 @@ export function ethBracketRows(
     const pos = bracketPosition(b, i, list);
     if (!pos || hasNockLeg(pos) || !isEthUsdcPair(pos)) return;
     if (b?.full_range || pos.full_range) return;
+    if (isEmptyRangedPosition(pos)) return;
     const lo = parseFloat(b?.lower_price);
     const hi = parseFloat(b?.upper_price);
     if (!(lo > 0) || !(hi > 0) || !Number.isFinite(lo) || !Number.isFinite(hi)) return;
@@ -367,7 +374,8 @@ export function notDrawnRangesText(
   positions: any[] | null | undefined,
   drawnEthIds: Array<string | null> = [],
 ): string | null {
-  const notDrawn = (positions ?? []).filter((p) => p && !hasNockLeg(p) && !(
+  // An emptied range is not "not drawn for want of a bracket": it is folded with the empty ones.
+  const notDrawn = (positions ?? []).filter((p) => p && !hasNockLeg(p) && !isEmptyRangedPosition(p) && !(
     isEthUsdcPair(p) && (p.full_range || drawnEthIds.includes(p.position_id ?? null))
   ));
   const n = notDrawn.length;

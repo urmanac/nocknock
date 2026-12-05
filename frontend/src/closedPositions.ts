@@ -100,3 +100,59 @@ export function priceSourceIsClosedText(
   if (!source) return null;
   return `Price source: the pool of ${closedPositionName(source)}, a closed position; it has no range`;
 }
+
+/** "7 closed positions: not counted in any total": the one line the fold shows (v0.10.0). */
+export function closedPositionsSummary(list: ClosedPositionLike[]): string {
+  const n = list.length;
+  return `${n} closed position${n === 1 ? '' : 's'}: ${CLOSED_NOT_COUNTED}`;
+}
+
+/**
+ * True when a closed entry needs the operator before it can go: its pool still supplies
+ * the NOCK/USD spot. The fold then starts open, so that is never hidden.
+ */
+export function closedNeedsAttention(list: ClosedPositionLike[]): boolean {
+  return list.some((c) => c.supplies_spot_price === true);
+}
+
+/** The closed entries that are database rows (tracked from the chain): UNTRACK removes them. */
+export function untrackableClosed(list: ClosedPositionLike[]): ClosedPositionLike[] {
+  return list.filter((c) => !!c.source && typeof c.position_id === 'string' && c.position_id !== '');
+}
+
+/** The closed entries that live in config.yaml: only the operator's edit removes them. */
+export function configClosed(list: ClosedPositionLike[]): ClosedPositionLike[] {
+  return list.filter((c) => !c.source);
+}
+
+/** "UNTRACK ALL 6 CLOSED". */
+export function untrackAllLabel(n: number): string {
+  return n === 1 ? 'UNTRACK THE CLOSED ONE' : `UNTRACK ALL ${n} CLOSED`;
+}
+
+export interface UntrackClient {
+  untrackPosition: (positionId: string) => Promise<unknown>;
+}
+
+/**
+ * Untrack every closed database row, one at a time. A closed position is counted in no
+ * total, so this changes no figure: it only shortens the list. It stops at the first
+ * failure and says how many went. Never throws.
+ */
+export async function untrackAllClosed(
+  list: ClosedPositionLike[],
+  client: UntrackClient,
+): Promise<{ ok: boolean; done: number; text: string }> {
+  const rows = untrackableClosed(list);
+  let done = 0;
+  for (const c of rows) {
+    try {
+      await client.untrackPosition(c.position_id as string);
+      done += 1;
+    } catch (e) {
+      const why = e instanceof Error && e.message ? e.message : 'the request failed';
+      return { ok: false, done, text: `Untracked ${done} of ${rows.length}; stopped at ${closedPositionName(c)}: ${why}` };
+    }
+  }
+  return { ok: true, done, text: `Untracked ${done} closed position${done === 1 ? '' : 's'}: no total changed.` };
+}

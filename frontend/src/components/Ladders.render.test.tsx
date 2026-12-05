@@ -49,7 +49,8 @@ describe('RangeSideList with tracked ladders (#167 review)', () => {
       <RangeSideList positions={POSITIONS_ABOVE} poolMechanics={POSITIONS_ABOVE.map(() => ({ tick_current: 269065 }))} ladders={LADDERS_ABOVE} />,
     );
     expect(html).toContain(
-      'v4 · 3%: ladder, holds only USDC: the price is above the range, so it converts nothing until NOCK falls into it at $0.01032932',
+      // Three v4 rows share one label, so each carries its NFT number (v0.10.0).
+      'v4 · 3% #3299001: ladder, holds only USDC: the price is above the range, so it converts nothing until NOCK falls into it at $0.01032932',
     );
     // Neither ladder is called out of range or said to have sold NOCK, and neither is amber.
     const ladderSpans = html.split('<span').filter((s) => s.includes('ladder,'));

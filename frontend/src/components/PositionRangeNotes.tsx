@@ -12,6 +12,7 @@ import { positionLabel } from '../positions';
 import { rangeSideText, rangeSideTone, stakingText } from '../aeroCl';
 import { isLadder, ladderReadingFor, ladderStateWords } from '../ladderTrack';
 import type { LadderReading } from '../types/snapshot';
+import { distinctNames, emptyNotListedText, isEmptyPosition, nftOfPositionId } from '../quietPositions';
 
 const TONE_COLOR: Record<'good' | 'warn' | 'stale' | 'neutral', string> = {
   good: '#10b981',
@@ -46,13 +47,21 @@ export function RangeSideList({ positions, poolMechanics, ladders = [] }: { posi
     .map((p, i) => ({ p, tick: poolMechanics?.[i]?.tick_current as number | null | undefined }))
     .filter(({ p }) => p && !p.full_range);
   if (rows.length === 0) return null;
+  // Empty ranges are counted once, not listed one by one (v0.10.0).
+  // Rows that share a label (several bets in one pool) are told apart by NFT number.
+  const listed = distinctNames(
+    rows.filter(({ p }) => !isEmptyPosition(p)).map((r) => ({ ...r, name: positionLabel(r.p) })),
+    (r) => nftOfPositionId(r.p.position_id),
+  );
+  const notListed = emptyNotListedText(rows.length - listed.length);
   return (
     <div style={{ marginTop: 8, fontSize: '0.75rem', fontFamily: 'monospace', display: 'grid', gap: 2 }}>
-      {rows.map(({ p, tick }) => (
+      {listed.map(({ p, tick, name }) => (
         <span key={p.position_id} style={{ color: TONE_COLOR[isLadder(p) ? 'neutral' : rangeSideTone(p, tick)] }}>
-          {positionLabel(p)}: {isLadder(p) ? ladderSide(p, ladders) : rangeSideText(p, tick)}
+          {name}: {isLadder(p) ? ladderSide(p, ladders) : rangeSideText(p, tick)}
         </span>
       ))}
+      {notListed && <span data-testid="empty-ranges-not-listed" style={{ color: '#8b949e' }}>{notListed}</span>}
     </div>
   );
 }
