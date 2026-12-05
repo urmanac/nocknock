@@ -6,6 +6,7 @@
  * lands on the tranche it is about. LitePhoneSetup goes at the bottom: how to add the
  * page to the home screen, and the notification test.
  */
+import { ViewerSessionBar } from './ViewerSession';
 import React from 'react';
 import { api, describeApiError } from '../api/client';
 import { useFreshness } from '../hooks/useFreshness';
@@ -103,6 +104,8 @@ export function LiteStatusCard() {
 
   return (
     <>
+      {/* Who is looking decides how often the chain is read (presence-gated refresh). */}
+      <ViewerSessionBar snapshotAt={snapshot?.meta?.generated_at} onRefreshed={refetch} onWindow={setSyncWindowSeconds} />
       {/* The top of the page (#169): every top-tier call to action, above the directive,
           so a push about one lands on its card. */}
       {snapshot ? (
