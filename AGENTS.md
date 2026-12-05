@@ -187,8 +187,8 @@ This guide captures the operational rules, environment quirks, toolchain configu
 Before pushing any PR or tag:
 ```bash
 make test-brain       # 3 tests (WASM invariants)
-make test-worker      # 791 tests as of #181: 744 worker + 47 MCP (decoding, advice, plan, LP sizing, Aero pools, surfaces, harvest ledger, collectible rewards, closed positions, burn-down #130-#137, gas-side ranges #151-#153, harvest principal #156-#157, standing reserve #162, floor crossing #165, ladders #166-#169, position detection, WETH/NOCK bets #181)
-make test-frontend    # 537 tests as of #181 (staleness, contract, display helpers, charts, surfaces, ledger, collectible rewards, closed positions, burn-down, NOCK-leg brackets, ETH/USDC brackets, reserve, ladders, events, ladder shape, bets)
+make test-worker      # 812 tests as of the presence-gated refresh: 765 worker + 47 MCP (decoding, advice, plan, LP sizing, Aero pools, surfaces, harvest ledger, collectible rewards, closed positions, burn-down #130-#137, gas-side ranges #151-#153, harvest principal #156-#157, standing reserve #162, floor crossing #165, ladders #166-#169, position detection, WETH/NOCK bets #181, wallet sign-in, presence and the quiet check)
+make test-frontend    # 552 tests as of the presence-gated refresh (staleness, contract, display helpers, charts, surfaces, ledger, collectible rewards, closed positions, burn-down, NOCK-leg brackets, ETH/USDC brackets, reserve, ladders, events, ladder shape, bets, viewer sign-in)
 make dist             # Verifies packaging of dist/ binaries and tarballs
 NOCKNOCK_API_URL=http://chudmax:8081 make test-mcp   # both MCP transports against the deployment
 ```
@@ -266,7 +266,8 @@ charts restart. See
   the newer build, or delete the newer rows from `_sqlx_migrations` in the `nocknock-db`
   container (the migrations are additive, so older code runs on the newer schema), or start
   from an empty database. `deploy.sh` does not ship nested git worktrees (#128).
-  The newest is `20261121000013_tracked_positions` (v0.9.0: `tracked_positions`,
+  The newest is `20261205000014_viewer_sessions` (signed-in viewers; unreleased). Before it,
+  `20261121000013_tracked_positions` (v0.9.0: `tracked_positions`,
   `position_candidates`, `position_detection_state`). It adds a second reason not to go
   back: a build older than v0.9.0 does not read `tracked_positions`, so once a position is
   tracked from the chain an older build publishes a total WITHOUT it and says nothing.

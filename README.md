@@ -292,8 +292,9 @@ npm run build
 cd ../ingestion-worker
 SQLX_OFFLINE=true cargo check
 
-# 4. Trigger Immediate On-Chain Sync (waits for a cycle already running, then runs one)
-curl -X POST http://localhost:8080/v1/ingest
+# 4. Trigger Immediate On-Chain Sync (waits for a cycle already running, then runs one).
+#    Needs a signed-in viewer's token (DEPLOYMENT.md, "Signing in"); 401 without one.
+curl -X POST -H "Authorization: Bearer $NOCKNOCK_VIEWER_TOKEN" http://localhost:8080/v1/ingest
 ```
 
 ---
