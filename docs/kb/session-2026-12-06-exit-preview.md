@@ -8,17 +8,7 @@ build.
 
 ## What was asked
 
-The operator, 2026-12-06:
-
-> "what if we sold it all? We would be able to clarify the current cost basis without any
-> problem, if we sold the entire stack for a specific value and recorded the number.
-> That's allowed (by law, if not by our plan) but I want us to open the possibility into
-> the record that we might do that"
-
-> "there should be an "exit" button that helps us arrange to sell all of our nock, and
-> previews the slippage, and decides between at least two places where we might sell to
-> recommend one - showing the price difference. I don't think I will sell, but it would
-> solve our cost basis calculation if I did."
+Operator decision, 2026-12-06: a full sale of the stack is a possibility on the record, not a plan. NockNock gets a read-only exit preview that compares where the NOCK could be sold, with the price difference.
 
 Two things, then: a record of the possibility, and a read-only preview. The record is
 [`docs/lore/2026-12-06-an-exit-is-allowed-not-planned.md`](../lore/2026-12-06-an-exit-is-allowed-not-planned.md).
@@ -132,7 +122,7 @@ Standing surfaces that are not events:
 
 The operator:
 
-- A full sale is a possibility to put on the record. "I don't think I will sell."
+- A full sale is a possibility to put on the record, not a plan.
 - There is to be an exit preview that shows the price difference between at least two
   places.
 

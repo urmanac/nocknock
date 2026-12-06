@@ -9,18 +9,9 @@ trade, and nothing in it is a result. No trade was made for it.*
 
 ## What was asked
 
-> "We probably will not get anyone to take our bait, at 3% fees on Uniswap, when the fees
-> on Aerodrome are much lower [...] this suggests there also could be arbitrage
-> opportunities we're measuring but not observing."
-> — the operator, 2026-12-06
-
-> "these opportunities are probably rare and not worth very much, right? But once in a
-> while they could be bigger than the income from LP fees"
-> — the operator
-
-> "Let's lay it out and show with docs how such opportunities could form, with concrete
-> examples."
-> — the operator
+Whether the NOCK pools on Base disagree on price by more than their fees, how often, what
+taking the gap by hand would net, and who already takes it. And to lay out, with real
+examples, how such gaps form.
 
 ## The short version
 

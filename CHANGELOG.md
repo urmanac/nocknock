@@ -10,9 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Recorded
 
 - **Selling the whole stack is on the record as a possibility (operator, 2026-12-06).** It
-  is not a decision and not a plan: "I don't think I will sell". The operator's words:
-  "That's allowed (by law, if not by our plan) but I want us to open the possibility into
-  the record that we might do that". The note is
+  is not a decision and not a plan. The note is
   [`docs/lore/2026-12-06-an-exit-is-allowed-not-planned.md`](docs/lore/2026-12-06-an-exit-is-allowed-not-planned.md).
   It also records a correction: a full sale gives exact proceeds and a clean basis going
   forward, and it does not recover what the stack cost. On the snapshot of 2026-12-06
