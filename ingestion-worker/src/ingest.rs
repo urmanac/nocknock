@@ -343,7 +343,7 @@ pub(crate) async fn run_ingestion_cycle(state: &Arc<AppState>) -> Result<()> {
 
     // Build snapshot data (cycle_snapshot_data). What the previous snapshot held
     // decides a closed position's first-seen time and whether its closing is pushed.
-    let (mut snapshot_data, closed_notes) = {
+    let (mut snapshot_data, mut closed_notes) = {
         let prev = state.latest_snapshot.lock().await;
         cycle_snapshot_data(raw_data, derived_metrics, prev.as_ref().map(|s| &s.data), &Utc::now().to_rfc3339())
     };
@@ -375,6 +375,11 @@ pub(crate) async fn run_ingestion_cycle(state: &Arc<AppState>) -> Result<()> {
         let gap_limit = max_snapshot_age_seconds(false, state.idle_window_seconds(), state.config.quiet_full_read_seconds) as i64 + HEALTH_SYNC_GRACE_SECONDS;
         attach_maintenance_and_events(&mut snapshot_data, &profile, prev.as_ref(), gap_limit, Utc::now());
     }
+
+    // A crossing of one of the bet field's heavy-side levels (#196) is a fact of its own,
+    // pushed once like a position closing: it is decided against the previous snapshot, so
+    // the next cycle, compared against this one, finds no crossing and pushes nothing.
+    closed_notes.extend(bet_field_push(&snapshot_data));
 
     // Compute deterministic state hash
     let state_hash = compute_state_hash(&snapshot_data);

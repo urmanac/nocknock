@@ -6,8 +6,41 @@ info:
     Canonical schemas for portfolio snapshots, derived metrics, and API envelopes. Single source of truth for backend ↔ frontend contract.
 
     2.14.0 (the bet field, issue #196), additive. Four fields on each entry of
-    DerivedMetrics.bet_suggestion.bets[]; nothing else changes, the state hash does not
-    move (the card is out of it) and no RPC request is added:
+    DerivedMetrics.bet_suggestion.bets[], the heavy_side block and its event; the state
+    hash does not move (the card is out of it) and no RPC request is added. The
+    heavy-side levels are folded into 2.14.0 because 2.14.0 was not released:
+    - operator_profile.nock_bets.heavy_side_levels_pct (config, no default): levels in
+      percent, each above 50 and at most 100, ascending, no duplicates. Unset or empty is
+      no rule; anything else is stated as invalid in heavy_side, never a cycle failure,
+      and gates nothing.
+    - DerivedMetrics.bet_suggestion.heavy_side (with a bet card): {setting_key,
+      levels_pct (strings, or null), invalid (string or null), status (no_bets |
+      not_valued | no_setting | invalid | previous_unknown | in_band | crossed), block
+      (the bet pool's), nock_usd, weth_usd, total_usd, nock_pct, weth_pct (null when not
+      valued), bets_counted, bets_left_out, left_out[] (position ids), previous {status
+      (known | unknown), reason, nock_pct, weth_pct, block}, crossing (null, or {side
+      (NOCK | WETH), level_pct, direction (rose | fell), now_pct, was_pct, count,
+      levels_crossed[] {side, level_pct, direction}, push}), heavy_bets[] {position_id,
+      nft_id, status, side_usd, nock_usd, weth_usd, total_usd} (the bets holding the side
+      a crossing names), anchor "#bet-field", text, field_only_note, statement}.
+      The field's NOCK share is the sum of the bets' nock_usd over the sum of nock_usd +
+      weth_usd; a bet with either unknown is left out and counted. The rule is read on
+      the whole field, never per bet: a bet out of its range holds one token only by
+      construction, so a per-bet rule would fire on every out-of-range bet. Shares are
+      stated and compared to one decimal; at or above a level is past it. A crossing is
+      measured between the previous snapshot (in memory, or the latest stored one after
+      a restart; a 2.12.0 or 2.13.0 row's legs are worked out from its own pool
+      usd_per_nock and ETH/USD) and this one, on both sides; several levels crossed in
+      one cycle are one crossing naming the highest level, with the count and the list.
+      When the previous share is not known (no previous snapshot, no bet card or no bets
+      in it, or its bets not valued) the status is previous_unknown and the text says why.
+    - Events: "bet_field:<rose|fell>:<side>:<level>" is top tier for the one cycle that
+      measures a crossing, with links [{label "Bet field", url "#bet-field"}], bets (the
+      heavy_bets) and push (the one line pushed); every other status with bets, or an
+      invalid list, is the quiet "bet_field:split". card "bet_field". The crossing's push
+      line joins the cycle's notification as a fact of its own (like a position closing):
+      decided against the previous snapshot and sent after this one is stored, so it is
+      pushed once and the next cycle finds no crossing. Nothing to sign; no advice.
     - nock_per_weth_low, nock_per_weth_high: the bet's range in NOCK per WETH, worked
       out from its ticks alone (1.0001^tick with the tokens' decimals, the same formula
       as pool.nock_per_weth), whole NOCK.

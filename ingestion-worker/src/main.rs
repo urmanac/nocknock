@@ -120,6 +120,8 @@ use bet_suggest::*;
 mod bet_suggest_text;
 mod bet_detect;
 use bet_detect::*;
+mod bet_field;
+use bet_field::*;
 mod exit_text;
 mod exit_quotes;
 use exit_quotes::*;
@@ -206,6 +208,14 @@ pub struct NockBetsConfig {
     /// side (OPERATOR_GUIDANCE section 12, amended 2026-11-21 for bets only). 0 or more.
     #[serde(default)]
     pub gas_floor_eth: Option<f64>,
+    /// Levels of the bet field's heavy-side share, in percent (#196): an event is stated, and
+    /// pushed, when the field's NOCK or WETH share crosses one of them, either way, between
+    /// the previous snapshot and this one. Each above 50 and at most 100, ascending, no
+    /// duplicates. No default: unset or empty means no rule and no event. Read on the whole
+    /// field only, never per bet. It gates nothing; an invalid list is stated in
+    /// `derived_metrics.bet_suggestion.heavy_side`.
+    #[serde(default)]
+    pub heavy_side_levels_pct: Option<Vec<f64>>,
 }
 
 /// `operator_profile.ladder_maintenance` (#169): the restraint gates of the ladder's
@@ -2698,5 +2708,7 @@ mod tests_presence;
 mod tests_quiet;
 #[cfg(test)]
 mod tests_bets;
+#[cfg(test)]
+mod tests_bet_field;
 #[cfg(test)]
 mod tests_exit;

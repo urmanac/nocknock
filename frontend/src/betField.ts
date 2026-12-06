@@ -8,8 +8,10 @@
  * - the field over time, from the stored snapshots the dashboard already loads for its
  *   charts (no request of its own).
  *
- * Measurements only: nothing here names a side as heavy, a threshold or an action. The
- * worker states each bet's range in NOCK per WETH and its two USD legs (snapshot 2.14.0).
+ * Measurements only. The worker states each bet's range in NOCK per WETH and its two USD
+ * legs (snapshot 2.14.0), and the field's split against the operator's heavy-side levels
+ * (`heavy_side`, #196): the dashboard shows its sentence and draws the levels, and decides
+ * nothing itself. No action is named.
  * A snapshot stored before 2.14.0 has neither, so the same formulas are applied here to
  * the fields it does hold (ticks, nock, weth, the pool's usd_per_nock and the cycle's
  * ETH/USD); a figure that cannot be worked out is left out and said, never zero.
@@ -268,4 +270,59 @@ export function betFieldSeries(history: HistoryEntry[], latestData: any, latestG
 /** With no bets counted, the section is one quiet line. */
 export function betFieldQuietLine(): string {
   return 'Bet field: no bets counted this cycle.';
+}
+
+// ---------------------------------------------------------------------------
+// The heavy-side levels (#196): the worker's `bet_suggestion.heavy_side`
+// ---------------------------------------------------------------------------
+
+export interface HeavySideCrossing {
+  side: 'NOCK' | 'WETH';
+  level_pct: string;
+  direction: 'rose' | 'fell';
+  now_pct: string;
+  was_pct: string;
+  count: number;
+  levels_crossed: Array<{ side: string; level_pct: string; direction: string }>;
+  push: string;
+}
+
+export interface HeavySide {
+  setting_key: string;
+  levels_pct: string[] | null;
+  invalid: string | null;
+  status: 'no_bets' | 'not_valued' | 'no_setting' | 'invalid' | 'previous_unknown' | 'in_band' | 'crossed' | string;
+  block: number | null;
+  nock_pct: string | null;
+  weth_pct: string | null;
+  bets_counted: number;
+  bets_left_out: number;
+  crossing: HeavySideCrossing | null;
+  heavy_bets: Array<{ position_id: string; nft_id: string; side_usd: string; nock_usd: string; weth_usd: string; total_usd: string; [key: string]: unknown }>;
+  anchor: string;
+  text: string;
+  field_only_note: string;
+  statement: string;
+  [key: string]: unknown;
+}
+
+/** The card's heavy-side block, or null (a snapshot stored before it, or none attached). */
+export function heavySideOf(b: BetSuggestion | null | undefined): HeavySide | null {
+  const h = (b as any)?.heavy_side;
+  return h && typeof h === 'object' && typeof h.text === 'string' ? (h as HeavySide) : null;
+}
+
+/** The levels to draw on the split graph: only a valid list the worker read. Each level is
+ *  drawn on both sides, at L% NOCK and at L% WETH (100 − L on the NOCK axis). */
+export function heavyLevels(h: HeavySide | null): number[] {
+  if (!h || h.invalid || !Array.isArray(h.levels_pct)) return [];
+  return h.levels_pct.map((v) => Number(v)).filter((v) => Number.isFinite(v) && v > 50 && v <= 100);
+}
+
+/** "Levels 60, 65, 70, 75 and 80% of either side (the dashed lines)." or null. */
+export function heavyLevelsText(levels: number[]): string | null {
+  if (levels.length === 0) return null;
+  const names = levels.map((v) => String(v));
+  const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+  return `Your heavy-side level${levels.length === 1 ? '' : 's'} ${list}% of either side (the dashed lines).`;
 }

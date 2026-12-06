@@ -8,8 +8,13 @@
  *    pool's price, with the USD amounts in the labels and on hover.
  * 3. The field over time, from the stored snapshots the dashboard already loads.
  *
- * Measurements only: no side is called heavy and nothing is asked of the operator. With no
- * bets the section is one quiet line; without a bet card it is absent. No input.
+ * 4. The heavy-side levels (#196): the worker's sentence on the field's split against the
+ *    operator's levels (a crossing since the previous snapshot, or the quiet line with the
+ *    next levels), and the levels as dashed lines on the split graph.
+ *
+ * Measurements only: nothing is asked of the operator. With no bets the section is one quiet
+ * line; without a bet card it is absent. No input. The section is the `#bet-field` anchor
+ * the heavy-side event links to.
  */
 import type { CSSProperties } from 'react';
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, LabelList, Legend, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
@@ -21,6 +26,9 @@ import {
   betRanges,
   betSplit,
   ethUsdOf,
+  heavyLevels,
+  heavyLevelsText,
+  heavySideOf,
   pct1,
   splitBasisText,
   splitText,
@@ -37,6 +45,7 @@ const OUT_OF_RANGE = '#f59e0b';
 const NOCK = '#c084fc';
 const WETH = '#60a5fa';
 const PRICE = '#e2b714';
+const LEVEL = '#64748b';
 const WRAP: CSSProperties = { overflowWrap: 'anywhere', minWidth: 0 };
 const TOOLTIP = {
   contentStyle: { background: '#161b22', border: '1px solid #30363d', borderRadius: 6, color: '#f0f6fc' },
@@ -60,13 +69,16 @@ export function BetFieldSection({
   const b = betSuggestionOf(data);
   if (!b) return null;
   const small: CSSProperties = { color: MUTED, fontSize: '0.72rem', ...WRAP };
+  const heavy = heavySideOf(b);
   if (b.bets.length === 0) {
     return (
-      <div data-testid="bet-field-quiet" style={{ ...small, fontSize: '0.78rem', margin: '6px 0' }}>
-        {betFieldQuietLine()}
+      <div id="bet-field" data-testid="bet-field-quiet" style={{ ...small, fontSize: '0.78rem', margin: '6px 0' }}>
+        {heavy?.text ?? betFieldQuietLine()}
       </div>
     );
   }
+  const levels = heavyLevels(heavy);
+  const levelsText = heavyLevelsText(levels);
   const ethUsd = ethUsdOf(data);
   const ranges = betRanges(b);
   const split = betSplit(b, ethUsd);
@@ -74,7 +86,7 @@ export function BetFieldSection({
   const over = betFieldSeries(history, data, generatedAt, syncWindowSeconds);
   const rangeData = ranges.bars.map((r) => ({ ...r, span: [r.low, r.high] as [number, number] }));
   return (
-    <section data-testid="bet-field" style={{ margin: '12px 0', padding: '12px 14px', border: '1px solid #30363d', borderRadius: 10, background: '#0d111766', color: TEXT, ...WRAP }}>
+    <section id="bet-field" data-testid="bet-field" style={{ margin: '12px 0', padding: '12px 14px', border: '1px solid #30363d', borderRadius: 10, background: '#0d111766', color: TEXT, ...WRAP }}>
       <div style={{ fontSize: '0.7rem', letterSpacing: 2, color: MUTED, marginBottom: 6 }}>BET FIELD (WETH/NOCK BETS)</div>
 
       {/* 1. The ranges */}
@@ -130,6 +142,12 @@ export function BetFieldSection({
                 return name === 'NOCK' ? [`${pct1(Number(v))} · ${usd2(r.nockUsd)}`, 'NOCK'] : [`${pct1(Number(v))} · ${usd2(r.wethUsd)}`, 'WETH'];
               }}
             />
+            {/* The operator's heavy-side levels, each on both sides: L% NOCK from the left,
+                L% WETH from the right. Faint, unlabelled: the line under the graph names them. */}
+            {levels.flatMap((l) => [
+              <ReferenceLine key={`n${l}`} x={l} stroke={LEVEL} strokeDasharray="2 4" ifOverflow="hidden" />,
+              <ReferenceLine key={`w${l}`} x={100 - l} stroke={LEVEL} strokeDasharray="2 4" ifOverflow="hidden" />,
+            ])}
             <Bar dataKey="nockPct" stackId="split" name="NOCK" fill={NOCK} fillOpacity={0.8}>
               <LabelList dataKey="nockPct" position="insideLeft" fill="#0d1117" fontSize={11} formatter={(v: any) => (Number(v) >= 12 ? pct1(Number(v)) : '')} />
             </Bar>
@@ -151,6 +169,7 @@ export function BetFieldSection({
         ))}
         <span style={small}>{splitBasisText(b, ethUsd)}</span>
       </div>
+      {heavy ? <HeavySideLine heavy={heavy} levelsText={levelsText} /> : null}
 
       {/* 3. The field over time */}
       <div style={{ fontSize: '0.8rem', fontWeight: 600, marginTop: 14 }}>The field over time, NOCK and WETH in USD</div>
@@ -172,6 +191,20 @@ export function BetFieldSection({
   );
 }
 
+/** The worker's heavy-side sentence: amber for the one cycle that measured a crossing,
+ *  muted otherwise, with the levels and the field-only note. */
+function HeavySideLine({ heavy, levelsText, compact }: { heavy: NonNullable<ReturnType<typeof heavySideOf>>; levelsText: string | null; compact?: boolean }) {
+  const crossed = heavy.status === 'crossed';
+  const small: CSSProperties = { color: MUTED, fontSize: compact ? 11 : '0.72rem', ...WRAP };
+  return (
+    <div data-testid="bet-field-heavy" data-status={heavy.status} style={{ marginTop: 8, display: 'grid', gap: 2, ...WRAP }}>
+      <span style={{ color: crossed ? '#f59e0b' : TEXT, fontSize: compact ? 12 : '0.78rem', ...WRAP }}>{heavy.text}</span>
+      {levelsText && !compact ? <span style={small}>{levelsText}</span> : null}
+      {!compact ? <span style={small}>{heavy.field_only_note}</span> : null}
+    </div>
+  );
+}
+
 /** What the over-time chart drew, from what. */
 export function overTimeText(read: number, drawn: number, gaps: number): string {
   const from = `From the ${read} stored snapshot${read === 1 ? '' : 's'} the dashboard already loads for its charts, with no request of its own`;
@@ -186,11 +219,12 @@ export function BetFieldLite({ data }: { data: any }) {
   const b = betSuggestionOf(data);
   if (!b) return null;
   const small: CSSProperties = { color: MUTED, fontSize: 11, ...WRAP };
-  if (b.bets.length === 0) return <div data-testid="bet-field-quiet" style={small}>{betFieldQuietLine()}</div>;
+  const heavy = heavySideOf(b);
+  if (b.bets.length === 0) return <div id="bet-field" data-testid="bet-field-quiet" style={small}>{heavy?.text ?? betFieldQuietLine()}</div>;
   const split = betSplit(b, ethUsdOf(data));
   const f = split.field;
   return (
-    <div data-testid="bet-field-lite" style={{ marginTop: 6, fontSize: 12, color: TEXT, ...WRAP }}>
+    <div id="bet-field" data-testid="bet-field-lite" style={{ marginTop: 6, fontSize: 12, color: TEXT, ...WRAP }}>
       <div style={{ fontSize: 11, letterSpacing: 1, color: MUTED }}>BET FIELD</div>
       {f && f.nockPct !== null && f.wethPct !== null ? (
         <div role="img" aria-label={splitText(f)} style={{ display: 'flex', height: 10, borderRadius: 4, overflow: 'hidden', margin: '4px 0', background: '#1f2937' }}>
@@ -205,6 +239,7 @@ export function BetFieldLite({ data }: { data: any }) {
       <div style={small}>
         <span style={{ color: NOCK }}>■</span> NOCK <span style={{ color: WETH }}>■</span> WETH, at the bet pool's price.
       </div>
+      {heavy ? <HeavySideLine heavy={heavy} levelsText={null} compact /> : null}
     </div>
   );
 }

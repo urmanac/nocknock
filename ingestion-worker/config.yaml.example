@@ -339,12 +339,24 @@ operator_profile:
   #                  would have to come out of your ETH/USDC ranges first; it never says to.
   # A bet you deposit in the Aero app is found through the pool's gauge and tracked by
   # itself when your wallet sent the deposit; anything else staked there waits for a tap.
-  # The values below are the operator's own of 2026-11-21, shown as an example only:
+  #   heavy_side_levels_pct  optional, no default (#196): levels of the bet field's
+  #                  heavy-side share, in percent, each above 50 and at most 100, in
+  #                  ascending order with no duplicates. The bet field is all your bets
+  #                  together, valued at the bet pool's price; its NOCK share is the bets'
+  #                  NOCK in USD over their NOCK and WETH in USD. When that share (or the
+  #                  WETH share) crosses a level, either way, between the previous
+  #                  snapshot and this one, the dashboard shows it for that cycle and it is
+  #                  pushed once with the other notifications. Inside a band there is only
+  #                  a quiet line with the next levels. Field level only, never per bet: an
+  #                  out-of-range bet is always 100% one side. Unset or empty: no rule.
+  # The values below are the operator's own (2026-11-21; the levels 2026-12-06), shown as
+  # an example only:
   # nock_bets:
   #   pool: "0x957256c98d61A714081DE2EE70ae3A96c9b40874"   # WETH/NOCK 0.97% CL200
   #   bet_usd: 40
   #   width_ticks: 400                                     # two 200-tick steps each side
   #   gas_floor_eth: 0.005
+  #   heavy_side_levels_pct: [60, 65, 70, 75, 80]
 
   # Target allocation weights in Portfolio Deviation Matrix (basis points, sum = 10000).
   # v2.0.0: Aerodrome tranche liquidated — the LP bucket is the aggregate across the

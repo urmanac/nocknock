@@ -603,6 +603,7 @@ pub(crate) fn bet_suggestion(data: &SnapshotData, profile: &OperatorProfile, cfg
             "width_pct": cfg.width_pct.map(|v| format!("{v}")),
             "width_ticks_used": settings.params.as_ref().map(|p| p.width_ticks),
             "gas_floor_eth": cfg.gas_floor_eth.map(|v| format!("{v}")),
+            "heavy_side_levels_pct": cfg.heavy_side_levels_pct.as_ref().map(|l| l.iter().map(|v| format!("{v}")).collect::<Vec<_>>()),
         },
         "pool": pool.map(|p| pool_json(p, eth_usd)),
         "bets": [],
@@ -635,6 +636,8 @@ pub(crate) fn bet_suggestion(data: &SnapshotData, profile: &OperatorProfile, cfg
     // The bets the cycle counts, and what the gauge holds for the wallet that is not counted.
     let bets: Vec<&Position> = data.positions.iter().filter(|p| p.role.as_deref() == Some(BET_ROLE)).collect();
     out["bets"] = Value::Array(bets.iter().map(|p| bet_line(p, pool, eth_usd)).collect());
+    // The field's split and its heavy-side levels (#196) are `heavy_side`, attached with the
+    // events (attach_bet_field), because a crossing is measured against the previous snapshot.
     let offers: Vec<&FoundBet> = detection.found.iter().filter(|f| !f.dismissed).collect();
     out["found_not_counted"] = Value::Array(
         detection

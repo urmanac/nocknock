@@ -27,17 +27,17 @@ fn scenario(name: &str) -> Value {
     chain()[name].clone()
 }
 
-fn s<'a>(v: &'a Value, ptr: &str) -> &'a str {
+pub(crate) fn s<'a>(v: &'a Value, ptr: &str) -> &'a str {
     v.pointer(ptr).and_then(|x| x.as_str()).unwrap_or_else(|| panic!("{ptr} missing in {v:#}"))
 }
 
 /// The operator's decisions of 2026-11-21 as settings: $40, two 200-tick steps each side,
 /// a 0.005 ETH gas floor, the CL200 pool. Written by the operator, never defaults.
-fn operator_bets() -> NockBetsConfig {
-    NockBetsConfig { pool: Some(POOL_CONFIGURED.to_string()), bet_usd: Some(40.0), width_ticks: Some(400), width_pct: None, gas_floor_eth: Some(0.005) }
+pub(crate) fn operator_bets() -> NockBetsConfig {
+    NockBetsConfig { pool: Some(POOL_CONFIGURED.to_string()), bet_usd: Some(40.0), width_ticks: Some(400), width_pct: None, gas_floor_eth: Some(0.005), heavy_side_levels_pct: None }
 }
 
-fn profile_with(b: Option<NockBetsConfig>) -> OperatorProfile {
+pub(crate) fn profile_with(b: Option<NockBetsConfig>) -> OperatorProfile {
     OperatorProfile { treasury_floor_nock: 100_000.0, lp_floor_tolerance_bps: 1000, nock_bets: b, ..Default::default() }
 }
 
@@ -79,7 +79,7 @@ fn receipt() -> Value {
 }
 
 /// The live snapshot with today's wallet ETH and WETH and ETH/USD (read at the `live` block).
-fn live_data() -> SnapshotData {
+pub(crate) fn live_data() -> SnapshotData {
     let mut data = crate::tests_ladder_suggest::live().data;
     data.derived_metrics.global_status.eth_price_usd = Some("1683.07".to_string());
     for w in data.wallet_balances.iter_mut() {
@@ -96,7 +96,7 @@ fn detection_live() -> BetDetection {
     BetDetection { status: "ok".to_string(), block: Some(live_pool().block), pool: Some(live_pool()), staked: Some(vec![]), ..Default::default() }
 }
 
-fn card(data: &SnapshotData, profile: &OperatorProfile, det: &BetDetection) -> Value {
+pub(crate) fn card(data: &SnapshotData, profile: &OperatorProfile, det: &BetDetection) -> Value {
     bet_suggestion(data, profile, profile.nock_bets.as_ref().unwrap(), det)
 }
 
@@ -851,14 +851,14 @@ async fn test_decided_stakes_rotate_and_a_new_one_is_read_first() {
 
 /// The deployed worker's snapshot of 2026-12-06 (four tracked bets, the CL200 pool at tick
 /// 72174, ETH/USD 1455.68), trimmed to what the bet field reads.
-const LIVE_BETS: &str = include_str!("../testdata/bets/live_bets_2026-12-06.json");
+pub(crate) const LIVE_BETS: &str = include_str!("../testdata/bets/live_bets_2026-12-06.json");
 
-fn live_bets() -> Value {
+pub(crate) fn live_bets() -> Value {
     serde_json::from_str(LIVE_BETS).expect("testdata/bets/live_bets_2026-12-06.json parses")
 }
 
 /// The recorded pool block back as the read it was stated from.
-fn live_bets_pool(rec: &Value) -> BetPoolRead {
+pub(crate) fn live_bets_pool(rec: &Value) -> BetPoolRead {
     let p = &rec["bet_suggestion"]["pool"];
     let st = |k: &str| p[k].as_str().unwrap_or_else(|| panic!("pool.{k}")).to_string();
     BetPoolRead {
@@ -877,7 +877,7 @@ fn live_bets_pool(rec: &Value) -> BetPoolRead {
 }
 
 /// The live card rebuilt from the recorded bets, pool and ETH/USD.
-fn live_bet_card() -> (Value, Value) {
+pub(crate) fn live_bet_card() -> (Value, Value) {
     let rec = live_bets();
     let mut data = live_data();
     data.derived_metrics.global_status.eth_price_usd = Some(rec["eth_price_usd"].as_str().unwrap().to_string());

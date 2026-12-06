@@ -127,8 +127,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     section says so. No new RPC request; the card stays out of the state hash. A stored
     snapshot older than 2.14.0 is drawn with the same formulas from its own ticks,
     amounts, pool price and ETH/USD.
-  - Not built yet (#196's second comment): the heavy-side setting, its top-tier event and
-    the fees-against-holding measurement.
+  - **Heavy-side levels, tidal** (operator decision, 2026-12-06: the bet field alerts when
+    its NOCK/WETH split crosses one of a list of operator-set levels, up or down; it is
+    quiet between levels, and the alert reaches the phone). New setting
+    `operator_profile.nock_bets.heavy_side_levels_pct`, no default: levels above 50 and at
+    most 100, ascending, no duplicates; anything else is stated as invalid and gates
+    nothing. The field's NOCK share is the bets' `nock_usd` over `nock_usd + weth_usd`,
+    counting only bets whose two legs are known and saying how many were left out; field
+    level only, never per bet (an out-of-range bet is always 100% one side). A crossing,
+    either way, between the previous snapshot and this one is a top-of-page event for
+    that one cycle (`bet_field:<rose|fell>:<side>:<level>`, card `bet_field`, an in-page
+    link to the bet field and the bets holding the side) and one line in that cycle's
+    push, as a fact of its own like a position closing, so it is pushed once. Several
+    levels in one cycle are one event naming the highest, with the count. Inside a band
+    there is a quiet line with the next levels; with the previous share unknown, the line
+    says why. The levels are drawn as faint dashed lines on the split graph. NockNock
+    states the share, the level and the direction and never says what to do. Snapshot
+    2.14.0 gains `bet_suggestion.heavy_side` (folded into the unreleased 2.14.0). The
+    previous share comes from the previous snapshot (no RPC, no query of its own). Tested
+    on the live snapshot of 2026-12-06 and the stored rows of 2026-11-29 to 2026-12-05.
+  - Not built yet (#196's second comment): the fees-against-holding measurement.
 
 ### Fixed
 

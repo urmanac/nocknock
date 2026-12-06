@@ -115,6 +115,7 @@ export const BET_READY: BetSuggestion = {
   "settings": {
     "bet_usd": "40.00",
     "gas_floor_eth": "0.005",
+    "heavy_side_levels_pct": null,
     "pool": "0x957256c98d61A714081DE2EE70ae3A96c9b40874",
     "width_pct": null,
     "width_ticks": 400,
@@ -280,6 +281,7 @@ export const BET_GAS_SHORT: BetSuggestion = {
   "settings": {
     "bet_usd": "40.00",
     "gas_floor_eth": "0.005",
+    "heavy_side_levels_pct": null,
     "pool": "0x957256c98d61A714081DE2EE70ae3A96c9b40874",
     "width_pct": null,
     "width_ticks": 400,
@@ -477,6 +479,7 @@ export const BET_IN_RANGE: BetSuggestion = {
   "settings": {
     "bet_usd": "40.00",
     "gas_floor_eth": "0.005",
+    "heavy_side_levels_pct": null,
     "pool": "0x957256c98d61A714081DE2EE70ae3A96c9b40874",
     "width_pct": null,
     "width_ticks": 400,
@@ -596,6 +599,7 @@ export const BET_NEEDS_SETTING: BetSuggestion = {
   "settings": {
     "bet_usd": "40.00",
     "gas_floor_eth": null,
+    "heavy_side_levels_pct": null,
     "pool": "0x957256c98d61A714081DE2EE70ae3A96c9b40874",
     "width_pct": null,
     "width_ticks": 400,
@@ -711,6 +715,7 @@ export const BET_GAS_SPLIT: BetSuggestion = {
   "settings": {
     "bet_usd": "40.00",
     "gas_floor_eth": "0.005",
+    "heavy_side_levels_pct": null,
     "pool": "0x957256c98d61A714081DE2EE70ae3A96c9b40874",
     "width_pct": null,
     "width_ticks": 400,
@@ -880,6 +885,7 @@ export const BET_GAUGE_UNREAD: BetSuggestion = {
   "settings": {
     "bet_usd": "40.00",
     "gas_floor_eth": "0.005",
+    "heavy_side_levels_pct": null,
     "pool": "0x957256c98d61A714081DE2EE70ae3A96c9b40874",
     "width_pct": null,
     "width_ticks": 400,

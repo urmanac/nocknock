@@ -546,6 +546,7 @@ function Dashboard() {
         {/* The bet field (#196): the bets' ranges in NOCK per WETH, how each bet and the
             field split between NOCK and WETH, and the field over the loaded history.
             Measurements only; one quiet line with no bets. */}
+        <EventAnchors events={pageEvents} card="bet_field" />
         <BetFieldSection data={rawData} history={history} generatedAt={snapshot?.meta?.generated_at} syncWindowSeconds={syncWindowSeconds} />
         {/* The exit preview (2.13.0): a measurement, not a plan, so only ever a folded
             quiet line here. Quotes are read on a signed-in viewer's tap. No input. */}

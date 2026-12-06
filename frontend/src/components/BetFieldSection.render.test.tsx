@@ -8,8 +8,9 @@ import { BetFieldLite, BetFieldSection, overTimeText } from './BetFieldSection';
 import { BET_FIELD_HISTORY, BET_FIELD_LIVE, BET_FIELD_LIVE_DATA, BET_FIELD_LIVE_GENERATED_AT } from '../betField.fixture';
 
 const NO_INPUT = /<input|<form|<select|<textarea|<button/;
-// Measurements only: no advice, no threshold, no side called heavy (that is a later setting).
-const NOT_A_CALL = /\b(should|recommend|best|heavy|rebalance|you must|consider|withdraw|swap)\b/i;
+// Measurements only: no advice. The heavy-side levels (#196) are stated by the worker,
+// never as an instruction (betFieldHeavy.render.test.tsx).
+const NOT_A_CALL = /\b(should|recommend|best|rebalance|you must|consider|withdraw|swap|liquidate|sell)\b/i;
 const noBets = { derived_metrics: { bet_suggestion: { ...BET_FIELD_LIVE, bets: [] }, global_status: { eth_price_usd: '1455.68' } } };
 
 describe('BetFieldSection (#196)', () => {
@@ -32,7 +33,7 @@ describe('BetFieldSection (#196)', () => {
 
   it('with no bets it is one quiet line; without a bet card it is absent', () => {
     const html = renderToStaticMarkup(<BetFieldSection data={noBets} />);
-    expect(html).toBe('<div data-testid="bet-field-quiet" style="color:#8b949e;font-size:0.78rem;overflow-wrap:anywhere;min-width:0;margin:6px 0">Bet field: no bets counted this cycle.</div>');
+    expect(html).toBe('<div id="bet-field" data-testid="bet-field-quiet" style="color:#8b949e;font-size:0.78rem;overflow-wrap:anywhere;min-width:0;margin:6px 0">Bet field: no bets counted this cycle.</div>');
     expect(renderToStaticMarkup(<BetFieldSection data={{ derived_metrics: {} }} />)).toBe('');
     expect(renderToStaticMarkup(<BetFieldLite data={noBets} />)).toContain('Bet field: no bets counted this cycle.');
     expect(renderToStaticMarkup(<BetFieldLite data={{ derived_metrics: {} }} />)).toBe('');
