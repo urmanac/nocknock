@@ -819,6 +819,7 @@ function Dashboard() {
           <AccumulationPlanPanel
             plan={metrics?.accumulation_plan}
             lpRebuild={metrics?.lp_rebuild}
+            belowBottom={metrics?.below_bottom}
             onRecorded={refetch}
           />
         </CanvasPanel>

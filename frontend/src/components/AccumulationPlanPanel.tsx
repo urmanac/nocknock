@@ -12,6 +12,8 @@ import { useState } from 'react';
 import { api } from '../api/client';
 import type { AccumulationPlanStatus, LpRebuild } from '../types/snapshot';
 import { LpRebuildSteps } from './LpRebuildSteps';
+import { BelowBottomCard } from './BelowBottomCard';
+import { doubleLabel, type BelowBottom } from '../belowBottom';
 import { FillOffers } from './FillOffers';
 import { PlanFills } from './PlanFills';
 import { RouteQuotes } from './RouteQuotes';
@@ -33,10 +35,13 @@ const small = { fontSize: '0.7rem', color: '#8b949e', marginTop: 6, lineHeight: 
 export function AccumulationPlanPanel({
   plan,
   lpRebuild,
+  belowBottom,
   onRecorded,
 }: {
   plan?: AccumulationPlanStatus | null;
   lpRebuild?: LpRebuild;
+  /** Below the ladder bottom (2.15.0, #198); absent without the setting or from an older worker. */
+  belowBottom?: BelowBottom | null;
   onRecorded?: () => void;
 }) {
   const [txHash, setTxHash] = useState('');
@@ -71,6 +76,8 @@ export function AccumulationPlanPanel({
     }
   };
 
+  // The double's "×2 of the usual" / "×1.3: limited by USDC", when it sized this suggestion.
+  const multiple = doubleLabel(belowBottom);
   const lpNote = lpRebuildActive(lpRebuild) && lpRebuild && (
     <div
       style={{
@@ -84,7 +91,14 @@ export function AccumulationPlanPanel({
         lineHeight: 1.6,
       }}
     >
-      <strong style={{ color: '#38bdf8', letterSpacing: 1 }}>REBUILD LP TRANCHES</strong> · NOCK LP holds ${lpRebuild.actual_usd}{' '}
+      <strong style={{ color: '#38bdf8', letterSpacing: 1 }}>REBUILD LP TRANCHES</strong>
+      {multiple && (
+        <strong data-testid="lp-multiple" style={{ color: '#f59e0b' }}>
+          {' '}
+          · {multiple}
+        </strong>
+      )}{' '}
+      · NOCK LP holds ${lpRebuild.actual_usd}{' '}
       against a ${lpRebuild.target_usd} target ({(lpRebuild.target_weight_bps / 100).toFixed(0)}% of portfolio), $
       {lpRebuild.gap_usd} short. Re-establishing ranges from NOCK and USDC already held is a reposition, not a purchase:
       the stable total is unchanged, only its location moves.
@@ -95,6 +109,7 @@ export function AccumulationPlanPanel({
   if (!plan) {
     return (
       <div>
+        <BelowBottomCard belowBottom={belowBottom} />
         {lpNote}
         <div style={{ fontSize: '0.8rem', color: '#8b949e', lineHeight: 1.6 }}>
           No accumulation plan is configured. Add an <code>accumulation_plan</code> section to the worker's config.yaml
@@ -117,6 +132,7 @@ export function AccumulationPlanPanel({
 
   return (
     <div>
+      <BelowBottomCard belowBottom={belowBottom} />
       {lpNote}
       <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap', marginBottom: 14 }}>
         <div style={{ flex: 1, minWidth: 200 }}>

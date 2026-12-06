@@ -1,9 +1,30 @@
 openapi: 3.0.3
 info:
   title: NockNock Snapshot Data Model
-  version: 2.12.0
+  version: 2.15.0
   description: |
     Canonical schemas for portfolio snapshots, derived metrics, and API envelopes. Single source of truth for backend ↔ frontend contract.
+
+    2.15.0 (below the ladder bottom, issue #198), additive. 2.13.0 and 2.14.0 are taken by
+    the unmerged exit-preview branch; this change does not depend on them. With
+    operator_profile.below_bottom unset no byte of the snapshot changes, except the
+    dip-zone defect below:
+    - DerivedMetrics.below_bottom (BelowBottom; absent when operator_profile.below_bottom
+      is not set): the settings as written, one rule per rule (alert | double | buy |
+      signals, status on | off | invalid, the missing and invalid settings by key), the
+      alert with the clocks it carries from the previous stored snapshot, the doubled LP
+      tranche rebuild, the buy with the USDC saved by waiting and the descriptive market
+      signals on hourly closes. Left out of the state hash. The doubled deposits
+      themselves replace lp_rebuild.suggestions (hashed) while the double applies.
+    - Events: "below_bottom" (top, card accumulation_plan) while spot NOCK/USD is below
+      operator_profile.ladder_bottom_usd and the alert rule is on, with `since` = the
+      start of the stretch below; "below_bottom_rearm" (quiet) while the episode waits to
+      re-arm; "below_bottom_setting" (quiet) naming the settings a rule still needs.
+      "reserve_below" is quiet, titled RESERVE IN USE BELOW THE LADDER BOTTOM, while the
+      reserve is released below the bottom (below_bottom.reserve_released).
+    - Dip zone (defect fixed): the planless DIP ZONE and TAX RESERVE SHORT arms and the
+      HOLD dip note used a hard-coded $0.020; they now read
+      operator_profile.ladder_bottom_usd, and with it unset there is no dip zone.
 
     2.12.0 (WETH/NOCK bets, issue #181), additive. With operator_profile.nock_bets unset
     and no position of `role: bet`, no byte of the snapshot changes:
@@ -1182,6 +1203,8 @@ components:
             The WETH/NOCK bet card (2.12.0, issue #181); see the 2.12.0 notes at the top
             of this file. Absent when operator_profile.nock_bets is not set. Left out of
             the state hash.
+        below_bottom:
+          $ref: '#/components/schemas/BelowBottom'
         position_detection:
           type: object
           nullable: true
@@ -1405,6 +1428,176 @@ components:
         cap: { type: object, nullable: true, description: 'An untracked cap only: band, pool tick, band_rule, lp_nock_budget, nock, usdc, bound_by (lp_nock_budget | near_usdc | reserve | total_usdc), usdc_limit and usdc_limit_is (near_share | near_usdc | reserve | total_usdc), limit_rule and note. A tracked cap is the cap: null' }
         round_trip: { type: object, nullable: true }
         if_pulled_at_fill: { type: object, nullable: true }
+
+    BelowBottom:
+      type: object
+      description: |
+        Below the ladder bottom (2.15.0, issue #198). Absent when
+        operator_profile.below_bottom is not set. Every setting has no default; a rule is
+        off until all its settings are set (alert: ladder_bottom_usd, rearm_hours_above;
+        double and buy: those and lp_multiplier, reserve_funds_below_bottom; signals:
+        lookback_hours, knife_new_low_hours, bottom_no_new_low_hours,
+        bottom_market_min_rebound_pct, bottom_market_max_fade_pct,
+        bottom_nock_max_above_low_pct). Left out of the state hash.
+      required: [settings, below, rules, reserve_released, statement]
+      properties:
+        settings: { type: object, additionalProperties: { type: string, nullable: true }, description: 'Each setting as written, by full key; null when unset' }
+        bottom_usd: { type: string, nullable: true, description: 'ladder_bottom_usd when valid, {:.6}' }
+        spot_usd: { type: string, nullable: true, description: 'The NOCK/USD spot floor_breach uses, {:.6}' }
+        below: { type: boolean, description: 'Spot is below a valid bottom this cycle' }
+        rules:
+          type: array
+          items:
+            type: object
+            properties:
+              rule: { type: string, enum: [alert, double, buy, signals] }
+              status: { type: string, enum: ['on', 'off', invalid] }
+              missing: { type: array, items: { type: string } }
+              invalid: { type: array, items: { type: string } }
+              text: { type: string }
+        reserve_released: { type: boolean, description: 'Below the bottom, the double rule on, reserve_funds_below_bottom true and cash_reserve_usdc set: the reserve may fund the double and the buy' }
+        reserve_available_usdc: { type: string, nullable: true, description: 'min(reserve, wallet USDC above the liquid floor) while released, {:.2}' }
+        alert:
+          type: object
+          nullable: true
+          description: |
+            Null while the alert rule is off. Pushed once per episode: a push is sent when
+            episode_started_at differs from the previous stored snapshot's (a restart reads
+            the latest stored row, so it neither swallows nor repeats one). The episode
+            closes (armed again) after spot stayed at or above the bottom for
+            rearm_hours_above hours; a gap between cycles longer than the schedule allows
+            restarts that stretch. A gap while below keeps the episode (no second push) but
+            restarts below_since, observed_since and the low at the first read after it, so
+            no stretch or low is stated across reads the worker did not make; a low read
+            before a gap while above is labelled as spanning it. A cycle without a usable
+            spot carries the previous alert unchanged (no new episode, no push). While active
+            the quiet scheduler reads the chain on every tick. Never a directive change.
+          properties:
+            active: { type: boolean }
+            bottom_usd: { type: string }
+            spot_usd: { type: string }
+            below_since: { type: string, format: date-time, nullable: true }
+            hours_below: { type: string, nullable: true }
+            episode_started_at: { type: string, format: date-time, nullable: true }
+            observed_since: { type: string, format: date-time, nullable: true, description: 'Start of the unbroken reads in this episode: the crossing, or the first cycle after a gap' }
+            low_usd: { type: string, nullable: true, description: 'Lowest spot a cycle read since observed_since' }
+            low_at: { type: string, format: date-time, nullable: true }
+            above_since: { type: string, format: date-time, nullable: true }
+            rearm_hours_above: { type: string }
+            rearms_at: { type: string, format: date-time, nullable: true }
+            armed: { type: boolean }
+            text: { type: string }
+        double:
+          type: object
+          nullable: true
+          description: |
+            Null while the double rule is off. Applies while the alert is active, NOCK LP
+            holds nothing (under $0.005) and a tracked range is eligible:
+            lp_rebuild_suggestions with lp_multiplier × the LP target, NOCK only from NOCK
+            strictly above treasury_floor_nock (no tolerance band), USDC from wallet USDC
+            above the liquid floor and, unless the reserve is released below the bottom, at
+            most the standing reserve's headroom (the stable balance counts NOCK LP and
+            ladder USDC; so at most global_status.dry_powder_usdc, and equal to it only
+            with no active plan, whose remaining tranches the liquid floor keeps). When the doubled set does not
+            beat the usual, the usual stands (usual_kept) and the text states the usual's
+            own funds. limited_by names the binding source (checked by sizing again with
+            each source unbounded); when the reserve's headroom sets the USDC, the label and
+            each deposit's limited_by name it. An invalid cash_reserve_usdc sizes neither the
+            doubled part nor the buy (reserve_invalid); the usual tranches stand.
+          properties:
+            status: { type: string, enum: [applied, usual_kept, not_below, lp_not_empty, not_under_target, no_positions, nothing_eligible, reserve_invalid] }
+            multiplier: { type: string }
+            applied_multiple: { type: string, nullable: true }
+            limited_by: { type: string, nullable: true, enum: [usdc, nock, usdc_and_nock, null] }
+            label: { type: string, nullable: true, description: '"×2 of the usual" or "×1.4: limited by USDC"' }
+            usual_add_usd: { type: string, nullable: true }
+            doubled_add_usd: { type: string, nullable: true }
+            nock_above_floor: { type: string, nullable: true }
+            usdc_available: { type: string, nullable: true }
+            usdc_in_tranches: { type: string, nullable: true }
+            nock_in_tranches: { type: string, nullable: true }
+            text: { type: string }
+        buy:
+          type: object
+          nullable: true
+          description: |
+            Only below the bottom with the double sized. saved_usdc = Σ (USDC the same
+            deposit, same range and same NOCK, needs with the pool at bottom_usd − USDC it
+            needs at spot), by mint_math's exact amounts for a concentrated range and by the
+            pool ratio (USDC = NOCK × price) for a full-range x*y=k pool. buy_usdc =
+            min(saved_usdc, usdc_left_after_tranches), where usdc_left_after_tranches is
+            wallet USDC above the liquid floor less the deposits' USDC and, unless the
+            reserve is released, at most the reserve's headroom. A statement of the rule,
+            never a transaction.
+          properties:
+            status: { type: string, enum: [stated, nothing_saved, no_usdc_left] }
+            saved_usdc: { type: string }
+            usdc_left_after_tranches: { type: string }
+            buy_usdc: { type: string }
+            nock_at_spot: { type: string }
+            spot_usd: { type: string }
+            bottom_usd: { type: string }
+            limited_by: { type: string, nullable: true }
+            ranges:
+              type: array
+              items:
+                type: object
+                properties:
+                  position_id: { type: string }
+                  label: { type: string }
+                  nock: { type: string }
+                  usdc_at_bottom: { type: string, nullable: true }
+                  usdc_at_spot: { type: string, nullable: true }
+                  saved_usdc: { type: string, nullable: true }
+                  method: { type: string, enum: [mint_math, full_range_ratio, none] }
+                  note: { type: string, nullable: true }
+            venue: { type: string, nullable: true, description: "The venue the plan's route quotes of this cycle found more NOCK on" }
+            venue_note: { type: string }
+            text: { type: string }
+        signals:
+          type: object
+          nullable: true
+          description: |
+            Descriptive only: never an amount, never the directive. Hourly closes (the last
+            stored reading of each completed UTC hour; NOCK from floor_breach.spot_price_usd
+            or the price-source pool's sqrt price, ETH from global_status.eth_price_usd),
+            read at most once per UTC hour and carried forward. Raw single readings never
+            set a low. Lows are dated to the earliest hour at the minimum. Falling knife:
+            the most recent NOCK close that was strictly below every close of the
+            lookback_hours before it (a new low) is under knife_new_low_hours old; the
+            history read is lookback_hours + knife_new_low_hours. nock_hours_since_low and
+            the "new low this hour" wording use the same new-low rule (null: no close read
+            was a new low). A bottom may be in: NOCK no new low for
+            bottom_no_new_low_hours or more, ETH at least bottom_market_min_rebound_pct
+            above its own low and within bottom_market_max_fade_pct of its high since that
+            low, NOCK at most bottom_nock_max_above_low_pct above its low.
+          properties:
+            status: { type: string, enum: [measured, insufficient, unavailable] }
+            reason: { type: string, nullable: true }
+            computed_at: { type: string, format: date-time, nullable: true }
+            through_hour: { type: string, format: date-time, nullable: true }
+            lookback_hours: { type: string }
+            nock_closes: { type: integer }
+            eth_closes: { type: integer }
+            nock_close_usd: { type: string, nullable: true }
+            nock_low_usd: { type: string, nullable: true }
+            nock_low_hour: { type: string, nullable: true }
+            nock_hours_since_low: { type: integer, nullable: true }
+            nock_last_new_low_hour: { type: string, format: date-time, nullable: true }
+            nock_pct_above_low: { type: string, nullable: true }
+            eth_close_usd: { type: string, nullable: true }
+            eth_low_usd: { type: string, nullable: true }
+            eth_low_hour: { type: string, nullable: true }
+            eth_high_since_low_usd: { type: string, nullable: true }
+            eth_rebound_pct: { type: string, nullable: true }
+            eth_fade_pct: { type: string, nullable: true }
+            falling_knife: { type: boolean }
+            bottom_may_be_in: { type: boolean }
+            observed: { type: array, items: { type: string } }
+            not_observed: { type: array, items: { type: string } }
+            line: { type: string }
+            note: { type: string }
+        statement: { type: string }
 
     FloorBreach:
       type: object

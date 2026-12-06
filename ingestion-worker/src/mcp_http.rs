@@ -181,8 +181,12 @@ pub(crate) async fn mcp_http_handler(
                         // The WETH/NOCK bet card (#181), after the ladder suggestion.
                         &crate::bet_suggest_text::with_bet_suggestion(
                             &crate::ladder_suggest_text::with_ladder_suggestion(
-                                // Calls to action by tier and the ladder maintenance (#169).
-                                &crate::events_text::with_events(&format_shot_advice_text(&data_val), &data_val, Some(health)),
+                                // Below the ladder bottom (#198), after the calls to action.
+                                &crate::below_bottom_text::with_below_bottom(
+                                    // Calls to action by tier and the ladder maintenance (#169).
+                                    &crate::events_text::with_events(&format_shot_advice_text(&data_val), &data_val, Some(health)),
+                                    &data_val,
+                                ),
                                 &data_val,
                                 Some(health),
                             ),

@@ -377,6 +377,7 @@ pub(super) fn example_profile() -> OperatorProfile {
         ladder_rungs: None,
         ladder_maintenance: None,
         nock_bets: None,
+        below_bottom: None,
     }
 }
 

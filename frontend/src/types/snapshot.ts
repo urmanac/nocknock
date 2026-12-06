@@ -62,6 +62,10 @@ export interface DerivedMetrics {
   /** The ladder shape (2.11.0, #169): bars whose area on a log price axis is their capital.
    *  Absent without a tracked ladder or from an older worker. */
   ladder_profile?: import('../ladderProfile').LadderProfile | null;
+  /** Below the ladder bottom (2.15.0, #198): the alert, the doubled LP tranches, the buy
+   *  with the USDC saved and the descriptive signals. Absent without
+   *  `operator_profile.below_bottom` or from an older worker. */
+  below_bottom?: import('../belowBottom').BelowBottom | null;
 }
 
 /** Plan progress, derived from config + receipt-verified buys only (2.1.0) */

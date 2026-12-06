@@ -85,6 +85,16 @@ pub(crate) fn tick_plan(
     TickPlan::Probe
 }
 
+/// While NOCK is below the ladder bottom (#198) every tick reads the chain in full: the ETH
+/// price and the signals stay no staler than the tick, and the alert's clocks keep running.
+/// A full read already planned stays as it is. Pure.
+pub(crate) fn below_bottom_tick(plan: TickPlan, below_bottom_active: bool) -> TickPlan {
+    match plan {
+        TickPlan::Probe if below_bottom_active => TickPlan::Full("NOCK is below the ladder bottom: every tick reads the chain"),
+        other => other,
+    }
+}
+
 /// The oldest a snapshot may get while the cheap evidence keeps saying nothing moved.
 /// Pure. With a viewer present it is the idle window; otherwise `quiet_full_read_seconds`
 /// (never shorter than the idle window).
@@ -172,6 +182,8 @@ pub(crate) async fn run_scheduled_tick(state: &Arc<AppState>) -> Result<()> {
         state.idle_window_seconds(),
         state.config.quiet_full_read_seconds,
     );
+    let below = state.latest_snapshot.lock().await.as_ref().map_or(false, |s| below_bottom_active(&s.data));
+    let plan = below_bottom_tick(plan, below);
     if let (TickPlan::Probe, Some(baseline), Some((url, wallet))) = (&plan, baseline, probe_target(state)) {
         // The schedule counts from this tick whether or not a cycle follows.
         state.presence.note_tick(now);
