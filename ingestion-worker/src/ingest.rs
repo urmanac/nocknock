@@ -343,7 +343,7 @@ pub(crate) async fn run_ingestion_cycle(state: &Arc<AppState>) -> Result<()> {
 
     // Build snapshot data (cycle_snapshot_data). What the previous snapshot held
     // decides a closed position's first-seen time and whether its closing is pushed.
-    let (mut snapshot_data, closed_notes) = {
+    let (mut snapshot_data, mut closed_notes) = {
         let prev = state.latest_snapshot.lock().await;
         cycle_snapshot_data(raw_data, derived_metrics, prev.as_ref().map(|s| &s.data), &Utc::now().to_rfc3339())
     };
@@ -360,6 +360,15 @@ pub(crate) async fn run_ingestion_cycle(state: &Arc<AppState>) -> Result<()> {
     // The bet card (#181), on the assembled snapshot, like the ladder card: it never changes
     // the directive or a push. Left out of the state hash.
     attach_bet_suggestion(&mut snapshot_data, &profile, &bet_detection);
+    // Below the ladder bottom (#198): the descriptive signals on hourly closes of stored
+    // snapshots (at most one query an hour, carried forward) and the buy's venue from the
+    // plan's route quotes. Left out of the state hash; they change no amount.
+    if let Some(sig) = signals_for_cycle(&state.db, &profile, Utc::now()).await {
+        if let Some(bb) = snapshot_data.derived_metrics.below_bottom.as_mut() {
+            bb.signals = Some(sig);
+        }
+    }
+    attach_buy_venue(&mut snapshot_data);
     // Ladder maintenance and the calls to action as events (#169), after everything they
     // read is attached. Their clocks come from the previous snapshot (in memory; the
     // latest stored one after a restart); a gap past the /health window restarts them.
@@ -369,6 +378,13 @@ pub(crate) async fn run_ingestion_cycle(state: &Arc<AppState>) -> Result<()> {
         // The longest gap the schedule itself leaves: a quiet chain with nobody looking.
         let gap_limit = max_snapshot_age_seconds(false, state.idle_window_seconds(), state.config.quiet_full_read_seconds) as i64 + HEALTH_SYNC_GRACE_SECONDS;
         attach_maintenance_and_events(&mut snapshot_data, &profile, prev.as_ref(), gap_limit, Utc::now());
+        // A crossing below the ladder bottom (#198) is a fact of its own, pushed once like a
+        // position closing: decided against the previous stored snapshot's alert (its
+        // episode), so a restart neither swallows nor repeats it. Never a directive change.
+        closed_notes.extend(below_bottom_push(
+            prev.as_ref().and_then(|p| p.data.derived_metrics.below_bottom.as_ref()),
+            snapshot_data.derived_metrics.below_bottom.as_ref(),
+        ));
     }
 
     // Compute deterministic state hash
@@ -502,7 +518,11 @@ pub(crate) fn canonical_state_json(data: &SnapshotData) -> serde_json::Value {
 }
 
 pub(crate) fn strip_volatile_time_fields(value: &mut serde_json::Value) {
-    const VOLATILE_KEYS: [&str; 18] = [
+    const VOLATILE_KEYS: [&str; 19] = [
+        // Below the ladder bottom (#198): the alert's clocks, the signals on stored hourly
+        // closes and the buy, worked out from the hashed state and the history. The doubled
+        // deposits themselves are in lp_rebuild, which is hashed.
+        "below_bottom",
         // The bet card (#181): worked out from the hashed positions and the bet pool's
         // price, which moves with every swap; it adds nothing to the wallet's state.
         "bet_suggestion",

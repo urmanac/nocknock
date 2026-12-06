@@ -120,6 +120,9 @@ use bet_suggest::*;
 mod bet_suggest_text;
 mod bet_detect;
 use bet_detect::*;
+mod below_bottom;
+use below_bottom::*;
+mod below_bottom_text;
 
 // ============================================================
 // Configuration
@@ -178,6 +181,54 @@ pub struct OperatorProfile {
     /// invalid key is named on the card and nothing is sized. Unset = no bet card.
     #[serde(default)]
     pub nock_bets: Option<NockBetsConfig>,
+    /// Below the ladder bottom (#198, operator decisions 2026-12-06): the alert while spot
+    /// NOCK/USD is under `ladder_bottom_usd`, the doubled LP tranche rebuild, the buy with
+    /// the USDC saved by waiting and the descriptive market signals. Every key has no
+    /// default: a rule whose settings are not all set is off, and the snapshot names the
+    /// missing ones. Unset = no block in the snapshot.
+    #[serde(default)]
+    pub below_bottom: Option<BelowBottomConfig>,
+}
+
+/// `operator_profile.below_bottom` (#198). No key has a default: NockNock never fills one
+/// in. Validated in below_bottom.rs; an invalid value turns its rule off and is stated,
+/// never a cycle failure.
+#[derive(Deserialize, Serialize, Debug, Clone, Default, PartialEq)]
+pub struct BelowBottomConfig {
+    /// alert: hours NOCK must stay at or above `ladder_bottom_usd`, without a break, before
+    /// the next crossing below it is pushed again. 0 or more.
+    #[serde(default)]
+    pub rearm_hours_above: Option<f64>,
+    /// double: the multiple of the usual LP tranche suggestion while NOCK is below the
+    /// bottom and NOCK LP holds nothing. 1 or more.
+    #[serde(default)]
+    pub lp_multiplier: Option<f64>,
+    /// double and buy: whether the standing reserve (`cash_reserve_usdc`) may fund them
+    /// below the bottom. true or false.
+    #[serde(default)]
+    pub reserve_funds_below_bottom: Option<bool>,
+    /// signals: the window of hourly closes, in hours. Above 0.
+    #[serde(default)]
+    pub lookback_hours: Option<f64>,
+    /// signals, falling knife: NOCK made a new `lookback_hours` low within this many hours.
+    /// Above 0.
+    #[serde(default)]
+    pub knife_new_low_hours: Option<f64>,
+    /// signals, a bottom may be in: NOCK made no new low for at least this many hours. 0 or more.
+    #[serde(default)]
+    pub bottom_no_new_low_hours: Option<f64>,
+    /// signals, a bottom may be in: ETH at least this many percent above its own lookback
+    /// low. 0 or more.
+    #[serde(default)]
+    pub bottom_market_min_rebound_pct: Option<f64>,
+    /// signals, a bottom may be in: ETH within this many percent of its high since that
+    /// low. 0 or more.
+    #[serde(default)]
+    pub bottom_market_max_fade_pct: Option<f64>,
+    /// signals, a bottom may be in: NOCK at most this many percent above its lookback low.
+    /// 0 or more.
+    #[serde(default)]
+    pub bottom_nock_max_above_low_pct: Option<f64>,
 }
 
 /// `operator_profile.nock_bets` (#181). No key has a default: NockNock never fills one in.
@@ -296,6 +347,7 @@ impl Default for OperatorProfile {
             ladder_rungs: None,
             ladder_maintenance: None,
             nock_bets: None,
+            below_bottom: None,
         }
     }
 }
@@ -1228,6 +1280,14 @@ struct DerivedMetrics {
     /// set. Left out of the state hash.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     bet_suggestion: Option<serde_json::Value>,
+    /// Below the ladder bottom (snapshot 2.15.0, issue #198): the alert with the clocks it
+    /// carries from the previous snapshot, the doubled LP tranche rebuild, the buy with the
+    /// USDC saved by waiting and the descriptive market signals, with every rule's missing
+    /// settings. Built by `below_bottom.rs`. Absent when `operator_profile.below_bottom` is
+    /// not set. Left out of the state hash; the doubled suggestions themselves are in
+    /// `lp_rebuild`, which is hashed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    below_bottom: Option<BelowBottom>,
 }
 
 /// Fees per unit of liquidity measured on our own tracked ranges (2.10.0). One pool
@@ -1795,6 +1855,180 @@ struct LpExclusion {
     reason: String,
 }
 
+/// Below the ladder bottom (snapshot 2.15.0, issue #198): `derived_metrics.below_bottom`.
+/// Every figure is the snapshot's own or a stored snapshot's; nothing here signs anything.
+#[derive(Serialize, Deserialize, Debug, Default, Clone, PartialEq)]
+struct BelowBottom {
+    /// The settings as written, by key (`operator_profile.below_bottom.*` and
+    /// `operator_profile.ladder_bottom_usd`), as strings; null when unset.
+    settings: std::collections::BTreeMap<String, Option<String>>,
+    /// `ladder_bottom_usd` when valid, `{:.6}`; null when unset or invalid.
+    bottom_usd: Option<String>,
+    /// The NOCK/USD spot the alert compares (the price `floor_breach.spot_price_usd` uses), `{:.6}`.
+    spot_usd: Option<String>,
+    /// Spot is below a valid bottom this cycle.
+    below: bool,
+    /// One entry per rule: alert, double, buy, signals.
+    rules: Vec<BelowBottomRule>,
+    /// Below the bottom with `reserve_funds_below_bottom: true` and the double rule on: the
+    /// standing reserve may fund the double and the buy, and the reserve event is quiet.
+    reserve_released: bool,
+    /// What the standing reserve can fund this cycle (wallet USDC above the liquid floor, at
+    /// most the reserve), `{:.2}`; null when no reserve is set or it is not released.
+    reserve_available_usdc: Option<String>,
+    #[serde(default)]
+    alert: Option<BelowBottomAlert>,
+    #[serde(default)]
+    double: Option<BelowBottomDouble>,
+    #[serde(default)]
+    buy: Option<BelowBottomBuy>,
+    #[serde(default)]
+    signals: Option<BelowBottomSignals>,
+    statement: String,
+}
+
+/// One rule of the below-bottom block and the settings it still needs (#198).
+#[derive(Serialize, Deserialize, Debug, Default, Clone, PartialEq)]
+struct BelowBottomRule {
+    /// alert | double | buy | signals
+    rule: String,
+    /// on | off (a setting is missing) | invalid (a setting is set to a value it cannot take)
+    status: String,
+    /// Settings not set, by full key.
+    missing: Vec<String>,
+    /// Settings set to a value the rule cannot use, by full key.
+    invalid: Vec<String>,
+    text: String,
+}
+
+/// The below-bottom alert (#198). Its clocks are carried from the previous stored snapshot,
+/// never from memory, so a restart neither swallows nor repeats a push.
+#[derive(Serialize, Deserialize, Debug, Default, Clone, PartialEq)]
+struct BelowBottomAlert {
+    /// Spot is below the bottom this cycle.
+    active: bool,
+    bottom_usd: String,
+    spot_usd: String,
+    /// Start of the current stretch below the bottom (RFC 3339); null while at or above it.
+    below_since: Option<String>,
+    /// Hours of that stretch, `{:.1}`.
+    hours_below: Option<String>,
+    /// The crossing that opened the episode: pushed once. Null once the alert re-armed.
+    episode_started_at: Option<String>,
+    /// The lowest spot read by a cycle since that crossing, `{:.6}`, and when.
+    low_usd: Option<String>,
+    low_at: Option<String>,
+    /// While the episode is open and spot is at or above the bottom: since when, without a
+    /// break the worker could see.
+    above_since: Option<String>,
+    /// `rearm_hours_above`, as set.
+    rearm_hours_above: String,
+    /// When the alert re-arms if spot stays at or above the bottom; null otherwise.
+    rearms_at: Option<String>,
+    /// No episode is open: the next crossing below the bottom is pushed.
+    armed: bool,
+    text: String,
+}
+
+/// The doubled LP tranche rebuild (#198).
+#[derive(Serialize, Deserialize, Debug, Default, Clone, PartialEq)]
+struct BelowBottomDouble {
+    /// applied (the doubled suggestions are in lp_rebuild) | usual_kept (the funds allow no
+    /// more than the usual) | not_below | lp_not_empty | not_under_target | no_positions
+    /// | nothing_eligible | off
+    status: String,
+    /// `lp_multiplier`, as set.
+    multiplier: String,
+    /// The doubled deposits' value over the usual ones', `{:.2}`; null when not computed.
+    applied_multiple: Option<String>,
+    /// usdc | nock | usdc_and_nock; null when the funds did not bind.
+    limited_by: Option<String>,
+    /// "×2 of the usual" or "×1.4: limited by USDC".
+    label: Option<String>,
+    usual_add_usd: Option<String>,
+    doubled_add_usd: Option<String>,
+    /// NOCK strictly above `treasury_floor_nock` (the tolerance band is not used), `{:.0}`.
+    nock_above_floor: Option<String>,
+    /// USDC the doubled deposits may use: wallet USDC above the liquid floor, less the
+    /// reserve unless it is released, `{:.2}`.
+    usdc_available: Option<String>,
+    usdc_in_tranches: Option<String>,
+    nock_in_tranches: Option<String>,
+    text: String,
+}
+
+/// What one doubled deposit needs at the bottom and at spot, same range, same NOCK (#198).
+#[derive(Serialize, Deserialize, Debug, Default, Clone, PartialEq)]
+struct BelowBottomSaved {
+    position_id: String,
+    label: String,
+    nock: String,
+    usdc_at_bottom: Option<String>,
+    usdc_at_spot: Option<String>,
+    saved_usdc: Option<String>,
+    /// mint_math (exact integer amounts for the range) | full_range_ratio (an x*y=k pool:
+    /// USDC = NOCK × the pool price)
+    method: String,
+    note: Option<String>,
+}
+
+/// The buy with the USDC saved by waiting (#198). A statement of the rule, never a
+/// transaction.
+#[derive(Serialize, Deserialize, Debug, Default, Clone, PartialEq)]
+struct BelowBottomBuy {
+    /// stated | nothing_saved | no_usdc_left
+    status: String,
+    saved_usdc: String,
+    /// USDC the doubled deposits leave of `double.usdc_available`, `{:.2}`.
+    usdc_left_after_tranches: String,
+    buy_usdc: String,
+    /// What `buy_usdc` buys at spot, `{:.0}`.
+    nock_at_spot: String,
+    spot_usd: String,
+    bottom_usd: String,
+    /// usdc_left: the cap bound the buy; null otherwise.
+    limited_by: Option<String>,
+    ranges: Vec<BelowBottomSaved>,
+    /// The venue the plan's route quotes found more NOCK on this cycle; null when none was quoted.
+    venue: Option<String>,
+    venue_note: String,
+    text: String,
+}
+
+/// The descriptive market signals on hourly closes (#198). They never change an amount or
+/// the directive.
+#[derive(Serialize, Deserialize, Debug, Default, Clone, PartialEq)]
+struct BelowBottomSignals {
+    /// measured | insufficient | unavailable
+    status: String,
+    reason: Option<String>,
+    /// When the stored history was last read (RFC 3339): at most once per UTC hour.
+    computed_at: Option<String>,
+    /// The last completed UTC hour whose close is used.
+    through_hour: Option<String>,
+    lookback_hours: String,
+    nock_closes: usize,
+    eth_closes: usize,
+    nock_close_usd: Option<String>,
+    nock_low_usd: Option<String>,
+    nock_low_hour: Option<String>,
+    nock_hours_since_low: Option<i64>,
+    nock_pct_above_low: Option<String>,
+    eth_close_usd: Option<String>,
+    eth_low_usd: Option<String>,
+    eth_low_hour: Option<String>,
+    eth_high_since_low_usd: Option<String>,
+    eth_rebound_pct: Option<String>,
+    eth_fade_pct: Option<String>,
+    falling_knife: bool,
+    bottom_may_be_in: bool,
+    observed: Vec<String>,
+    not_observed: Vec<String>,
+    /// The card's one line: the measured numbers and which signals were observed.
+    line: String,
+    note: String,
+}
+
 /// What the wallet can put into LP without breaking another rule.
 #[derive(Debug, Default, Clone, Copy)]
 struct RebuildFunds {
@@ -2066,7 +2300,7 @@ struct LadderRungSetting {
 }
 
 /// Snapshot spec version the worker emits (specs/core/snapshot.yaml info.version).
-const SNAPSHOT_SPEC_VERSION: &str = "2.12.0";
+const SNAPSHOT_SPEC_VERSION: &str = "2.15.0";
 
 /// The gas (wallet ETH + WETH) and ETH pillar figures, each None when it cannot be
 /// measured: unread wallet balances or an unpriced ETH. Never a zero stand-in.
@@ -2683,3 +2917,5 @@ mod tests_presence;
 mod tests_quiet;
 #[cfg(test)]
 mod tests_bets;
+#[cfg(test)]
+mod tests_below_bottom;

@@ -435,22 +435,28 @@ pub(crate) fn compute_derived_metrics_with_fills(raw: &RawOnChainData, prev_hwm:
     if !raw.positions.iter().any(|p| is_nock_lp(raw, p)) {
         lp_rebuild.status = "no_positions".to_string();
     }
+    // USDC that must stay liquid: the cash target, or the tax reserve plus the
+    // accumulation plan's unspent budget, whichever is larger.
+    // With the ledger unread the plan's remainder is unknown; the whole budget is
+    // the most it can be, so that is what stays liquid (issue #130).
+    let plan_remaining = active_plan
+        .and_then(|p| {
+            if p.progress_unknown {
+                p.budget_usdc.parse::<f64>().ok()
+            } else {
+                p.remaining_usdc.parse::<f64>().ok()
+            }
+        })
+        .unwrap_or(0.0);
+    let liquid_floor = cash_target_usd.max(tax_reserve_usd + plan_remaining);
+    // Below the ladder bottom (#198): every rule from operator_profile.below_bottom, no
+    // defaults. Absent without that block.
+    let mut below_bottom: Option<BelowBottom> = profile
+        .below_bottom
+        .as_ref()
+        .map(|cfg| below_bottom_base(profile, cfg, spot_price, reserve.amount(), wallet_usdc - liquid_floor));
     if lp_rebuild.status == "under_target" {
         let lp_target_usd = total_portfolio_usd * (profile.target_weights_bps.uniswap_lp as f64 / 10000.0);
-        // USDC that must stay liquid: the cash target, or the tax reserve plus the
-        // accumulation plan's unspent budget, whichever is larger.
-        // With the ledger unread the plan's remainder is unknown; the whole budget is
-        // the most it can be, so that is what stays liquid (issue #130).
-        let plan_remaining = active_plan
-            .and_then(|p| {
-                if p.progress_unknown {
-                    p.budget_usdc.parse::<f64>().ok()
-                } else {
-                    p.remaining_usdc.parse::<f64>().ok()
-                }
-            })
-            .unwrap_or(0.0);
-        let liquid_floor = cash_target_usd.max(tax_reserve_usd + plan_remaining);
         let (budget_nock, floor_tolerance_nock) = lp_nock_budget(wallet_nock, floor, profile.lp_floor_tolerance_bps);
         let funds = RebuildFunds {
             // A range sells its NOCK as price rises, so in a large enough rally NOCK
@@ -463,6 +469,24 @@ pub(crate) fn compute_derived_metrics_with_fills(raw: &RawOnChainData, prev_hwm:
             usdc: wallet_usdc - liquid_floor,
         };
         let (suggestions, excluded) = lp_rebuild_suggestions(raw, lp_target_usd, funds);
+        // The doubled tranches (#198): below the bottom with NOCK LP empty, the same sizing
+        // with lp_multiplier × the target, NOCK strictly above the floor and USDC that
+        // includes the reserve only when it is released. The usual ones otherwise.
+        let (suggestions, excluded) = match (below_bottom.as_mut(), profile.below_bottom.as_ref()) {
+            (Some(bb), Some(cfg)) => {
+                let ctx = DoubleCtx {
+                    raw,
+                    lp_target_usd,
+                    nock_lp_usd,
+                    wallet_nock,
+                    floor,
+                    usdc_free: wallet_usdc - liquid_floor,
+                    reserve_usdc: reserve.amount(),
+                };
+                double_rebuild(bb, cfg, &ctx, suggestions, excluded)
+            }
+            _ => (suggestions, excluded),
+        };
         // Worst case for the floor: every range sells all its NOCK, so only wallet
         // NOCK not being deposited remains.
         let suggested_nock: f64 = suggestions
@@ -476,6 +500,11 @@ pub(crate) fn compute_derived_metrics_with_fills(raw: &RawOnChainData, prev_hwm:
         lp_rebuild.floor_tolerance_nock = Some(format!("{:.0}", floor_tolerance_nock));
         lp_rebuild.suggestions = suggestions;
         lp_rebuild.excluded = excluded;
+    }
+    if let (Some(bb), Some(cfg)) = (below_bottom.as_mut(), profile.below_bottom.as_ref()) {
+        double_not_sized(bb, cfg, &lp_rebuild.status);
+        // The buy with the USDC saved by waiting (#198), from the deposits just sized.
+        buy_from_double(bb, raw, &lp_rebuild.suggestions, spot_price);
     }
 
     // Dynamic Shot Advice Engine (v0.5.1). Every figure comes from config or the chain;
@@ -563,7 +592,11 @@ pub(crate) fn compute_derived_metrics_with_fills(raw: &RawOnChainData, prev_hwm:
         .first()
         .map(|w| format!("The tracked wallet {}", w.wallet_address))
         .unwrap_or_else(|| "The tracked wallet".to_string());
-    let dip_zone = spot_price > 0.0 && spot_price < 0.020;
+    // The dip zone is below the operator's own ladder bottom (#198); with none set, or an
+    // invalid one, there is no dip zone (it was a hard-coded $0.020 before).
+    let ladder_bottom = profile.ladder_bottom_usd.filter(|b| b.is_finite() && *b > 0.0);
+    let dip_zone = matches!(ladder_bottom, Some(b) if spot_price > 0.0 && spot_price < b);
+    let bottom_words = format!("${:.4} ladder bottom", ladder_bottom.unwrap_or(0.0));
 
     let (advice_action, advice_details) = if floor > 0.0 && total_nock < floor {
         let deficit = format!(
@@ -653,8 +686,8 @@ pub(crate) fn compute_derived_metrics_with_fills(raw: &RawOnChainData, prev_hwm:
         (
             "TAX RESERVE SHORT (No Buy Advised)".to_string(),
             format!(
-                "Spot price (${:.5}) is below the $0.020 accumulation line, but the virtual tax reserve (${:.2}) exceeds liquid wallet USDC (${:.2}).{} No buy is advised while wallet USDC is below the reserve.",
-                spot_price, tax_reserve_usd, wallet_usdc, lp_usdc_note
+                "Spot price (${:.5}) is below your {}, but the virtual tax reserve (${:.2}) exceeds liquid wallet USDC (${:.2}).{} No buy is advised while wallet USDC is below the reserve.",
+                spot_price, bottom_words, tax_reserve_usd, wallet_usdc, lp_usdc_note
             ),
         )
     } else if !plan_configured && total_nock <= 0.0 && wallet_usdc >= PLAN_DUST_USDC {
@@ -670,8 +703,8 @@ pub(crate) fn compute_derived_metrics_with_fills(raw: &RawOnChainData, prev_hwm:
         (
             "DIP ZONE (No Buy Plan Configured)".to_string(),
             format!(
-                "Spot ${:.5} is below the $0.020 accumulation line and the wallet holds ${:.2} of liquid USDC. {}{} NockNock does not size buys outside a plan: {} and it will pace them.{}",
-                spot_price, wallet_usdc, dry_powder_sentence, lp_usdc_note, own_plan_hint, gas_note
+                "Spot ${:.5} is below your {} and the wallet holds ${:.2} of liquid USDC. {}{} NockNock does not size buys outside a plan: {} and it will pace them.{}",
+                spot_price, bottom_words, wallet_usdc, dry_powder_sentence, lp_usdc_note, own_plan_hint, gas_note
             ),
         )
     } else {
@@ -693,8 +726,8 @@ pub(crate) fn compute_derived_metrics_with_fills(raw: &RawOnChainData, prev_hwm:
         };
         let dip_note = if !plan_configured && dip_zone {
             format!(
-                " Spot (${:.5}) is below the $0.020 accumulation line. NockNock does not size buys outside a plan: {} to have them paced.",
-                spot_price, own_plan_hint
+                " Spot (${:.5}) is below your {}. NockNock does not size buys outside a plan: {} to have them paced.",
+                spot_price, bottom_words, own_plan_hint
             )
         } else {
             String::new()
@@ -999,6 +1032,8 @@ pub(crate) fn compute_derived_metrics_with_fills(raw: &RawOnChainData, prev_hwm:
         ladder_profile: None,
         // Filled from the assembled snapshot (#181): bet_suggest::attach_bet_suggestion.
         bet_suggestion: None,
+        // #198: the rules, the double and the buy here; the alert and the signals by the cycle.
+        below_bottom,
         velocity_gas_sandbox: VelocityGasSandbox {
             contracts: fee_entries
                 .iter()

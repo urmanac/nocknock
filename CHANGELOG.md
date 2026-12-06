@@ -7,6 +7,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Below the ladder bottom (#198).** A new `operator_profile.below_bottom` section, every
+  key the operator's own with no default; a rule stays off until all it needs are set, and
+  the card, the quiet events and get_shot_advice name what is missing. Snapshot 2.15.0 adds
+  `derived_metrics.below_bottom` (out of the state hash).
+  - **Alert:** one push when NOCK first crosses under `ladder_bottom_usd`, joined to the
+    cycle's notification (the directive is unchanged), and a top-of-page event on the
+    accumulation plan card with the stretch, the hours below and the low since the crossing.
+    The clocks are carried in the stored snapshot, so a restart neither repeats nor swallows
+    the push; it re-arms only after NOCK holds at or above the bottom for
+    `rearm_hours_above` hours without a gap the worker cannot vouch for.
+  - **LP tranches:** while below the bottom and NOCK LP holds nothing, the rebuild
+    suggestion is `lp_multiplier` times the usual. NOCK comes only from what sits strictly
+    above `treasury_floor_nock` (the tolerance band is not used); with
+    `reserve_funds_below_bottom: true` the standing reserve may fund it, and the reserve
+    event is quiet ("RESERVE IN USE BELOW THE LADDER BOTTOM") instead of a breach. The card
+    says "×2 of the usual" or "×1.3: limited by USDC" (or NOCK above the floor, or both).
+  - **Buy with the USDC saved:** the doubled deposits' USDC at the bottom less their USDC
+    at spot, same ranges and same NOCK (`mint_math` for concentrated ranges, the pool ratio
+    for a full-range Aero pool), capped by the USDC the deposits leave. A statement of the
+    rule; NockNock signs nothing.
+  - **Signals, descriptive only:** "falling knife" and "a bottom may be in" on hourly
+    closes (the last stored reading of each completed UTC hour) of NOCK and ETH, read from
+    stored snapshots at most once per UTC hour. They never change an amount or the
+    directive. On the stored prices of 2026-12-02..06 with the operator's values, "a bottom
+    may be in" is first observed with the 05Z close on 12-06 and not on 12-05 05-11Z, where
+    single-reading ETH wicks would have set it off.
+  - Below the bottom every quiet tick is a full read of the chain.
+
+### Changed
+
+- The DIP ZONE directive for a wallet with no buy plan is read against `ladder_bottom_usd`
+  ("is below your $0.0100 ladder bottom") instead of a hard-coded $0.020 line; with no
+  ladder bottom set there is no dip zone.
+
 ## [0.10.0] - 2026-12-05
 
 A minor release: the worker's schedule and `POST /v1/ingest` change behaviour, and the
