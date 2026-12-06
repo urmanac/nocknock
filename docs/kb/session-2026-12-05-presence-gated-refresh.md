@@ -36,14 +36,14 @@ Each line says how it is known.
 
 - **The price.** Alchemy's pricing page on the day lists a free tier of 30M units a month
   and Pay As You Go at $0.50 per million. The operator's plan was not read (the dashboard
-  needs their login). "Just over $5" fits about 40M units with the first 30M free; if the
+  needs their login). A bill of just over $5 fits about 40M units with the first 30M free; if the
   plan bills from the first unit, the same volume is about $19 and November must have been
   about 10M units.
 - **The volume after the change**: about 27 full cycles and 21 quiet checks a day with
   nobody looking, about 122k units a day, about 3.7M a month, from the one day of NOCK
   transfers above. A busier market means more full cycles.
 
-## What was decided (the operator's words, shortened)
+## What the operator decided
 
 - Track twice an hour when nobody is looking; every 5 minutes when a signed-in user is.
 - A real user is one who signed in with the tracked wallet. No identities are brokered.

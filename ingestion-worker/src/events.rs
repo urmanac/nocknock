@@ -121,8 +121,8 @@ pub(crate) fn eth_ranges(data: &SnapshotData) -> (Vec<EthRange>, usize) {
     (out, unread)
 }
 
-/// The ETH/USDC ranges against the wallet's shortfall (operator, 2026-11-21: "we can plan to
-/// pull the ETH LPs some time after it would cover the $950 usdc reserve"): what they hold,
+/// The ETH/USDC ranges against the wallet's shortfall (operator decision, 2026-11-21: the ETH
+/// LPs may be pulled some time after their USDC side would cover the $950 reserve): what they hold,
 /// what wallet USDC would be if they were withdrawn now, and the ETH price at which their
 /// USDC side alone covers the shortfall, with the WETH they would still hold there. A
 /// measurement; they stay outside the reserve gate (#151, #162). Pure.
@@ -190,8 +190,8 @@ pub(crate) fn eth_ranges_line(data: &SnapshotData, wallet: f64, reserve: f64) ->
     ))
 }
 
-/// The reserve event (#162 reserve; operator's choice, 2026-11-21: "Top when wallet <
-/// $950"): top tier whenever wallet USDC alone is below `cash_reserve_usdc`, with no
+/// The reserve event (#162 reserve; operator decision, 2026-11-21: top of the page whenever
+/// wallet USDC is below the $950 reserve): top tier whenever wallet USDC alone is below `cash_reserve_usdc`, with no
 /// exceptions. Its text gives the wallet / NOCK LP / ladder split of the stable balance the
 /// reserve is measured on, and one measured line on the gas-side ETH/USDC ranges. Pure.
 pub(crate) fn reserve_event(data: &SnapshotData) -> Option<Value> {

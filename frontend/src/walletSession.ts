@@ -3,7 +3,7 @@
  *
  * Before this, each surface kept its own copy of "which account is paired" and the SDK
  * provider was created once and kept for the life of the page. Two things followed
- * (operator, 2026-12-05: "I had to refresh the page between unpair and pair"):
+ * (operator report, 2026-12-05: pairing again after an unpair needed a page reload):
  *
  * - a provider that had been disconnected, or whose first start-up had failed, was
  *   handed out again, and only a page reload made a new one;

@@ -49,7 +49,7 @@ WETH/NOCK bet card is new.
   Refresh now, and when the cheap check last found nothing. The heartbeat is sent only
   while the page is on screen. New dependencies: `k256`, `sha3`, `getrandom`.
 
-- **A quieter dashboard as the history grows** (operator, 2026-12-05: "way too noisy").
+- **A quieter dashboard as the history grows** (operator decision, 2026-12-05: the dashboard had become too noisy).
   Nothing is deleted and no total changes; what holds nothing is folded, not drawn.
   - Tracked positions with no liquidity (five that day: four emptied ladder NFTs and a
     withdrawn WETH/USDC range) no longer take a card each. One line, "5 empty positions:
@@ -201,7 +201,7 @@ Before you upgrade:
 
 ### Added
 
-- **Ladder maintenance, with a "keep it in your pants" restraint model (#169).**
+- **Ladder maintenance, with a restraint model (#169).**
   `derived_metrics.ladder_maintenance` (snapshot 2.11.0, additive) states per tracked
   ladder rung what its role's rule says this cycle, gated by
   `operator_profile.ladder_maintenance`: `min_hours_out_of_range`, `cooldown_hours`,
@@ -214,15 +214,15 @@ Before you upgrade:
     days in range and the fees earned so far. Once stated it stands until the price is
     back in its range (hysteresis).
   - **deep**: after it converted at least the fill fraction and the price recovered the
-    recovery percent above the lowest price seen while it held NOCK, a pull is stated
-    ("pull the reserve at the right time"). It is never moved or chased down. Fully
+    recovery percent above the lowest price seen while it held NOCK, a pull is stated, so
+    the reserve is pulled at the right time. It is never moved or chased down. Fully
     converted at its bottom it is reported, and no lower ladder is ever suggested.
   - **cap**: out of range above it sold its NOCK by design; stated, never refilled.
   The clocks are carried from the previous snapshot (no table, no migration); a gap past
   the /health window restarts them. Each suggestion states what the operator would sign;
   NockNock builds and signs nothing.
-- **The ladder shape (#169; operator, 2026-11-21: "so that we can approximate the bottle
-  shape and judge whether it looks bottle-y").** `derived_metrics.ladder_profile` (snapshot
+- **The ladder shape (#169; operator decision, 2026-11-21: the chart exists to approximate
+  the bottle shape and judge whether the ladder matches it).** `derived_metrics.ladder_profile` (snapshot
   2.11.0, additive) and a chart in the dashboard's ladder section and on the phone: every
   deployed USDC/NOCK range as a bar on a logarithmic price axis, its height
   capital / ln(high/low) so its area is its capital (a rung's capital is its value as all
@@ -231,8 +231,8 @@ Before you upgrade:
   kept below it noted. Wider ranges are clipped to the ladder zone with where they
   continue; full-range pools are stated, not drawn; a rung of unknown capital is an
   outline. Both MCP transports print it as a short table.
-- **Only real calls to action at the top of the page (#169; operator, 2026-11-21: "it is
-  swamped by the 'call to action' that is no longer a call to action").** A ladder with
+- **Only real calls to action at the top of the page (#169; operator decision, 2026-11-21:
+  the top was swamped by cards that were no longer calls to action).** A ladder with
   nothing left to deposit is one quiet line ("Ladder: all 3 rungs deployed") in the ladder
   section, its card behind a collapsed details; positions found on-chain with nothing to
   decide are one quiet line ("3 positions tracked from the chain · checked at block N"),
@@ -575,13 +575,13 @@ Before you upgrade:
   every other directive, collectable LP fees (still pushed at the $5.00 BATCH HARVEST
   rule), AERO rewards, closed positions, the floor-crossing price and a cap that sold its
   NOCK. The pushes are unchanged.
-- **Wallet USDC below the reserve is at the top (operator's choice, 2026-11-21: "Top when
-  wallet < $950").** No exceptions. The event states the wallet / NOCK LP / ladder split of
+- **Wallet USDC below the reserve is at the top (operator decision, 2026-11-21: top of the
+  page whenever wallet USDC is below the $950 reserve).** No exceptions. The event states the wallet / NOCK LP / ladder split of
   the stable balance the gate counts, and one measured line on the gas-side ETH/USDC ranges
   (still outside the gate, #151 and #162): their USDC and WETH now, wallet USDC if they
   were withdrawn now, and the ETH price at which their USDC side alone would cover the
-  wallet's shortfall, with the WETH still in them there (operator, 2026-11-21: "we can plan
-  to pull the ETH LPs some time after it would cover the $950 usdc reserve").
+  wallet's shortfall, with the WETH still in them there (operator decision, 2026-11-21: the
+  ETH LPs may be pulled some time after their USDC side would cover the $950 reserve).
 - **Ladder maintenance, after review (#169).** A deep pull whose
   `deep_pull_recovery_pct` is at or above the rung's width can never fire (the rung sells
   all its NOCK back first): that is now a top-of-page statement naming the setting and the
@@ -1741,8 +1741,8 @@ Patch: "honest numbers", part 1. Plan: `docs/kb/plan-v0.5-patches.md`.
   same steps. The operator makes the deposit; the worker then reads it on-chain.
 - **Rules.** The LP target is split equally across eligible positions, or by
   `positions[].rebuild_weight_bps`. Out-of-range positions are not filled unless
-  `rebuild_when_out_of_range: true` (operator rule: "we should not generally aim to fill
-  positions that are out of range").
+  `rebuild_when_out_of_range: true` (operator rule: as a general rule, do not aim to fill
+  positions that are out of range).
 - **Dead pools are never suggested**, and positions gain `pool_active`. A pool with no
   in-range liquidity has a frozen price, so `in_range` judged against its own tick is
   meaningless; the dashboard now shows STALE POOL instead of a green "in range" pill.

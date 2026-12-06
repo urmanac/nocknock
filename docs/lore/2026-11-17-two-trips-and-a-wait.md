@@ -1,8 +1,8 @@
 # Two trips and a wait
 
 *Lore entry, 2026-11-17. A draft, and the companion to [The gas pump](2026-11-17-the-gas-pump.md).
-It came out of a conversation about when to reopen a range. The operator's position is in
-their own words where possible; the mechanics were written up by Claude. It is one person's
+It came out of a conversation about when to reopen a range. The operator's position is
+stated plainly; the mechanics were written up by Claude. It is one person's
 position about one wallet. It is not tax advice and not a recommendation: what is owed, and
 how a transaction is treated, is for the operator and their accountant.*
 
@@ -10,10 +10,9 @@ how a transaction is treated, is for the operator and their accountant.*
 
 ## We are always playing
 
-> "There are a couple of 'better plays' and 'worse plays' and we do not need to engage in
-> play in order to be caught in a play. So, we should consider that we are always playing,
-> and attempt to play it better with a soft touch when needed."
-> — the operator
+Operator position, 2026-11-17: there are better and worse plays, and staying out does not
+mean not playing. The treasury is always in a play, and the aim is to play it better, with
+a soft touch when needed.
 
 Staying out of a pool is a position too. Holding gas instead of NOCK is a bet, the same as
 holding NOCK instead of gas.
@@ -55,9 +54,8 @@ operator's remaining WETH/NOCK range stood 84% of the way to its top and held 81
 
 ## The soft touch
 
-> "Sometimes it's easy to suggest the correct soft touch, and the risk of being wrong is
-> extraordinarily low."
-> — the operator
+Operator position, 2026-11-17: sometimes the correct soft touch is easy to suggest, and the
+risk of being wrong is very low.
 
 The low-regret ones describe something that is already true, and say what follows in both
 directions. They are not forecasts.
@@ -72,25 +70,21 @@ and NockNock does not make them.
 
 ## The tax bill is part of every trip
 
-> "The advice is 'you will owe taxes' and 'each leg is a taxable event' - this means we
-> need to book real profit (eg. USDC portfolio balance increase) every time (within
-> tolerances) we've added a taxable event that might incur some liability."
-> — the operator
+Operator decision, 2026-11-17: tax is owed, and each leg is a taxable event. So every time a
+taxable event that might create a liability is added, real profit must be booked, within
+tolerances: an increase in the USDC balance.
 
-What follows from that, as the operator put it:
+What follows from that:
 
-- **Gas is the first leg, not the finish.** "I think the 'ETH as profit' is the first leg
-  of a potentially profitable journey, but it usually does not end with 'then we dispose
-  of the ETH' in the immediate short term, unless it was for USDC rather than NOCK."
+- **Gas is the first leg, not the finish.** ETH gained is the first leg of a possibly
+  profitable trip. It is usually not disposed of in the short term, unless it is sold for
+  USDC rather than NOCK.
 - **Turning gas straight back into NOCK is how the trouble starts.** Each trip is another
   taxable event. After many of them, some gaining and some losing, a person can owe tax
   and have no dollars to pay it with.
 - **So profit has to show up as dollars.** A trip that creates a liability should leave
-  the USDC balance higher, within a tolerance, not only the gas tank.
-
-> "One would rather have the money in the bank than a story about some losses and an
-> audit."
-> — the operator
+  the USDC balance higher, within a tolerance, not only the gas tank. Money in the bank is
+  preferred to a record of losses and an audit.
 
 Two mechanical points that go with it:
 
@@ -102,8 +96,7 @@ Two mechanical points that go with it:
 
 ## Where this left things on 2026-11-17
 
-> "So, standing pat at this point is what I would probably recommend!"
-> — the operator
+Operator decision, 2026-11-17: stand pat.
 
 The Aero range had been closed at its top with the gas kept in the wallet. The remaining
 Uniswap WETH/NOCK range was left as it was. Nothing was reopened.

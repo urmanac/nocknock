@@ -1308,7 +1308,7 @@ database_url: "postgresql://localhost/test"
 
     #[test]
     fn test_rebuild_does_not_fill_out_of_range_positions_by_default() {
-        // Operator rule: "we should not generally aim to fill positions that are out of range".
+        // Operator rule: as a general rule, do not aim to fill positions that are out of range.
         let mut raw = rebuild_fixture();
         raw.positions.iter_mut().find(|p| p.nft_id == 3163432).unwrap().in_range = false;
         let (s, x) = lp_rebuild_suggestions(&raw, 300.0, roomy_funds());
