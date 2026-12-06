@@ -132,7 +132,7 @@ pub(crate) fn field_split(card: &Value, eth_usd: Option<f64>) -> FieldSplit<'_> 
 
 /// One level crossed between two snapshots.
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct Crossing {
+pub(crate) struct LevelCrossing {
     pub(crate) side: &'static str,
     pub(crate) level: f64,
     pub(crate) rose: bool,
@@ -140,13 +140,13 @@ pub(crate) struct Crossing {
 
 /// Every level crossed from `was` to `now` (each (NOCK %, WETH %)), on both sides. At or above
 /// a level is past it. Pure.
-pub(crate) fn crossings(was: (f64, f64), now: (f64, f64), levels: &[f64]) -> Vec<Crossing> {
+pub(crate) fn crossings(was: (f64, f64), now: (f64, f64), levels: &[f64]) -> Vec<LevelCrossing> {
     let mut out = Vec::new();
     for (side, w, n) in [("NOCK", was.0, now.0), ("WETH", was.1, now.1)] {
         for &l in levels {
             match (w >= l, n >= l) {
-                (false, true) => out.push(Crossing { side, level: l, rose: true }),
-                (true, false) => out.push(Crossing { side, level: l, rose: false }),
+                (false, true) => out.push(LevelCrossing { side, level: l, rose: true }),
+                (true, false) => out.push(LevelCrossing { side, level: l, rose: false }),
                 _ => {}
             }
         }
@@ -158,8 +158,8 @@ pub(crate) fn crossings(was: (f64, f64), now: (f64, f64), levels: &[f64]) -> Vec
 /// decides the side and the direction. A rise names that highest level; a fall names the
 /// lowest level that side fell below, which is the level the share now sits under:
 /// 100% to 69.9% NOCK "fell back below 70% NOCK", not 80%. Pure.
-pub(crate) fn named_crossing(c: &[Crossing]) -> Option<&Crossing> {
-    let by_level = |a: &&Crossing, b: &&Crossing| a.level.partial_cmp(&b.level).unwrap_or(std::cmp::Ordering::Equal);
+pub(crate) fn named_crossing(c: &[LevelCrossing]) -> Option<&LevelCrossing> {
+    let by_level = |a: &&LevelCrossing, b: &&LevelCrossing| a.level.partial_cmp(&b.level).unwrap_or(std::cmp::Ordering::Equal);
     let top = c.iter().max_by(|a, b| by_level(a, b).then(a.rose.cmp(&b.rose)))?;
     if top.rose {
         return Some(top);
@@ -178,7 +178,7 @@ fn and_list(v: &[String]) -> String {
 
 /// "3 levels crossed: 80%, 75% and 70% NOCK." with each side's levels in the order passed,
 /// the named crossing's side first; the direction is said when both sides moved. Pure.
-fn crossed_list(c: &[Crossing], first: &Crossing) -> String {
+fn crossed_list(c: &[LevelCrossing], first: &LevelCrossing) -> String {
     let mut groups: Vec<(&'static str, bool)> = vec![(first.side, first.rose)];
     for x in c {
         if !groups.contains(&(x.side, x.rose)) {

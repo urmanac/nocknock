@@ -260,7 +260,7 @@ fn test_several_levels_in_one_cycle_are_one_event_naming_the_level_now_passed_an
 #[test]
 fn test_a_fall_names_the_lowest_level_crossed_and_a_rise_the_highest() {
     // The real shares of the tests above, through the operator's levels.
-    let lv = |c: Option<&crate::bet_field::Crossing>| c.map(|c| (c.side, c.level, c.rose));
+    let lv = |c: Option<&crate::bet_field::LevelCrossing>| c.map(|c| (c.side, c.level, c.rose));
     // 100.0% to 69.9% NOCK: below 80, 75 and 70; the share now sits under 70.
     assert_eq!(lv(named_crossing(&crossings((100.0, 0.0), (69.9, 30.1), &OPERATOR_LEVELS))), Some(("NOCK", 70.0, false)));
     // 40.1% to 66.6% NOCK: past 60 and 65; a rise still names the highest.
