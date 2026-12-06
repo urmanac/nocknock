@@ -2,10 +2,25 @@
  * The exit preview card (snapshot 2.13.0): one folded quiet line in the tracked-positions
  * section and on the phone, with the card behind it.
  *
- * It is a measurement, a preview and not a plan, so it is never at the top of the page,
- * never coloured as a call, and never opens by itself. Folded, it says how much NOCK is
- * in the wallet. Open, it reads top to bottom: where the NOCK is and what is not in the
- * wallet, the floor line, the cost-coverage line, then the quotes.
+ * It answers one question: if the wallet's NOCK were sold now, which place returns the
+ * most USDC, and how much less does the next place return. It is a measurement, a
+ * preview and not a plan, so it is never at the top of the page, never coloured as a
+ * call, and never opens by itself.
+ *
+ * Read top to bottom, at a glance:
+ *
+ * 1. The headline. Before a read, the question and the button; after one, one sentence
+ *    with the place the worker named as returning more USDC, its USDC, the worker's
+ *    difference and the next place, then the block and the read's age.
+ * 2. A short table of the places that take the amount: USDC out (to the cent) and how
+ *    far from the reference price. Routes the worker marked too shallow for the amount,
+ *    and routes not quoted, fold into one line with each route and reason inside.
+ * 3. What the sale would do: what would remain against the floor, and the cost coverage.
+ * 4. The other amount (the NOCK above the floor) in one fold.
+ * 5. Details in one fold: where the NOCK is, routes and hops, the reference pool, the
+ *    worker's sentences, supply, depth, holder rank and the caveat.
+ *
+ * On a phone (`compact`) only the headline and the button are open; the rest is folded.
  *
  * The quotes are read from the chain only on one tap of a signed-in viewer (READ EXIT
  * QUOTES); a viewer who is not signed in sees a plain line instead of the button. On
@@ -23,52 +38,63 @@
  * Every flex row wraps, every child may shrink and long text breaks anywhere, so nothing
  * leaks out of the card on a phone. Wording: ../exit.ts.
  */
-import { Fragment, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { api } from '../api/client';
 import { staleNote } from '../events';
 import type { SyncStatus } from '../hooks/useFreshness';
 import type { ExitPreview, ExitQuoteSize, ExitQuotes } from '../types/snapshot';
 import { viewerToken } from '../viewerToken';
 import {
+  EXIT_NO_SWAP_PAGE_NO_NOTE,
   EXIT_READ_LABEL,
   EXIT_READ_NOTE,
   EXIT_SIGN_IN_LINE,
   EXIT_TITLE,
   EXIT_VIEW_START,
   createExitController,
+  exitAboveFloorLine,
   exitAge,
+  exitAmountToEnter,
   exitAmountsLine,
   exitDepthLine,
+  exitHeadline,
   exitHolderRankLine,
+  exitHopLine,
   exitIsStale,
   exitLockedHeader,
   exitLockedLine,
-  exitMidLine,
   exitNoReadLine,
+  exitOtherSizeLabel,
   exitPageLabel,
   exitPageUrl,
   exitPreviewOf,
+  exitQuestion,
   exitQuietLine,
   exitQuotesRead,
   exitReadLine,
+  exitRouteLine,
+  exitReferenceLine,
+  exitRemainLine,
+  exitSetAsideSummary,
   exitSignedIn,
   exitSizeHeading,
+  exitSizeView,
   exitSnapshotLine,
   exitStatusLine,
   exitSupplyLine,
-  exitVenueRow,
   exitWalletAtBlockLine,
   exitWalletLine,
   exitWithheldLine,
+  vsReferenceWords,
   type ExitController,
-  type ExitVenueRow,
+  type ExitSizeView,
   type ExitViewState,
 } from '../exit';
 
 const MUTED = '#8b949e';
 const TEXT = '#c9d1d9';
 const BRIGHT = '#f0f6fc';
-/** Drained and unavailable rows, as other cards mark a row that has no clean figure. */
+/** Routes left out of the table, as other cards mark a row that has no clean figure. */
 const MUTED_AMBER = '#d29922';
 const LINK = '#58a6ff';
 const BORDER = '#30363d';
@@ -77,160 +103,190 @@ const WRAP: CSSProperties = { overflowWrap: 'anywhere', wordBreak: 'break-word',
 /** A flex row that wraps; its children may shrink below their content. */
 const ROW: CSSProperties = { display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap', minWidth: 0 };
 const CELL: CSSProperties = { textAlign: 'left', verticalAlign: 'top', padding: '4px 8px 4px 0', ...WRAP };
+const SUMMARY: CSSProperties = { cursor: 'pointer', ...WRAP };
 
 /** How often the card looks at the clock (a read's age) and at the sign-in. */
 const TICK_MS = 5_000;
 
-function PlaceRows({ row, small, compact }: { row: ExitVenueRow; small: CSSProperties; compact?: boolean }) {
-  const flagged = !row.ok || row.drained;
-  const span = compact ? 3 : 4;
-  const status = row.ok ? (row.drained ? 'drained' : 'ok') : 'unavailable';
-  const place = (
-    <>
-      {row.venue}
-      {row.returnsMore ? (
-        <div data-testid="exit-returns-more" style={{ ...small, color: TEXT, letterSpacing: 1 }}>
-          RETURNS MORE USDC{row.returnsMoreBy ? ` ${row.returnsMoreBy}` : ''}
-        </div>
-      ) : null}
-    </>
-  );
-  const figures = (
-    <>
-      <td style={{ ...CELL, color: row.ok ? BRIGHT : MUTED_AMBER, fontWeight: 600 }}>
-        {row.usdcOut}
-        {row.drained ? <div style={{ ...small, color: MUTED_AMBER, letterSpacing: 1, fontWeight: 400 }}>DRAINED</div> : null}
-      </td>
-      <td style={CELL}>{row.price ?? 'n/a'}</td>
-      <td style={CELL}>{row.vsMid ?? 'n/a'}</td>
-    </>
-  );
+/** A collapsed fold: one line, the rest behind it. */
+function Fold({ testId, label, small, children }: { testId: string; label: ReactNode; small: CSSProperties; children: ReactNode }) {
   return (
-    <Fragment>
-      {compact ? (
-        // On a phone the place takes its own line, so a figure is never cut mid-number.
-        <>
-          <tr data-testid="exit-place" data-venue={row.venue} data-status={status} style={{ borderTop: `1px solid ${BORDER}` }}>
-            <td colSpan={span} style={{ ...CELL, color: BRIGHT, paddingBottom: 0 }}>{place}</td>
-          </tr>
-          <tr>{figures}</tr>
-        </>
-      ) : (
-        <tr data-testid="exit-place" data-venue={row.venue} data-status={status} style={{ borderTop: `1px solid ${BORDER}` }}>
-          <td style={{ ...CELL, color: BRIGHT }}>{place}</td>
-          {figures}
-        </tr>
-      )}
-      <tr data-testid="exit-place-detail">
-        <td colSpan={span} style={{ ...CELL, paddingBottom: 8 }}>
-          {flagged && row.reason ? (
-            <div data-testid="exit-place-reason" style={{ ...small, color: MUTED_AMBER }}>{row.reason}</div>
-          ) : null}
-          {row.ok ? (
-            <div style={small}>
-              <span style={{ color: TEXT }}>Route: {row.route}</span>
-              {row.hops.map((h) => (
-                <div key={h} style={{ fontFamily: 'monospace', ...WRAP }}>{h}</div>
-              ))}
-            </div>
-          ) : null}
-          {row.otherRoutes.length > 0 ? (
-            <ul data-testid="exit-routes-tried" style={{ margin: '4px 0 0', paddingLeft: 0, listStyle: 'none', ...WRAP }}>
-              {row.otherRoutes.map((r) => (
-                <li key={r.id} data-route-state={r.state} style={small}>
-                  Also read: {r.text}
-                  {r.note ? <span style={{ color: MUTED_AMBER }}> ({r.note})</span> : null}
-                </li>
-              ))}
-            </ul>
-          ) : null}
-          {row.ok ? (
-            <div data-testid="exit-swap" style={{ marginTop: 6, ...WRAP }}>
-              {row.swapUrl ? (
-                <>
-                  <div style={ROW}>
-                    <a data-testid="exit-swap-link" href={row.swapUrl} target="_blank" rel="noreferrer" style={{ color: LINK, letterSpacing: 1, ...WRAP }}>
-                      {row.swapLabel} ↗
-                    </a>
-                    <strong data-testid="exit-amount" style={{ color: BRIGHT, ...WRAP }}>{row.amountToEnter}</strong>
-                  </div>
-                  <div style={small}>Nothing is prefilled: the amount is entered there by you, NOCK → USDC, and signed in your own wallet.</div>
-                </>
-              ) : (
-                <div data-testid="exit-no-link" style={small}>{row.noLinkLine}</div>
-              )}
-              {/* The worker's note stands beside the figure whether or not a link is drawn,
-                  on a fresh read and on an old one. */}
-              {row.swapNote ? <div data-testid="exit-swap-note" style={small}>{row.swapNote}</div> : null}
-            </div>
-          ) : null}
-        </td>
-      </tr>
-    </Fragment>
+    <details data-testid={testId} style={{ marginTop: 6, ...WRAP }}>
+      <summary style={{ ...small, ...SUMMARY }}>{label}</summary>
+      <div style={{ marginTop: 4, paddingLeft: 12, borderLeft: `1px solid ${BORDER}`, ...WRAP }}>{children}</div>
+    </details>
   );
 }
 
-function SizeBlock({ size, stale, withheldLine, small, compact }: { size: ExitQuoteSize; stale: boolean; withheldLine: string; small: CSSProperties; compact?: boolean }) {
-  const rows = (size.venues ?? []).map((v) => exitVenueRow(v, size, stale, withheldLine));
+/** The places that take one amount, and the routes left out of it. */
+function SizeTable({ view, withheldLine, small, compact }: { view: ExitSizeView; withheldLine: string; small: CSSProperties; compact?: boolean }) {
+  const { rows } = view;
+  const linked = rows.some((r) => r.swapUrl);
+  const unlinked = rows.filter((r) => !r.swapUrl && !r.swapWithheld);
+  const setAside = exitSetAsideSummary(view);
   return (
-    <div data-testid="exit-size" data-size={size.id} style={{ marginTop: 10, ...WRAP }}>
-      <div style={{ color: BRIGHT, fontWeight: 600, ...WRAP }}>{exitSizeHeading(size)}</div>
+    <div data-testid="exit-size" data-size={view.size.id} style={{ marginTop: 8, ...WRAP }}>
       {rows.length > 0 ? (
         <div style={{ overflowX: 'auto', maxWidth: '100%' }}>
-          <table data-testid="exit-places" style={{ borderCollapse: 'collapse', width: '100%', tableLayout: 'fixed', fontSize: compact ? 11 : '0.75rem', color: TEXT }}>
+          <table data-testid="exit-places" style={{ borderCollapse: 'collapse', width: '100%', tableLayout: 'fixed', fontSize: compact ? 12 : '0.8rem', color: TEXT }}>
+            <colgroup>
+              <col style={{ width: '46%' }} />
+              <col style={{ width: '24%' }} />
+              <col style={{ width: '30%' }} />
+            </colgroup>
             <thead>
               <tr>
-                {(compact ? ['USDC out', 'Price per NOCK', 'Against the mid'] : ['Place', 'USDC out', 'Price per NOCK', 'Against the mid']).map((h) => (
-                  <th key={h} style={{ ...CELL, color: MUTED, fontWeight: 400, letterSpacing: 1 }}>{h}</th>
+                {['Place', 'USDC out', 'vs reference price'].map((h) => (
+                  <th key={h} style={{ ...CELL, ...small, fontWeight: 400, letterSpacing: 1 }}>{h}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {rows.map((r) => (
-                <PlaceRows key={r.venue} row={r} small={small} compact={compact} />
+                <tr key={r.venue} data-testid="exit-place" data-venue={r.venue} data-returns-more={r.returnsMore ? 'true' : 'false'} style={{ borderTop: `1px solid ${BORDER}` }}>
+                  <td style={{ ...CELL, color: BRIGHT }}>
+                    {r.venue}
+                    {r.returnsMore ? (
+                      <span data-testid="exit-returns-more" style={{ ...small, marginLeft: 6 }}>returns more</span>
+                    ) : null}
+                    <div style={small}>
+                      {r.swapUrl ? (
+                        <a data-testid="exit-swap-link" href={r.swapUrl} target="_blank" rel="noreferrer" aria-label={r.swapLabel} style={{ color: LINK, ...WRAP }}>
+                          swap page on {new URL(r.swapUrl).hostname} ↗
+                        </a>
+                      ) : r.swapWithheld ? (
+                        <span data-testid="exit-link-withheld" title={withheldLine}>swap page withheld</span>
+                      ) : (
+                        <span data-testid="exit-no-link">no swap page (why: below)</span>
+                      )}
+                    </div>
+                  </td>
+                  <td style={{ ...CELL, color: BRIGHT, fontWeight: 600 }}>{r.usdcCents}</td>
+                  <td style={CELL}>{r.vsReference}</td>
+                </tr>
               ))}
             </tbody>
           </table>
         </div>
       ) : (
-        <div style={small}>No place was asked for this amount.</div>
+        <div style={small}>No place takes this amount at this block.</div>
       )}
-      <div data-testid="exit-comparison" style={{ color: BRIGHT, marginTop: 2, ...WRAP }}>{size.comparison}</div>
+      {linked ? (
+        <div style={{ ...small, marginTop: 2 }}>
+          <strong data-testid="exit-amount" style={{ color: TEXT, fontWeight: 400 }}>{exitAmountToEnter(view.size.nock_in)}</strong>. Nothing is prefilled: the amount is entered there by you, NOCK → USDC, and signed in your own wallet.
+        </div>
+      ) : null}
+      {unlinked.map((r) => (
+        <div key={r.venue} data-testid="exit-swap-note" style={small}>
+          {r.venue}: {r.swapNote ?? EXIT_NO_SWAP_PAGE_NO_NOTE}
+        </div>
+      ))}
+      {setAside ? (
+        <details data-testid="exit-set-aside" style={{ marginTop: 4, ...WRAP }}>
+          <summary style={{ ...small, ...SUMMARY, color: MUTED_AMBER }}>{setAside}</summary>
+          <ul style={{ margin: '4px 0 0', paddingLeft: 12, listStyle: 'none', ...WRAP }}>
+            {view.setAside.map((p) => (
+              <li key={p.venue} data-testid="exit-set-aside-place" data-venue={p.venue} style={{ ...small, marginTop: 2 }}>
+                <span style={{ color: TEXT }}>{p.placeNote ? `${p.venue}: ${p.placeNote}` : p.venue}</span>
+                <ul style={{ margin: 0, paddingLeft: 12, listStyle: 'none', ...WRAP }}>
+                  {p.routes.map((r) => (
+                    <li key={r.id} data-route-state={r.kind} style={WRAP}>
+                      {r.route}: {r.usdc ?? 'not quoted'} · {r.reason}
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
     </div>
   );
 }
 
-function Quotes({ quotes, nowMs, receivedAtMs, small, compact }: { quotes: ExitQuotes; nowMs: number; receivedAtMs?: number | null; small: CSSProperties; compact?: boolean }) {
-  const status = exitStatusLine(quotes);
-  if (!exitQuotesRead(quotes)) {
-    return (
-      <div data-testid="exit-quotes" data-status={quotes.status} style={{ marginTop: 8, ...WRAP }}>
-        <div style={small}>{status}</div>
-      </div>
-    );
-  }
-  const stale = exitIsStale(quotes, nowMs, receivedAtMs);
-  const withheldLine = exitWithheldLine(exitAge(quotes, nowMs, receivedAtMs));
-  const lines = [exitWalletAtBlockLine(quotes), exitMidLine(quotes), exitSnapshotLine(quotes)].filter((l): l is string => !!l);
-  const after = [exitSupplyLine(quotes), exitDepthLine(quotes), exitHolderRankLine(quotes)].filter((l): l is string => !!l);
+/** Routes, hops, prices per NOCK and the worker's sentence, for one amount, in Details. */
+function SizeDetails({ size, small }: { size: ExitQuoteSize; small: CSSProperties }) {
   return (
-    <div data-testid="exit-quotes" data-status={quotes.status} data-stale={stale ? 'true' : 'false'} style={{ marginTop: 8, ...WRAP }}>
-      <div style={{ ...small, letterSpacing: 2 }}>EXIT QUOTES · NOCK → USDC · READ-ONLY</div>
-      <div data-testid="exit-read-line" style={{ color: TEXT, ...WRAP }}>{exitReadLine(quotes, nowMs, receivedAtMs)}</div>
-      {status ? <div data-testid="exit-status" style={{ ...small, color: MUTED_AMBER }}>{status}</div> : null}
-      {lines.map((l) => (
-        <div key={l} style={small}>{l}</div>
-      ))}
-      {quotes.sizes.map((s) => (
-        <SizeBlock key={s.id} size={s} stale={stale} withheldLine={withheldLine} small={small} compact={compact} />
-      ))}
-      <div style={{ marginTop: 8 }}>
-        {after.map((l) => (
-          <div key={l} style={small}>{l}</div>
-        ))}
-      </div>
-      <div data-testid="exit-caveat" style={{ ...small, marginTop: 6 }}>{quotes.caveat}</div>
+    <div data-testid="exit-size-details" data-size={size.id} style={{ marginTop: 6, ...WRAP }}>
+      <div style={{ color: TEXT, ...WRAP }}>{exitSizeHeading(size)}</div>
+      <div data-testid="exit-comparison" style={small}>{size.comparison}</div>
+      {(size.venues ?? []).map((v) =>
+        v.status === 'ok' && v.route ? (
+          <div key={v.venue} data-testid="exit-route" style={small}>
+            <span style={{ color: TEXT }}>{`${v.venue}: Route: ${v.route.label || 'route n/a'} [${v.route.id}]`}</span>
+            {v.effective_price_usd ? ` · $${v.effective_price_usd} per NOCK` : ''}
+            {v.vs_mid_pct ? ` · ${vsReferenceWords(v.vs_mid_pct)} the reference price` : ' · the reference price was not read'}
+            {(v.route.hops ?? []).map((h) => (
+              <div key={h.pool} style={{ fontFamily: 'monospace', ...WRAP }}>{exitHopLine(h)}</div>
+            ))}
+            {(v.routes_tried ?? [])
+              .filter((r) => r.id !== v.route?.id && r.status === 'ok' && r.usdc_out && !r.drained)
+              .map((r) => (
+                <div key={r.id}>Also read: {exitRouteLine(r).text}</div>
+              ))}
+          </div>
+        ) : null,
+      )}
     </div>
+  );
+}
+
+/** Everything the glance leaves out, in one fold. */
+function Details({ preview, quotes, small }: { preview: ExitPreview; quotes?: ExitQuotes | null; small: CSSProperties }) {
+  const read = exitQuotesRead(quotes);
+  const status = quotes ? exitStatusLine(quotes) : null;
+  return (
+    <Fold testId="exit-details" small={small} label="Details: where the NOCK is, the routes, the reference price, the caveat">
+      <div data-testid="exit-statement" style={small}>{preview.statement}</div>
+      <div data-testid="exit-wallet" style={{ ...small, marginTop: 4 }}>{exitWalletLine(preview)}</div>
+      <div style={small}>{exitLockedHeader(preview)}</div>
+      {(preview.locked ?? []).length > 0 ? (
+        <ul data-testid="exit-locked" style={{ ...small, margin: '2px 0 0', paddingLeft: 18 }}>
+          {preview.locked.map((l) => {
+            const url = exitPageUrl(l.page_url);
+            return (
+              <li key={l.position_id} style={WRAP}>
+                {exitLockedLine(l)}
+                {url ? (
+                  <>
+                    {' · '}
+                    <a href={url} target="_blank" rel="noreferrer" style={{ color: LINK, ...WRAP }}>{exitPageLabel(url)}</a>
+                  </>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+      {preview.floor?.text ? <div data-testid="exit-floor" style={{ ...small, marginTop: 4 }}>Floor: {preview.floor.text}</div> : null}
+      {preview.basis?.text ? <div data-testid="exit-basis" style={small}>Cost: {preview.basis.text}</div> : null}
+      <div data-testid="exit-amounts" style={small}>{exitAmountsLine(preview)}</div>
+      {quotes && !read ? (
+        <div data-testid="exit-quotes" data-status={quotes.status} style={{ ...small, marginTop: 4 }}>{status}</div>
+      ) : null}
+      {quotes && read ? (
+        <div data-testid="exit-read-details" style={{ marginTop: 4, ...WRAP }}>
+          {status ? <div data-testid="exit-status" style={{ ...small, color: MUTED_AMBER }}>{status}</div> : null}
+          {[exitReferenceLine(quotes), exitWalletAtBlockLine(quotes), exitSnapshotLine(quotes)]
+            .filter((l): l is string => !!l)
+            .map((l) => (
+              <div key={l} style={small}>{l}</div>
+            ))}
+          {quotes.sizes.map((s) => (
+            <SizeDetails key={s.id} size={s} small={small} />
+          ))}
+          <div style={{ marginTop: 6 }}>
+            {[exitSupplyLine(quotes), exitDepthLine(quotes), exitHolderRankLine(quotes)]
+              .filter((l): l is string => !!l)
+              .map((l) => (
+                <div key={l} style={small}>{l}</div>
+              ))}
+          </div>
+          <div data-testid="exit-caveat" style={{ ...small, marginTop: 4 }}>{quotes.caveat}</div>
+        </div>
+      ) : null}
+      <div style={{ ...small, marginTop: 4 }}>{EXIT_READ_NOTE}</div>
+    </Fold>
   );
 }
 
@@ -260,6 +316,84 @@ export function ExitCardView({ preview, quotes, receivedAtMs, latestError, nowMs
   const snapshotNote = syncStatus ? staleNote(syncStatus) : null;
   // Null when a read can be asked for; otherwise why there is nothing to quote.
   const noRead = exitNoReadLine(preview);
+  const read = !!quotes && exitQuotesRead(quotes);
+  const stale = read ? exitIsStale(quotes!, nowMs, receivedAtMs) : false;
+  const withheldLine = read ? exitWithheldLine(exitAge(quotes!, nowMs, receivedAtMs)) : '';
+  const sizes = read ? quotes!.sizes : [];
+  const first = sizes.find((s) => s.id === 'wallet') ?? sizes[0];
+  const others = sizes.filter((s) => s !== first);
+  const remain = exitRemainLine(preview);
+  const aboveFloor = exitAboveFloorLine(preview);
+
+  const headline = read ? (
+    <div data-testid="exit-quotes" data-status={quotes!.status} data-stale={stale ? 'true' : 'false'} style={{ marginTop: 4, ...WRAP }}>
+      <div data-testid="exit-headline" style={{ color: BRIGHT, fontSize: compact ? 14 : '0.95rem', fontWeight: 600, lineHeight: 1.4, ...WRAP }}>
+        {first ? exitHeadline(first) : 'No amount was quoted in this read.'}
+      </div>
+      <div data-testid="exit-read-line" style={small}>{exitReadLine(quotes!, nowMs, receivedAtMs)}</div>
+      {quotes!.status === 'partial' ? (
+        <div data-testid="exit-partial" style={{ ...small, color: MUTED_AMBER }}>Partial read: not everything could be read; what was not is said under Details.</div>
+      ) : quotes!.status === 'unavailable' ? (
+        <div style={{ ...small, color: MUTED_AMBER }}>{exitStatusLine(quotes!)}</div>
+      ) : null}
+    </div>
+  ) : (
+    <div data-testid={noRead ? 'exit-no-read' : 'exit-question'} style={{ color: BRIGHT, fontSize: compact ? 14 : '0.95rem', fontWeight: 600, lineHeight: 1.4, marginTop: 4, ...WRAP }}>
+      {noRead ?? exitQuestion(preview)}
+    </div>
+  );
+
+  const control = (
+    <div data-testid="exit-read" style={{ marginTop: 8, ...WRAP }}>
+      {noRead ? null : signedIn ? (
+        <div style={ROW}>
+          <button
+            type="button"
+            data-testid="exit-read-button"
+            onClick={onRead}
+            disabled={busy || !onRead}
+            style={{ background: busy ? '#21262d' : '#0d1117', color: BRIGHT, border: `1px solid ${BORDER}`, borderRadius: 6, padding: '6px 12px', fontSize: compact ? 12 : '0.72rem', letterSpacing: 1, cursor: busy ? 'wait' : 'pointer', maxWidth: '100%', whiteSpace: 'normal' }}
+          >
+            {busy ? 'READING THE CHAIN…' : EXIT_READ_LABEL}
+          </button>
+          <span style={small}>Read-only: one read at one block; nothing is built, signed or sent.</span>
+        </div>
+      ) : (
+        <div data-testid="exit-sign-in-line" style={small}>{EXIT_SIGN_IN_LINE}</div>
+      )}
+      {message ? (
+        <div role="status" aria-live="polite" style={{ ...small, color: MUTED_AMBER, marginTop: 2 }}>{message}</div>
+      ) : null}
+      {!quotes && latestError ? (
+        <div data-testid="exit-quotes" data-status="not_had" style={{ ...small, marginTop: 2 }}>
+          Quotes: the read the worker holds could not be had ({latestError}).
+        </div>
+      ) : null}
+    </div>
+  );
+
+  const body = read ? (
+    <>
+      {first ? <SizeTable view={exitSizeView(first, stale, withheldLine)} withheldLine={withheldLine} small={small} compact={compact} /> : null}
+      {first?.id === 'wallet' && (remain || preview.basis?.text) ? (
+        <div data-testid="exit-sale" style={{ marginTop: 8, ...WRAP }}>
+          <div style={{ ...small, letterSpacing: 1 }}>WHAT THIS SALE WOULD DO</div>
+          <div data-testid="exit-remain" style={WRAP}>{remain ?? preview.floor?.text}</div>
+          {preview.basis?.text ? <div data-testid="exit-cost" style={WRAP}>{preview.basis.text}</div> : null}
+        </div>
+      ) : null}
+      {others.map((s) => (
+        <Fold key={s.id} testId="exit-other-size" small={small} label={exitOtherSizeLabel(s)}>
+          <div data-testid="exit-other-headline" style={{ color: BRIGHT, fontWeight: 600, ...WRAP }}>{exitHeadline(s)}</div>
+          {s.id === 'above_floor' && aboveFloor ? <div style={small}>{aboveFloor}</div> : null}
+          <SizeTable view={exitSizeView(s, stale, withheldLine)} withheldLine={withheldLine} small={small} compact={compact} />
+        </Fold>
+      ))}
+    </>
+  ) : null;
+
+  const details = <Details preview={preview} quotes={quotes} small={small} />;
+
   return (
     <section
       data-testid="exit-card"
@@ -270,64 +404,28 @@ export function ExitCardView({ preview, quotes, receivedAtMs, latestError, nowMs
         <span style={{ fontWeight: 700, letterSpacing: 1, color: BRIGHT }}>{EXIT_TITLE}</span>
         <span style={small}>a measurement, not a plan</span>
       </div>
-      <div data-testid="exit-statement" style={{ ...small, marginTop: 2 }}>{preview.statement}</div>
       {snapshotNote ? <div style={small}>{snapshotNote}</div> : null}
-
-      <div data-testid="exit-wallet" style={{ marginTop: 6, ...WRAP }}>{exitWalletLine(preview)}</div>
-      <div style={{ marginTop: 4, ...WRAP }}>{exitLockedHeader(preview)}</div>
-      {(preview.locked ?? []).length > 0 ? (
-        <ul data-testid="exit-locked" style={{ margin: '2px 0 0', paddingLeft: 18, ...WRAP }}>
-          {preview.locked.map((l) => {
-            const url = exitPageUrl(l.page_url);
-            return (
-              <li key={l.position_id} style={WRAP}>
-                {exitLockedLine(l)}
-                {url ? (
-                  <>
-                    {' · '}
-                    <a href={url} target="_blank" rel="noreferrer" style={{ color: LINK, ...WRAP }}>{exitPageLabel(url)}</a>
-                  </>
-                ) : null}
-              </li>
-            );
-          })}
-        </ul>
-      ) : null}
-      {preview.floor?.text ? <div data-testid="exit-floor" style={{ marginTop: 6, ...WRAP }}>Floor: {preview.floor.text}</div> : null}
-      {preview.basis?.text ? <div data-testid="exit-basis" style={{ marginTop: 4, ...WRAP }}>Cost: {preview.basis.text}</div> : null}
-      <div data-testid="exit-amounts" style={{ ...small, marginTop: 6 }}>{exitAmountsLine(preview)}</div>
-
-      <div data-testid="exit-read" style={{ marginTop: 8, ...WRAP }}>
-        {noRead ? (
-          <div data-testid="exit-no-read" style={small}>{noRead}</div>
-        ) : signedIn ? (
-          <>
-            <button
-              type="button"
-              data-testid="exit-read-button"
-              onClick={onRead}
-              disabled={busy || !onRead}
-              style={{ background: busy ? '#21262d' : '#0d1117', color: BRIGHT, border: `1px solid ${BORDER}`, borderRadius: 6, padding: '6px 12px', fontSize: compact ? 12 : '0.72rem', letterSpacing: 1, cursor: busy ? 'wait' : 'pointer', maxWidth: '100%', whiteSpace: 'normal' }}
-            >
-              {busy ? 'READING THE CHAIN…' : EXIT_READ_LABEL}
-            </button>
-            <div style={{ ...small, marginTop: 2 }}>{EXIT_READ_NOTE}</div>
-          </>
-        ) : (
-          <div data-testid="exit-sign-in-line" style={small}>{EXIT_SIGN_IN_LINE}</div>
-        )}
-        {message ? (
-          <div role="status" aria-live="polite" style={{ ...small, color: MUTED_AMBER, marginTop: 2 }}>{message}</div>
-        ) : null}
-      </div>
-
-      {quotes ? (
-        <Quotes quotes={quotes} nowMs={nowMs} receivedAtMs={receivedAtMs} small={small} compact={compact} />
-      ) : latestError ? (
-        <div data-testid="exit-quotes" data-status="not_had" style={{ ...small, marginTop: 8 }}>
-          Quotes: the read the worker holds could not be had ({latestError}).
-        </div>
-      ) : null}
+      {headline}
+      {compact && read ? (
+        <>
+          {control}
+          <Fold testId="exit-more" small={small} label="The places, what the sale would do, the other amount, details">
+            {body}
+            {details}
+          </Fold>
+        </>
+      ) : compact ? (
+        <>
+          {control}
+          {details}
+        </>
+      ) : (
+        <>
+          {body}
+          {control}
+          {details}
+        </>
+      )}
     </section>
   );
 }
@@ -336,7 +434,7 @@ export function ExitCardView({ preview, quotes, receivedAtMs, latestError, nowMs
 export function ExitQuietLineView(props: ExitCardViewProps) {
   return (
     <details data-testid="exit-quiet-line" style={{ color: MUTED, fontSize: props.compact ? 12 : '0.78rem', margin: '6px 0', ...WRAP }}>
-      <summary style={{ cursor: 'pointer', ...WRAP }}>{exitQuietLine(props.preview)}</summary>
+      <summary style={SUMMARY}>{exitQuietLine(props.preview)}</summary>
       <ExitCardView {...props} />
     </details>
   );

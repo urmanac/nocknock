@@ -317,6 +317,17 @@ export function exitMidLine(q: Pick<ExitQuotes, 'reference'>): string {
   return `Mid: $${r.mid_usd} per NOCK on the ${r.label || 'reference pool'}.`;
 }
 
+/**
+ * "Reference price (the mid): $0.00945088 per NOCK on the Uniswap v4 USDC/NOCK 3% pool
+ * (the price source)." Every figure the card gives against the reference price is the
+ * worker's, against this.
+ */
+export function exitReferenceLine(q: Pick<ExitQuotes, 'reference'>): string {
+  const r = q.reference;
+  if (!r || !r.mid_usd) return 'Reference price (the mid): not read, so no figure is given against it.';
+  return `Reference price (the mid): $${r.mid_usd} per NOCK on the ${r.label || 'reference pool'}.`;
+}
+
 /** "Wallet NOCK at that block: 187,264.2333." or null. */
 export function exitWalletAtBlockLine(q: Pick<ExitQuotes, 'wallet_nock_at_block'>): string | null {
   return q.wallet_nock_at_block ? `Wallet NOCK at that block: ${nockWords(q.wallet_nock_at_block)}.` : null;
@@ -388,6 +399,10 @@ export interface ExitVenueRow {
   price: string | null;
   /** "1.36% above the mid"; null when unavailable. */
   vsMid: string | null;
+  /** "$1,793.87", rounded to the cent for display; "not quoted" when unavailable. */
+  usdcCents: string;
+  /** "1.36% above" against the reference price; null when unavailable. */
+  vsReference: string | null;
   /** The place's reported route is a drained one. */
   drained: boolean;
   /** Why it is unavailable, or what "drained" means here. */
@@ -438,6 +453,8 @@ export function exitVenueRow(v: ExitVenueQuote, size: ExitQuoteSize, stale: bool
     usdcOut: ok ? `${grouped(v.usdc_out!)} USDC` : 'UNAVAILABLE',
     price: ok && v.effective_price_usd ? `$${v.effective_price_usd} per NOCK` : null,
     vsMid: ok ? vsMidWords(v.vs_mid_pct) : null,
+    usdcCents: ok ? usdCents(v.usdc_out) : 'not quoted',
+    vsReference: ok ? vsReferenceWords(v.vs_mid_pct) : null,
     drained: ok && v.drained === true,
     reason: ok ? (v.drained ? drainedNote(v.reason) : null) : v.reason && v.reason.trim() !== '' ? v.reason : 'no reason given',
     route: ok && v.route ? `${v.route.label || 'route n/a'} [${v.route.id}]` : '',
@@ -658,4 +675,189 @@ export function createExitController(deps: ExitControllerDeps): ExitController {
       set(change);
     },
   };
+}
+
+// ------------------------------------------------------------------
+// The card at a glance: the headline, the places that take the amount, the routes too
+// shallow for it, and what the sale would do. Formatting and picking only: every figure
+// is the worker's, USDC rounded to cents for display.
+// ------------------------------------------------------------------
+
+/** "1935.521052" → "$1,935.52": rounded half up to cents, for display only. */
+export function usdCents(decimal: string | null | undefined): string {
+  if (!decimal || decimal.trim() === '') return 'n/a';
+  const r = roundDecimals(decimal, 2);
+  if (!/^-?\d+(\.\d*)?$/.test(r)) return decimal;
+  const [whole, frac = ''] = r.split('.');
+  return `$${grouped(whole)}.${(frac + '00').slice(0, 2)}`;
+}
+
+/** "-4.46" → "4.46% under"; "1.22" → "1.22% above": against the reference price. */
+export function vsReferenceWords(pct: string | null | undefined): string {
+  if (pct === null || pct === undefined || pct.trim() === '') return 'not read';
+  const t = pct.trim();
+  if (!/[1-9]/.test(t)) return 'at it';
+  if (t.startsWith('-')) return `${t.replace(/^-+/, '')}% under`;
+  return `${t.replace(/^\++/, '')}% above`;
+}
+
+/**
+ * The worker's reason for a route it marked as too shallow, in the card's words: the
+ * leading "drained" is dropped and "the mid" is called the reference price. Nothing else
+ * of the sentence is changed.
+ */
+export function shallowReason(reason: string | null | undefined): string {
+  const r = (reason ?? '').trim().replace(/^drained\b[:\s-]*/i, '').trim();
+  if (r === '') return 'too shallow for this amount (no reason given)';
+  return r.replace(/\bthe mid\b/g, 'the reference price');
+}
+
+/** "the wallet's 187,264.2333 NOCK" / "the 95,449 NOCK above your floor" */
+export function exitSizeWhat(size: Pick<ExitQuoteSize, 'id' | 'nock_in'>): string {
+  if (size.id === 'above_floor') return `the ${nockWords(size.nock_in)} NOCK above your floor`;
+  if (size.id === 'wallet') return `the wallet's ${nockWords(size.nock_in)} NOCK`;
+  return `${nockWords(size.nock_in)} NOCK`;
+}
+
+/** The fold that holds the other amount. */
+export function exitOtherSizeLabel(size: Pick<ExitQuoteSize, 'id' | 'nock_in'>): string {
+  if (size.id === 'above_floor') return `Other amount: only the ${nockWords(size.nock_in)} NOCK above your floor`;
+  return `Other amount: ${exitSizeWhat(size)}`;
+}
+
+/** Before a read: the question the card answers. */
+export function exitQuestion(p: Pick<ExitPreview, 'wallet_nock'>): string {
+  return `If the wallet's ${nockWords(p.wallet_nock)} NOCK were sold now, which place would return the most USDC, and how much less would the next place return?`;
+}
+
+const quotedPlace = (v: ExitVenueQuote): boolean => v.status === 'ok' && !!v.usdc_out;
+/** Ordering only; no figure is made from it. */
+const byUsdcDown = (a: ExitVenueQuote, b: ExitVenueQuote): number => Number(b.usdc_out) - Number(a.usdc_out);
+
+/**
+ * One sentence that answers the question for one amount: the place the worker named as
+ * returning more USDC, its USDC, the worker's difference, and the place that returns the
+ * next most (the place the worker measured the difference against).
+ */
+export function exitHeadline(size: ExitQuoteSize): string {
+  const what = `Selling ${exitSizeWhat(size)}`;
+  const places = (size.venues ?? []).filter(quotedPlace).sort(byUsdcDown);
+  if (places.length === 0) return `${what}: no place could be quoted at this block.`;
+  const top = size.more_usdc_venue ? places.find((v) => v.venue === size.more_usdc_venue) : undefined;
+  if (!top) {
+    if (places.length === 1) return `${what}: ${places[0].venue} returns ${usdCents(places[0].usdc_out)}; no other place was quoted.`;
+    return `${what}: ${places.map((v) => `${v.venue} returns ${usdCents(v.usdc_out)}`).join(', ')}; no place returns more than the others.`;
+  }
+  const next = places.find((v) => v !== top);
+  if (!next) return `${what}: ${top.venue} returns ${usdCents(top.usdc_out)}; no other place was quoted.`;
+  const by = size.more_usdc_by_usd ? `${usdCents(size.more_usdc_by_usd)} more than` : 'more than';
+  return `${what}: ${top.venue} returns ${usdCents(top.usdc_out)}, ${by} the next place (${next.venue}, ${usdCents(next.usdc_out)}).`;
+}
+
+/** A route left out of the table: too shallow for the amount, or not quoted. */
+export interface ExitSetAsideRoute {
+  id: string;
+  /** "NOCK → USDC [aero-basic-direct]" */
+  route: string;
+  /** "$452.04", or null when it was not quoted. */
+  usdc: string | null;
+  kind: 'shallow' | 'not_quoted';
+  /** The worker's reason, in the card's words. */
+  reason: string;
+}
+
+/** One place's routes left out of the table, and why the place itself is, when it is. */
+export interface ExitSetAsidePlace {
+  venue: string;
+  /** Why the place has no row in the table; null when it has one. */
+  placeNote: string | null;
+  routes: ExitSetAsideRoute[];
+}
+
+export interface ExitSizeView {
+  size: ExitQuoteSize;
+  /** The places that take this amount, the most USDC first. */
+  rows: ExitVenueRow[];
+  /** The routes left out, by place. */
+  setAside: ExitSetAsidePlace[];
+  shallowCount: number;
+  notQuotedCount: number;
+}
+
+/**
+ * What one amount shows: the places that take it (quoted, and not marked too shallow by
+ * the worker), the most USDC first, and every route left out with the worker's reason.
+ */
+export function exitSizeView(size: ExitQuoteSize, stale: boolean, withheldLine: string = EXIT_LINK_WITHHELD): ExitSizeView {
+  const venues = size.venues ?? [];
+  const rows = venues.filter((v) => quotedPlace(v) && !v.drained).sort(byUsdcDown).map((v) => exitVenueRow(v, size, stale, withheldLine));
+  const setAside: ExitSetAsidePlace[] = [];
+  let shallowCount = 0;
+  let notQuotedCount = 0;
+  for (const v of venues) {
+    const routes: ExitSetAsideRoute[] = [];
+    for (const r of v.routes_tried ?? []) {
+      const route = `${r.label || 'route n/a'} [${r.id}]`;
+      if (r.status !== 'ok' || !r.usdc_out) {
+        notQuotedCount += 1;
+        routes.push({ id: r.id, route, usdc: null, kind: 'not_quoted', reason: r.reason && r.reason.trim() !== '' ? r.reason : 'no reason given' });
+      } else if (r.drained) {
+        shallowCount += 1;
+        routes.push({ id: r.id, route, usdc: usdCents(r.usdc_out), kind: 'shallow', reason: shallowReason(r.reason) });
+      }
+    }
+    // A place marked too shallow whose route is not in its list still shows its own reason.
+    if (quotedPlace(v) && v.drained && !routes.some((r) => r.kind === 'shallow')) {
+      shallowCount += 1;
+      const id = v.route?.id ?? v.venue;
+      routes.push({ id, route: v.route ? `${v.route.label || 'route n/a'} [${v.route.id}]` : 'its route', usdc: usdCents(v.usdc_out), kind: 'shallow', reason: shallowReason(v.reason) });
+    }
+    const placeNote = !quotedPlace(v)
+      ? `not quoted: ${v.reason && v.reason.trim() !== '' ? v.reason : 'no reason given'}`
+      : v.drained
+        ? 'too shallow for this amount; it has no row above'
+        : null;
+    if (placeNote || routes.length > 0) setAside.push({ venue: v.venue, placeNote, routes });
+  }
+  return { size, rows, setAside, shallowCount, notQuotedCount };
+}
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** "5 routes too shallow for this amount · 1 route not quoted"; null when nothing is left out. */
+export function exitSetAsideSummary(v: Pick<ExitSizeView, 'shallowCount' | 'notQuotedCount' | 'setAside'>): string | null {
+  const parts: string[] = [];
+  const unquoted = v.setAside.filter((p) => p.placeNote?.startsWith('not quoted')).map((p) => p.venue);
+  if (unquoted.length > 0) parts.push(`${unquoted.join(', ')}: not quoted`);
+  if (v.shallowCount > 0) {
+    const reasons = new Set(v.setAside.flatMap((p) => p.routes.filter((r) => r.kind === 'shallow').map((r) => r.reason)));
+    const each = reasons.size === 1 && v.shallowCount > 1 ? ` (each: ${[...reasons][0]})` : '';
+    parts.push(`${plural(v.shallowCount, 'route', 'routes')} too shallow for this amount${each}`);
+  }
+  if (v.notQuotedCount > 0) parts.push(`${plural(v.notQuotedCount, 'route', 'routes')} not quoted`);
+  return parts.length > 0 ? parts.join(' · ') : null;
+}
+
+/**
+ * What selling the wallet's NOCK would leave, from the snapshot's own figures: the NOCK
+ * in positions stays, and where that stands against the floor. Null without the figure.
+ */
+export function exitRemainLine(p: ExitPreview): string | null {
+  const after = p.floor?.nock_after_wallet_sale;
+  if (!after) return null;
+  const n = (p.locked ?? []).length;
+  const where = n > 0 ? ` (in ${plural(n, 'position', 'positions')}, not in this sale)` : '';
+  const target = p.floor?.configured ? p.floor.target_nock : null;
+  if (!target) return `${nockWords(after)} NOCK would remain${where}; no floor is set.`;
+  // A comparison of the worker's two figures, for the word only.
+  const a = Number(after);
+  const t = Number(target);
+  const against = a < t ? 'below' : a > t ? 'above' : 'at';
+  return `${nockWords(after)} NOCK would remain${where}, ${against} your ${nockWords(target)} NOCK floor.`;
+}
+
+/** The amount above the floor: the worker sizes it so the total stays at or above the floor. */
+export function exitAboveFloorLine(p: ExitPreview): string | null {
+  const target = p.floor?.configured ? p.floor.target_nock : null;
+  return target ? `This amount leaves the total at or above your ${nockWords(target)} NOCK floor.` : null;
 }

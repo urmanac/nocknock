@@ -73,6 +73,16 @@ import {
   readExitQuotes,
   roundDecimals,
   vsMidWords,
+  exitAboveFloorLine,
+  exitHeadline,
+  exitQuestion,
+  exitReferenceLine,
+  exitRemainLine,
+  exitSetAsideSummary,
+  exitSizeView,
+  shallowReason,
+  usdCents,
+  vsReferenceWords,
   type ExitViewState,
 } from './exit';
 import type { ExitPreview, ExitQuoteSize, ExitQuotes } from './types/snapshot';
@@ -964,6 +974,88 @@ describe('exit card: the held read on mount, the tap and the sign-in', () => {
   });
 });
 
+describe('exit card at a glance: the headline, the table, the fold, the sale', () => {
+  it('rounds USDC to the cent for display only, half up, by digits', () => {
+    expect(usdCents('1793.870971')).toBe('$1,793.87');
+    expect(usdCents('916.846548')).toBe('$916.85');
+    expect(usdCents('102.19')).toBe('$102.19');
+    expect(usdCents('1239.65')).toBe('$1,239.65');
+    expect(usdCents('0.005')).toBe('$0.01');
+    expect(usdCents('999.995')).toBe('$1,000.00');
+    expect(usdCents('12')).toBe('$12.00');
+    expect(usdCents(null)).toBe('n/a');
+  });
+
+  it('says the figure against the reference price as under, above or at it', () => {
+    expect(vsReferenceWords('-4.41')).toBe('4.41% under');
+    expect(vsReferenceWords('1.36')).toBe('1.36% above');
+    expect(vsReferenceWords('0.00')).toBe('at it');
+    expect(vsReferenceWords(null)).toBe('not read');
+  });
+
+  it('words a shallow route\'s reason without "drained", and calls the mid the reference price', () => {
+    expect(shallowReason('drained: the price for this amount is more than 50% under the mid')).toBe('the price for this amount is more than 50% under the reference price');
+    expect(shallowReason('drained: the larger amount returns almost the same USDC as the smaller one, so the pool has little left to give')).toBe(
+      'the larger amount returns almost the same USDC as the smaller one, so the pool has little left to give',
+    );
+    expect(shallowReason('drained')).toBe('too shallow for this amount (no reason given)');
+    expect(shallowReason(null)).toBe('too shallow for this amount (no reason given)');
+  });
+
+  it('the headline names the worker\'s place, its USDC, the worker\'s difference and the next place', () => {
+    expect(exitHeadline(WALLET)).toBe("Selling the wallet's 187,264.2333 NOCK: Aerodrome v2 pool returns $1,793.87, $102.19 more than the next place (Uniswap, $1,691.68).");
+    expect(exitHeadline(ABOVE)).toBe('Selling the 95,449 NOCK above your floor: Aerodrome v2 pool returns $916.85, $37.12 more than the next place (Uniswap, $879.72).');
+    expect(exitHeadline(PARTIAL_WALLET)).toBe("Selling the wallet's 187,264.2333 NOCK: Uniswap returns $1,691.68, $1,239.65 more than the next place (Aero, $452.04).");
+    const none = { ...WALLET, more_usdc_venue: null, more_usdc_by_usd: null, more_usdc_by_pct: null };
+    expect(exitHeadline(none)).toContain('no place returns more than the others');
+    const one = { ...WALLET, more_usdc_venue: null, venues: WALLET.venues.filter((v) => v.venue === 'Uniswap') };
+    expect(exitHeadline(one)).toBe("Selling the wallet's 187,264.2333 NOCK: Uniswap returns $1,691.68; no other place was quoted.");
+    expect(exitHeadline({ ...WALLET, venues: [] })).toBe("Selling the wallet's 187,264.2333 NOCK: no place could be quoted at this block.");
+    expect(exitQuestion(EXIT_PREVIEW_BLOCK)).toBe(
+      "If the wallet's 187,264.2333 NOCK were sold now, which place would return the most USDC, and how much less would the next place return?",
+    );
+  });
+
+  it('the table holds the places that take the amount, the most USDC first; the rest is set aside with reasons', () => {
+    const w = exitSizeView(WALLET, false);
+    expect(w.rows.map((r) => [r.venue, r.usdcCents, r.vsReference])).toEqual([
+      ['Aerodrome v2 pool', '$1,793.87', '1.36% above'],
+      ['Uniswap', '$1,691.68', '4.41% under'],
+    ]);
+    expect(w.shallowCount).toBe(5);
+    expect(w.notQuotedCount).toBe(1);
+    expect(w.setAside.map((p) => [p.venue, p.placeNote, p.routes.length])).toEqual([
+      ['Aero', 'too shallow for this amount; it has no row above', 4],
+      ['Uniswap', null, 2],
+    ]);
+    expect(exitSetAsideSummary(w)).toBe('5 routes too shallow for this amount · 1 route not quoted');
+    expect(exitSetAsideSummary(exitSizeView(ABOVE, false))).toBe('5 routes too shallow for this amount (each: the price for this amount is more than 50% under the reference price)');
+    const p = exitSizeView(PARTIAL_WALLET, false);
+    expect(p.rows.map((r) => r.venue)).toEqual(['Uniswap', 'Aero']);
+    expect(p.setAside.find((x) => x.venue === POOL)?.placeNote).toBe('not quoted: its one route could not be quoted: the RPC answered HTTP 429');
+    expect(JSON.stringify([w, p, exitSizeView(ABOVE, false)].map((v) => v.setAside))).not.toMatch(/drained/i);
+    // A stale read keeps the rows and withholds their links.
+    expect(exitSizeView(WALLET, true).rows.map((r) => [r.swapUrl, r.swapWithheld])).toEqual([
+      [null, false],
+      [null, true],
+    ]);
+    // Nothing set aside, no fold line.
+    expect(exitSetAsideSummary({ shallowCount: 0, notQuotedCount: 0, setAside: [] })).toBeNull();
+  });
+
+  it('what the sale would do: the worker\'s remaining NOCK against its floor, and the reference price line', () => {
+    expect(exitRemainLine(EXIT_PREVIEW_BLOCK)).toBe('8,185 NOCK would remain (in 3 positions, not in this sale), below your 100,000 NOCK floor.');
+    expect(exitRemainLine({ ...EXIT_PREVIEW_BLOCK, floor: { ...EXIT_PREVIEW_BLOCK.floor, configured: false, target_nock: null } })).toBe(
+      '8,185 NOCK would remain (in 3 positions, not in this sale); no floor is set.',
+    );
+    expect(exitRemainLine({ ...EXIT_PREVIEW_BLOCK, floor: { ...EXIT_PREVIEW_BLOCK.floor, target_nock: '5000' } })).toContain('above your 5,000 NOCK floor');
+    expect(exitRemainLine(UNKNOWN_WALLET)).toBeNull();
+    expect(exitAboveFloorLine(EXIT_PREVIEW_BLOCK)).toBe('This amount leaves the total at or above your 100,000 NOCK floor.');
+    expect(exitReferenceLine(EXIT_QUOTES_BLOCK_66880123)).toBe('Reference price (the mid): $0.00945088 per NOCK on the Uniswap v4 USDC/NOCK 3% pool (the price source).');
+    expect(exitReferenceLine(EXIT_QUOTES_PARTIAL_BLOCK_66880123)).toBe('Reference price (the mid): not read, so no figure is given against it.');
+  });
+});
+
 describe('exit preview: wording law', () => {
   it('no sentence of the helpers, and no sentence the worker sent, is a call', () => {
     const source = readFileSync(new URL('./exit.ts', import.meta.url), 'utf8');
@@ -985,6 +1077,10 @@ describe('exit preview: wording law', () => {
       exitWalletLine(UNKNOWN_WALLET),
       exitAmountsLine(UNKNOWN_WALLET),
       exitNoReadLine(UNKNOWN_WALLET),
+      exitQuestion(EXIT_PREVIEW_BLOCK),
+      exitRemainLine(EXIT_PREVIEW_BLOCK),
+      exitAboveFloorLine(EXIT_PREVIEW_BLOCK),
+      ...[...EXIT_QUOTES_BLOCK_66880123.sizes, ...EXIT_QUOTES_PARTIAL_BLOCK_66880123.sizes].flatMap((s) => [exitHeadline(s), exitSetAsideSummary(exitSizeView(s, false))]),
       JSON.stringify(EXIT_PREVIEW_BLOCK),
       JSON.stringify(EXIT_PREVIEW_EVENT),
       JSON.stringify(EXIT_QUOTES_BLOCK_66880123),
