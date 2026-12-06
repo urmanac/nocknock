@@ -5,6 +5,7 @@ import { AverageCostPanel, COST_PANEL_TITLE } from './components/AverageCostPane
 import { LitePhoneSetup, LiteStatusCard } from './components/LitePhoneCards';
 import { NotificationTestPanel } from './components/NotificationTestPanel';
 import { createRoot } from 'react-dom/client';
+import { reloadOnStaleBuild } from './staleBuild';
 import {
   AreaChart,
   Area,
@@ -47,6 +48,8 @@ import { aeroRewardsSentence, aeroStatSubtitle, compositionAeroText, composition
 import { AeroPillarLines, PositionAeroLine } from './components/AeroPillar.tsx';
 import { PositionEarningsLines, hasPositionEarnings } from './components/CollectibleEarnings.tsx';
 import { ClosedPositionsCard } from './components/ClosedPositions.tsx';
+import { EmptyPositionsCard } from './components/EmptyPositions.tsx';
+import { distinctNames, drawnSeriesDefs, idleVelocityText, nftOfPositionId, splitPositions, splitVelocityRows, trackedPositionsHeader } from './quietPositions';
 import { LaddersCard } from './components/Ladders';
 import { isLadder, isNockLp, ladderCountClause, ladderReadingFor, laddersOf } from './ladderTrack';
 import { FloorBreachNote } from './components/FloorBreachNote.tsx';
@@ -184,12 +187,13 @@ function Dashboard() {
   // with their positions by position_id (#152; index for older snapshots), a range with
   // no NOCK leg is left out, and ETH-per-NOCK brackets are converted with the live
   // ETH/USD (native units, collapsed and honest, when there is none).
-  const tickData = nockBracketRows(
+  // Rows that share a label (several bets in one pool) are told apart by NFT number.
+  const tickData = distinctNames(nockBracketRows(
     metrics?.tick_bracket_hypervisor?.brackets,
     positionsList,
     ethUsd,
     parseFloat(metrics?.tick_bracket_hypervisor?.current_price || '0'),
-  );
+  ), (r) => nftOfPositionId(r.positionId));
   // The ETH/USDC ranges (#160) get their own axis, USD per ETH: measured, never steered.
   const ethTickData = ethBracketRows(metrics?.tick_bracket_hypervisor?.brackets, positionsList, ethUsd);
   const notDrawnRanges = notDrawnRangesText(positionsList, ethTickData.map((r) => r.positionId));
@@ -197,7 +201,15 @@ function Dashboard() {
 
   // Velocity rows (#142): LP fees and gauge rewards are two series, never one figure.
   const gasData = velocityRows(metrics?.velocity_gas_sandbox?.contracts);
-  const gasHasRewards = velocityHasRewards(gasData);
+  // Rows with nothing to collect are counted in one line, not drawn (v0.10.0).
+  const gasSplit = splitVelocityRows(gasData);
+  const gasHasRewards = velocityHasRewards(gasSplit.earning);
+  const drawnStackNames = new Map(
+    distinctNames(
+      drawnSeriesDefs(positionSeriesDefs, assetSeries.rows as unknown as Array<Record<string, unknown>>),
+      (d) => nftOfPositionId(d.positionId),
+    ).map((d) => [d.key, d.name]),
+  );
 
   // Zero-mock: never fabricate a floor target. A missing field is '—'/unavailable; the
   // worker's "0" is the operator's own "no floor", shown as such in a neutral style.
@@ -437,9 +449,11 @@ function Dashboard() {
 
       {/* Tracked Positions — one card per live Uniswap position (v2.0.0) */}
       <section style={styles.positionsSection}>
-        <div style={styles.positionsHeader}>TRACKED POSITIONS ({positionsList.length})</div>
+        <div style={styles.positionsHeader}>{trackedPositionsHeader(positionsList)}</div>
         <div style={styles.positionsGrid}>
-          {positionsList.map((p: any, pi: number) => (
+          {/* A card per position that holds something; the empty ones share one folded
+              line below (v0.10.0). `pi` stays the index in the snapshot's own list. */}
+          {splitPositions<any>(positionsList).holding.map(({ p, index: pi }) => (
             <div key={p.position_id} style={styles.positionCard}>
               <div style={styles.positionCardTop}>
                 <span style={styles.positionPair}>{p.token0.symbol}/{p.token1.symbol}</span>
@@ -513,7 +527,8 @@ function Dashboard() {
         {/* Closed positions (#144): configured positions whose NFT no longer exists.
             Stated beside the live cards, never as one, and counted nowhere. */}
         <EventAnchors events={pageEvents} card="closed_positions" />
-        <ClosedPositionsCard data={rawData} />
+        <EmptyPositionsCard positions={positionsList} />
+        <ClosedPositionsCard data={rawData} onChanged={refetch} />
         {/* Tracked ladders (#167): measured readings, no button. Absent without one. */}
         {/* The ladder section (#169): the shape of what is deployed, the quiet lines of the
             cards that have nothing to decide, and the compact rung rows. */}
@@ -532,7 +547,7 @@ function Dashboard() {
       <main style={styles.grid}>
         {/* 1. Sovereign NOCK Stack & Floor Reference */}
         <CanvasPanel title={floorNone ? 'The Sovereign NOCK Stack (Token Units, no floor configured)' : `The Sovereign NOCK Stack vs ${floorTargetFormatted} Floor (Token Units)`}>
-          <ResponsiveContainer width="100%" height={260}>
+          <ResponsiveContainer width="100%" height={320}>
             <AreaChart data={assetSeries.rows} margin={{ top: 15, right: 30, left: 15, bottom: 0 }}>
               <defs>
                 <linearGradient id="colorVault" x1="0" y1="0" x2="0" y2="1">
@@ -573,7 +588,7 @@ function Dashboard() {
                   stroke="#ef4444"
                   strokeDasharray="4 4"
                   strokeWidth={2}
-                  label={{ value: `${floorTargetShort.toUpperCase()} HARD FLOOR`, fill: '#ef4444', fontSize: 11, position: 'insideTopLeft' }}
+                  label={{ value: `${floorTargetShort.toUpperCase()} HARD FLOOR`, fill: '#ef4444', fontSize: 11, position: 'insideBottomRight' }}
                 />
               )}
               <Area
@@ -586,7 +601,9 @@ function Dashboard() {
                 connectNulls={false}
                 dot={isolatedDot('#10b981')}
               />
-              {positionSeriesDefs.map((def, i) => (
+              {/* A series that is 0 across the whole window (an emptied ladder) draws nothing
+                  and would only add a legend entry; colours keep their index. */}
+              {positionSeriesDefs.map((def, i) => !drawnStackNames.has(def.key) ? null : (
                 <Area
                   key={def.key}
                   type="monotone"
@@ -595,12 +612,12 @@ function Dashboard() {
                   fill={POSITION_COLORS[i % POSITION_COLORS.length]}
                   fillOpacity={0.35}
                   stroke={POSITION_COLORS[i % POSITION_COLORS.length]}
-                  name={def.name}
+                  name={drawnStackNames.get(def.key) ?? def.name}
                   connectNulls={false}
                   dot={isolatedDot(POSITION_COLORS[i % POSITION_COLORS.length])}
                 />
               ))}
-              <Legend wrapperStyle={{ color: '#cbd5e1' }} formatter={(val) => <span style={{ color: '#cbd5e1' }}>{val}</span>} />
+              <Legend iconSize={8} wrapperStyle={{ color: '#cbd5e1', fontSize: 11, lineHeight: 1.3 }} formatter={(val) => <span style={{ color: '#cbd5e1' }}>{val}</span>} />
             </AreaChart>
           </ResponsiveContainer>
           <GapCaption gaps={assetSeries.gaps} />
@@ -625,9 +642,10 @@ function Dashboard() {
                 labelFormatter={tooltipTime}
               />
               {gapAreas(valueVsBaseline.gaps, 'left')}
-              <Line yAxisId="left" type="monotone" dataKey="portfolio" stroke="#10b981" strokeWidth={2} dot={{ r: 3 }} connectNulls={false} name="Portfolio USD" />
+              <Line yAxisId="left" type="monotone" dataKey="portfolio" stroke="#10b981" strokeWidth={2} dot={{ r: 3 }} connectNulls={false} name="Portfolio USD (left axis)" />
               <Line yAxisId="left" type="monotone" dataKey="highWaterMark" stroke="#f59e0b" strokeWidth={1} strokeDasharray="5 5" dot={isolatedDot('#f59e0b')} connectNulls={false} name="High-Water Mark" />
-              <Line yAxisId="right" type="monotone" dataKey="tokenPrice" stroke="#38bdf8" strokeWidth={2} dot={{ r: 3 }} connectNulls={false} name="NOCK Spot Price" />
+              <Line yAxisId="right" type="monotone" dataKey="tokenPrice" stroke="#38bdf8" strokeWidth={2} dot={{ r: 3 }} connectNulls={false} name="NOCK Spot Price (right axis)" />
+              <Legend wrapperStyle={{ color: '#cbd5e1' }} formatter={(val) => <span style={{ color: '#cbd5e1' }}>{val}</span>} />
             </ComposedChart>
           </ResponsiveContainer>
           <GapCaption gaps={valueVsBaseline.gaps} />
@@ -637,10 +655,14 @@ function Dashboard() {
             brackets converted to USD per NOCK so cross-protocol rows share one axis; the
             ETH/USDC ranges below on their own USD-per-ETH axis, #160) */}
         <CanvasPanel title={ethTickData.length > 0 ? 'Tick Bracket Hypervisor (NOCK and ETH/USDC ranges)' : 'Tick Bracket Hypervisor (NOCK ranges)'}>
-          <ResponsiveContainer width="100%" height={260}>
-            <BarChart data={tickData} layout="vertical" margin={{ top: 10, right: 30, left: 110, bottom: 0 }}>
+          {/* One row per range that holds something: the height follows the row count, so
+              rows never crowd as the list grows or leave a tall empty frame when it is short. */}
+          <ResponsiveContainer width="100%" height={Math.max(150, 70 + tickData.length * 44)}>
+            <BarChart data={tickData} layout="vertical" margin={{ top: 18, right: 30, left: 10, bottom: 0 }}>
               <XAxis type="number" tickFormatter={v => '$' + v.toFixed(4)} stroke="#334155" tick={{ fill: '#94a3b8', fontSize: 11 }} domain={[0, 'dataMax']} />
-              <YAxis type="category" dataKey="name" width={110} stroke="#334155" tick={{ fill: '#cbd5e1', fontSize: 11 }} />
+              {/* The label gets the room the old left margin wasted: a name with an NFT number
+                  wrapped onto four lines and ran into the next row. */}
+              <YAxis type="category" dataKey="name" width={200} stroke="#334155" tick={{ fill: '#cbd5e1', fontSize: 11 }} />
               <CartesianGrid strokeDasharray="3 3" stroke="#222" vertical={false} />
               <ReferenceLine x={parseFloat(metrics?.tick_bracket_hypervisor?.current_price || '0')} stroke="#e2b714" strokeDasharray="4 4" label={{ value: 'Spot', fill: '#e2b714', fontSize: 11, position: 'top' }} />
               <Tooltip
@@ -851,7 +873,7 @@ function Dashboard() {
         {/* 6. Velocity Gas Sandbox — Fee Harvesting & Gas ROI */}
         <CanvasPanel title="Velocity Gas Sandbox (Yield vs Gas Break-Even)">
           <ResponsiveContainer width="100%" height={260}>
-            <BarChart data={gasData} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
+            <BarChart data={gasSplit.earning} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
               <XAxis dataKey="name" stroke="#334155" tick={{ fill: '#cbd5e1', fontSize: 11 }} tickLine={false} />
               <YAxis stroke="#334155" tick={{ fill: '#94a3b8', fontSize: 11 }} tickFormatter={v => '$' + v.toLocaleString()} />
               <CartesianGrid strokeDasharray="3 3" stroke="#222" />
@@ -869,11 +891,14 @@ function Dashboard() {
             </BarChart>
           </ResponsiveContainer>
           <div style={{ marginTop: 8, fontSize: '0.75rem', display: 'flex', gap: 16, flexWrap: 'wrap' }}>
-            {gasData.map((g) => (
+            {gasSplit.earning.map((g) => (
               <span key={g.name} style={{ color: velocityRowColor(g) }}>
                 {velocityRewardRowText(g)}
               </span>
             ))}
+            {idleVelocityText(gasSplit.idle) && (
+              <span data-testid="velocity-idle" style={{ color: '#8b949e' }}>{idleVelocityText(gasSplit.idle)}</span>
+            )}
           </div>
         </CanvasPanel>
 
@@ -1278,6 +1303,14 @@ class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { has
 }
 
 // Bootstrap
+// A tab left open across a deploy reloads itself once when a file of its build is gone.
+reloadOnStaleBuild({
+  addEventListener: (type, listener) => window.addEventListener(type, listener as EventListener),
+  storage: (() => { try { return window.sessionStorage; } catch { return null; } })(),
+  reload: () => window.location.reload(),
+  now: () => Date.now(),
+});
+
 const root = createRoot(document.getElementById('root')!);
 root.render(
   <React.StrictMode>

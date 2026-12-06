@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-05
+
+A minor release: the worker's schedule and `POST /v1/ingest` change behaviour, and the
+WETH/NOCK bet card is new.
+
 ### Changed
 
 - **The worker no longer reads the chain every 5 minutes for nobody.** Measured on
@@ -44,6 +49,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Refresh now, and when the cheap check last found nothing. The heartbeat is sent only
   while the page is on screen. New dependencies: `k256`, `sha3`, `getrandom`.
 
+- **A quieter dashboard as the history grows** (operator, 2026-12-05: "way too noisy").
+  Nothing is deleted and no total changes; what holds nothing is folded, not drawn.
+  - Tracked positions with no liquidity (five that day: four emptied ladder NFTs and a
+    withdrawn WETH/USDC range) no longer take a card each. One line, "5 empty positions:
+    still tracked, holding nothing", opens the list with each NFT, role and range. The
+    header reads "TRACKED POSITIONS (5 holding, 5 empty)".
+  - Closed positions are one line ("7 closed positions: not counted in any total") with
+    the list behind it, on the dashboard and the phone view. It starts open only when a
+    closed entry's pool still supplies the spot price. New button, UNTRACK ALL N CLOSED:
+    it untracks the rows that were tracked from the chain, one at a time (the worker runs
+    a cycle after each); an entry in `config.yaml` stays until it is removed there.
+  - Empty ladder rungs share one folded line in the ladders card.
+  - The NOCK stack chart draws no series that is zero across the whole window, and its
+    legend is compact; the floor label no longer sits on the axis numbers.
+  - The tick bracket chart draws only ranges with liquidity, sizes itself to its rows and
+    gives the labels the width the old left margin wasted. The range list counts empty
+    ranges in one line. An emptied ETH/USDC range is no longer reported as "not drawn: no
+    usable bracket".
+  - The velocity chart draws rows that earn something and counts the rest in one line.
+  - Rows that share a label (three bets in one pool) carry their NFT number in the
+    charts, the legend and the range list.
+  - The total value chart has a legend, naming which line is on which axis.
+  - Not changed: the ladder shape chart still labels empty rungs "$0.00".
+
+- **Dependencies brought up to date inside their declared ranges** (lockfiles only): 36
+  crates in `ingestion-worker/Cargo.lock` (among them `rustls` 0.23.48, `hyper` 1.13.0,
+  `h2` 0.4.21, `http` 1.6.0, `uuid` 1.29.3) and, in `frontend/package-lock.json`,
+  `vite` 8.4.1, `vitest` 5.1.2, `@vitejs/plugin-react` 6.3.1, `@typescript-eslint/*`
+  8.74.0, `@types/react` 18.3.32 and `@walletconnect/ethereum-provider` 2.26.1. No major
+  version was crossed: `axum` 0.8, `sqlx` 0.9, `reqwest` 0.13, React 19, `recharts` 3 and
+  TypeScript 7 each need code changes and their own testing, and are left for a later
+  release. `npm audit` still reports the WalletConnect/`zod` advisories described under
+  0.5.x; nothing new.
+
 - **WETH/NOCK bets (#181).** A standing card that suggests a small two-sided WETH/NOCK
   range in the Aero CL200 pool around the price, staked for AERO, only while no bet is in
   range. Every number is the operator's own setting, `operator_profile.nock_bets`
@@ -79,6 +118,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - OPERATOR_GUIDANCE §12 is amended for bets only: ETH above the gas floor may fund a bet.
 - Snapshot spec 2.12.0 (additive): `derived_metrics.bet_suggestion` (left out of the state
   hash) and `Position.role: "bet"`. With `nock_bets` unset no byte of the snapshot changes.
+
+### Fixed
+
+- **A phone that had the page before a deploy showed nothing until a full refresh.**
+  There is no service worker; the cause was the web server. `index.html` went out with no
+  `Cache-Control`, so a browser could reuse an old copy, and a request for a script that
+  no longer existed was answered with the page's HTML and a 200 (both read from the
+  deployed dashboard on 2026-12-05). `frontend/nginx.conf` now sends `no-cache` with the
+  page, keeps the hashed files under `/assets/` for good, and answers a missing one
+  with a 404. Checked in a local nginx container. A page left open across a deploy also
+  reloads itself once when a file of its build is gone (`staleBuild.ts`), at most once a
+  minute.
+- **Unpair then pair needed a page reload.** The page kept one WalletConnect provider for
+  its whole life, including one that had been disconnected or had failed to start, and
+  each surface kept its own copy of the paired account. The pairing is now one shared
+  store (`walletSession.ts`): the provider is made again after an unpair, a failed start
+  is retried on the next PAIR, a pairing ended in the wallet app clears the badge, and a
+  pairing made by the sign-in bar shows in the badge. Found by reading the code and
+  tested against a stand-in provider; not yet tried with a real wallet.
+
+### Known issues
+
+- **The cost basis is known to be wrong and is not fixed in this release.** LP ranges
+  bought NOCK down to $0.01 and "Average cost vs spot" did not move: a withdrawn ladder
+  reads `liquidity_changed` and is left out (0 of 4 counted), bets are not counted, and
+  the whole-stack basis covered 90,087 of 187,086 NOCK held. README, "Known flaws in the
+  cost basis", lists what was observed and the fixes that were theorized (book the net
+  buy from the withdrawal receipt; count bets; state the coverage beside the average).
 
 ## [0.9.1] - 2026-11-21
 

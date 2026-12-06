@@ -154,6 +154,45 @@ cost_basis:
   dashboard, in the snapshot and in MCP. It is never completed with a default, and it
   does not stop the worker.
 
+#### Known flaws in the cost basis (observed 2026-12-05, not fixed in 0.10.0)
+
+The cost basis was never assumed to be right, and it is not. What was seen on the
+operator's own stack on 2026-12-05, and how it might be fixed:
+
+Observed (read from that day's snapshot):
+
+- **The average did not move while LP ranges bought NOCK on the way down to $0.01.** The
+  whole-stack average stayed at $0.016929: 90,086.79 NOCK for $1,525.05, the opening
+  figures alone, with 0 buys counted since.
+- **A ladder's buys vanish the moment it is withdrawn.** A ladder's net buy is measured
+  from its one deposit receipt to *now*, and only while its liquidity still equals the
+  deposit. All four tracked ladders had been withdrawn, so each read `liquidity_changed`
+  and "0 of 4 tracked ladders" were counted. Their deposits were $26.46, $111.09, $629.52
+  and $111.09 of USDC; whatever of that became NOCK is in the stack and in no average.
+- **Bets are not counted at all.** A position tracked as `role: bet` (WETH/NOCK) is read
+  for its value, but the NOCK it buys with WETH enters no basis.
+- **The basis covers about half the stack.** It covered 90,087 NOCK while 187,086 were
+  held. The panel prints both numbers, but the chart's one line reads as "my average".
+- **The plan-buys layer is exact but small**: 5 buys, $100.00, 7,717.65 NOCK, average
+  $0.012957, last fill 2026-11-18. It cannot move unless a plan buy is recorded.
+
+Theorized fixes (not built, not tested):
+
+1. Book a ladder's or a bet's net buy when it is withdrawn, from the withdrawal receipt:
+   USDC (or WETH, valued at the stored ETH/USD of that block) that went in, less what
+   came out, against the NOCK that came out less the NOCK that went in. The figure then
+   survives the position being emptied or burned, instead of depending on "now".
+2. Until a withdrawal, keep today's deposit-to-now measurement, but handle an added or
+   partly withdrawn position by replaying its liquidity events rather than giving up at
+   `liquidity_changed`.
+3. Count bets the same way as ladders. A bet buys NOCK with WETH, so its cost needs an
+   ETH/USD price for the block; with none stored, say so and leave it out by name.
+4. A net *sale* by a range (it sold NOCK on the way up) lowers the NOCK covered without
+   being a buy. Decide before building whether the average follows an average-cost rule
+   or sales are reported apart as realized; today they are simply not tracked.
+5. State the coverage beside the average ("covers 90,087 of 187,086 NOCK") wherever the
+   average is shown, so a partial basis cannot be read as the whole stack's.
+
 Where the numbers are: `derived_metrics.cost_basis` in the snapshot, the series behind
 the chart at `GET /v1/cost-basis/series` (fills with their running averages, and stored
 spot; gaps in the price history stay gaps, while consecutive backfilled candles are one

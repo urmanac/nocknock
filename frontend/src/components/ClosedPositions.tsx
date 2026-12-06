@@ -7,9 +7,11 @@
  * Both render nothing when the snapshot lists no closed position, so an older snapshot
  * looks exactly as it did. A closed position is never drawn as a position card: it has
  * no value, no range and no fees to show. The wording lives in ../closedPositions.ts
- * and is unit-tested. There is no button: removing a config entry is the operator's.
+ * and is unit-tested. Removing a config entry is the operator's; the one button (v0.10.0) untracks the rows
+ * that were tracked from the chain, which changes no total.
  */
-import type { CSSProperties } from 'react';
+import { useState, type CSSProperties } from 'react';
+import { api } from '../api/client';
 import {
   CLOSED_NOT_COUNTED,
   closedFirstSeenText,
@@ -18,6 +20,13 @@ import {
   closedPositionName,
   closedPositionsHeader,
   closedPositionsOf,
+  closedNeedsAttention,
+  closedPositionsSummary,
+  configClosed,
+  untrackAllClosed,
+  untrackAllLabel,
+  untrackableClosed,
+  type UntrackClient,
 } from '../closedPositions';
 
 const MUTED = '#8b949e';
@@ -27,12 +36,35 @@ const NOTE = '#fcd34d';
 // have no space or hyphen in it: let it break anywhere instead of leaving the card.
 const WRAP: CSSProperties = { overflowWrap: 'anywhere' };
 
-export function ClosedPositionsCard({ data }: { data: any | null | undefined }) {
+export function ClosedPositionsCard({
+  data,
+  onChanged,
+  client = api,
+}: {
+  data: any | null | undefined;
+  /** Called after an untrack, so the page reads the new snapshot. */
+  onChanged?: () => void;
+  client?: UntrackClient;
+}) {
   const closed = closedPositionsOf(data);
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
   if (closed.length === 0) return null;
+  const rows = untrackableClosed(closed);
+  const inConfig = configClosed(closed);
+  const untrackAll = async () => {
+    setBusy(true);
+    const r = await untrackAllClosed(closed, client);
+    setResult(r);
+    setBusy(false);
+    if (r.done > 0) onChanged?.();
+  };
+  // One line with the list behind it (v0.10.0): a closed position has nothing to decide,
+  // unless its pool still supplies the spot price, which is never folded away.
   return (
-    <div
+    <details
       data-testid="closed-positions"
+      open={closedNeedsAttention(closed) || undefined}
       style={{
         marginTop: 12,
         padding: '12px 14px',
@@ -41,9 +73,30 @@ export function ClosedPositionsCard({ data }: { data: any | null | undefined }) 
         background: '#0d111766',
       }}
     >
-      <div style={{ fontSize: '0.7rem', letterSpacing: 2, color: MUTED, marginBottom: 8 }}>
+      <summary data-testid="closed-positions-summary" style={{ fontSize: '0.78rem', color: MUTED, cursor: 'pointer' }}>
+        {closedPositionsSummary(closed)}
+      </summary>
+      <div style={{ fontSize: '0.7rem', letterSpacing: 2, color: MUTED, margin: '8px 0' }}>
         {closedPositionsHeader(closed)} · {CLOSED_NOT_COUNTED.toUpperCase()}
       </div>
+      {rows.length > 0 && (
+        <div style={{ fontSize: '0.75rem', color: MUTED, marginBottom: 8, ...WRAP }}>
+          <button
+            type="button"
+            data-testid="untrack-all-closed"
+            onClick={untrackAll}
+            disabled={busy}
+            style={{ background: '#161b22', color: TEXT, border: '1px solid #30363d', borderRadius: 6, padding: '4px 10px', fontSize: '0.72rem', letterSpacing: 1, cursor: busy ? 'wait' : 'pointer', marginRight: 8 }}
+          >
+            {busy ? 'UNTRACKING…' : untrackAllLabel(rows.length)}
+          </button>
+          removes the {rows.length} tracked from the chain from this list; no total changes.
+          {inConfig.length > 0 && ` ${inConfig.length} in config.yaml stay${inConfig.length === 1 ? 's' : ''} until the entry is removed there.`}
+        </div>
+      )}
+      {result && (
+        <div data-testid="untrack-all-result" style={{ fontSize: '0.75rem', color: result.ok ? '#a7f3d0' : '#fca5a5', marginBottom: 8, ...WRAP }}>{result.text}</div>
+      )}
       {closed.map((c, i) => {
         const seen = closedFirstSeenText(c);
         return (
@@ -57,7 +110,7 @@ export function ClosedPositionsCard({ data }: { data: any | null | undefined }) 
           </div>
         );
       })}
-    </div>
+    </details>
   );
 }
 
@@ -78,6 +131,8 @@ export function ClosedPositionsLiteCard({
   return (
     <section style={cardStyle} data-testid="closed-positions-lite">
       <div style={labelStyle}>{closedPositionsHeader(closed)}</div>
+      <details open={closedNeedsAttention(closed) || undefined}>
+      <summary style={{ ...subStyle, cursor: 'pointer' }}>{closedPositionsSummary(closed)}</summary>
       {closed.map((c, i) => (
         <div key={c.position_id ?? c.config_id ?? i} style={{ marginBottom: 6, ...WRAP }}>
           <div style={{ fontSize: 13, color: '#e6edf3' }}>{closedPositionName(c)}</div>
@@ -87,6 +142,7 @@ export function ClosedPositionsLiteCard({
           </div>
         </div>
       ))}
+      </details>
     </section>
   );
 }
