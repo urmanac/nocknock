@@ -37,6 +37,37 @@ def check_ladder_lines(text, transport):
     return block
 
 
+def exit_block_lines(text):
+    """The snapshot-block part of get_exit_preview (2.13.0): from the wallet line to the
+    amounts line. None when the worker's snapshot carries no exit block (a worker older
+    than 2.13.0). The quotes part is left out: it states an age, which moves between calls."""
+    if "• In the wallet: " not in text or "• Amounts a read would quote: " not in text:
+        return None
+    block = "• In the wallet: " + text.split("• In the wallet: ", 1)[1]
+    head, tail = block.split("• Amounts a read would quote: ", 1)
+    return head + "• Amounts a read would quote: " + tail.split("\n", 1)[0]
+
+
+def check_exit_preview(text, transport):
+    """get_exit_preview states measurements and reads nothing from the chain. It takes
+    no argument, so there is nothing here that could ask for a read."""
+    assert text.startswith("🚪 Exit Preview"), f"{transport}: get_exit_preview has its own header"
+    if "worker unreachable" in text.split("\n", 1)[0]:
+        print(f"  ⚠️ {transport}: get_exit_preview says the worker is unreachable")
+        return None
+    assert "This tool never reads the chain" in text, f"{transport}: get_exit_preview says it never reads the chain"
+    lowered = text.lower()
+    for word in ("recommend", "should", "best", "must", "sell now"):
+        assert word not in lowered, f"{transport}: get_exit_preview says {word!r}"
+    block = exit_block_lines(text)
+    if block is None:
+        assert "not reported (the snapshot predates 2.13.0)" in text, f"{transport}: without the block, get_exit_preview says the snapshot predates 2.13.0"
+        print(f"  ✓ {transport}: get_exit_preview answered; this worker's snapshot predates 2.13.0, so no block is stated")
+    else:
+        print(f"  ✓ {transport}: get_exit_preview stated where the NOCK is, and read nothing")
+    return block
+
+
 def test_stdio_mcp():
     print("==================================================")
     print("1. Playtesting STDIO MCP Server (`nocknock-mcp`)")
@@ -61,6 +92,8 @@ def test_stdio_mcp():
         {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "get_portfolio_state"}},
         {"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": "get_shot_advice"}},
         {"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {"name": "simulate_claim_fees"}},
+        # 2.13.0. A binary older than that answers this one with an error; see below.
+        {"jsonrpc": "2.0", "id": 6, "method": "tools/call", "params": {"name": "get_exit_preview"}},
     ]
 
     input_payload = "\n".join(json.dumps(r) for r in requests) + "\n"
@@ -103,6 +136,13 @@ def test_stdio_mcp():
     fees_text = responses[4]["result"]["content"][0]["text"]
     assert "Fee Claim Simulation" in fees_text
     print("  ✓ STDIO simulate_claim_fees call passed")
+
+    # The exit preview (2.13.0), only when this binary lists the tool.
+    global STDIO_EXIT
+    if "get_exit_preview" in tool_names:
+        STDIO_EXIT = check_exit_preview(responses[5]["result"]["content"][0]["text"], "STDIO")
+    else:
+        print("  ✓ STDIO: this binary does not list get_exit_preview (older than 2.13.0); not called")
 
     return True
 
@@ -156,9 +196,22 @@ def test_http_mcp():
     assert "Fee Claim Simulation" in claim_text
     print("  ✓ HTTP /v1/mcp simulate_claim_fees passed")
 
+    # The exit preview (2.13.0), only when this worker lists the tool: a 2.12.0 worker
+    # does not, and that is not a failure. The call takes no argument and reads no chain.
+    if any(t.get("name") == "get_exit_preview" for t in tools):
+        exit_res = post_mcp("tools/call", {"name": "get_exit_preview"})
+        http_exit = check_exit_preview(exit_res["result"]["content"][0]["text"], "HTTP")
+        if STDIO_EXIT is not None and http_exit is not None:
+            # Both transports print the block through the same file (exit_text.rs).
+            assert STDIO_EXIT == http_exit, "the two transports state the exit preview's block differently"
+            print("  ✓ STDIO and HTTP state the same exit preview block")
+    else:
+        print("  ✓ HTTP: this worker does not list get_exit_preview (older than 2.13.0); not called")
+
     return True
 
 STDIO_LADDERS = None
+STDIO_EXIT = None
 
 
 def main():
