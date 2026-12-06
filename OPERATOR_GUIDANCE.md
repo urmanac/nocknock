@@ -205,7 +205,7 @@
 Before pushing any PR or proposing a release tag, always execute the full verification battery:
 ```bash
 make test-brain       # 3 tests passing (WASM invariants & hashing)
-make test-worker      # 843 tests as of #198 (794 worker + 49 MCP)
+make test-worker      # 848 tests as of #198 (799 worker + 49 MCP)
 make test-frontend    # 589 tests as of #198
 make dist             # Verifies packaging of dist/ binaries and tarballs
 ```

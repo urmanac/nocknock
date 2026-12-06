@@ -207,7 +207,10 @@ pub(crate) fn add_usd_sum(sgs: &[LpSuggestion]) -> f64 {
 /// The double's and the buy's words for an invalid standing reserve, as the dry-powder
 /// sentence names it. Pure.
 pub(crate) fn reserve_invalid_text() -> String {
-    format!("Not sized: {}. The doubled LP tranches and the buy wait until the reserve is valid; an invalid reserve is never read as no reserve.", RESERVE_INVALID_NOTE)
+    format!(
+        "The double is not sized: {}. The usual LP tranche suggestion stands as the usual rule sizes it; only the doubled part and the buy with the USDC saved wait until the reserve is valid (an invalid reserve is never read as no reserve).",
+        RESERVE_INVALID_NOTE
+    )
 }
 
 fn double_shell(status: &str, multiplier: f64, text: String) -> BelowBottomDouble {
@@ -265,7 +268,21 @@ pub(crate) fn double_rebuild(
     // the USDC above. It is never padded up to the usual suggestion's amounts.
     let funds = RebuildFunds { nock: nock_above_floor, floor_tolerance_nock: 0.0, floor_set: ctx.floor > 0.0, usdc: usdc_available };
     let target = mult * ctx.lp_target_usd;
-    let (dbl, dbl_ex) = lp_rebuild_suggestions(ctx.raw, target, funds);
+    let (mut dbl, dbl_ex) = lp_rebuild_suggestions(ctx.raw, target, funds);
+    // Whether the reserve's headroom, not the liquid floor, sets the USDC: then every reason
+    // a deposit gives for being cut on USDC names the headroom.
+    let headroom_caps = matches!(headroom, Some(h) if h + 0.005 < ctx.usdc_free);
+    if headroom_caps {
+        let r = ctx.reserve.amount().unwrap_or(0.0);
+        for sg in dbl.iter_mut() {
+            if sg.limited_by.as_deref().is_some_and(|w| w.contains("of wallet USDC is free")) {
+                sg.limited_by = Some(format!(
+                    "only ${:.2} of USDC may go in: the stable balance's headroom above the ${:.2} standing reserve (reserve_funds_below_bottom is false)",
+                    usdc_available, r
+                ));
+            }
+        }
+    }
     const UNBOUND: f64 = 1e18;
     let total_with = |f: RebuildFunds| add_usd_sum(&lp_rebuild_suggestions(ctx.raw, target, f).0);
     let full = total_with(RebuildFunds { nock: UNBOUND, usdc: UNBOUND, ..funds });
@@ -280,10 +297,12 @@ pub(crate) fn double_rebuild(
         (false, true) => Some("nock"),
         _ => None,
     };
-    let limit_words = |l: &str| match l {
-        "usdc" => "USDC",
-        "nock" => "NOCK above the floor",
-        _ => "USDC and NOCK above the floor",
+    let limit_words = |l: &str| match (l, headroom_caps) {
+        ("usdc", false) => "USDC",
+        ("usdc", true) => "USDC (the standing reserve's headroom)",
+        ("nock", _) => "NOCK above the floor",
+        (_, false) => "USDC and NOCK above the floor",
+        (_, true) => "USDC (the standing reserve's headroom) and NOCK above the floor",
     };
     let label = match limited_by {
         None => format!("×{} of the usual", multiple_text(k)),
@@ -320,7 +339,9 @@ pub(crate) fn double_rebuild(
         )
     } else {
         // The usual suggestion stands, sized by the usual rule: say where its funds come from.
-        let usual_nock_words = if ctx.floor > 0.0 {
+        let usual_nock_words = if ctx.floor > 0.0 && ctx.floor_tolerance_nock < 0.5 {
+            format!("the NOCK above the {:.0} floor (the usual rule; no tolerance band is set)", ctx.floor)
+        } else if ctx.floor > 0.0 {
             format!(
                 "the NOCK above the {:.0} floor plus the {:.0} NOCK tolerated band (the usual rule)",
                 ctx.floor, ctx.floor_tolerance_nock
@@ -329,8 +350,13 @@ pub(crate) fn double_rebuild(
             "the wallet's NOCK (no floor is set)".to_string()
         };
         let why = match limited_by {
-            Some(l) => format!(" Doubled from {floor_words} and {usdc_words}, the deposits would come to ${:.2}, no more than the usual: limited by {}.", dbl_total, limit_words(l)),
-            None => format!(" Doubled, the deposits would come to ${:.2}, no more than the usual.", dbl_total),
+            Some(l) => format!(
+                " At ×{} from {floor_words} and {usdc_words}, the deposits would come to ${:.2}, no more than the usual: limited by {}.",
+                multiple_text(mult),
+                dbl_total,
+                limit_words(l)
+            ),
+            None => format!(" At ×{}, the deposits would come to ${:.2}, no more than the usual.", multiple_text(mult), dbl_total),
         };
         format!(
             "{label}: the usual ${:.2} of deposits stands, while NOCK is below the ${bottom} ladder bottom and NOCK LP holds nothing. Its NOCK comes from {usual_nock_words}; its USDC from ${:.2} of wallet USDC above the liquid floor.{why} {LP_SELLS_USDC_NOTE}",
@@ -677,7 +703,9 @@ pub(crate) fn alert_next(
                     multiple_text_hours(rearm_hours)
                 );
             } else {
-                a.observed_since = p.observed_since.clone().or_else(|| Some(ep.clone()));
+                // After a gap the reads are unbroken only from now: the low before it is marked as
+                // spanning a gap, never "since crossing".
+                a.observed_since = if continuous { p.observed_since.clone().or_else(|| Some(ep.clone())) } else { Some(now_s.clone()) };
                 a.episode_started_at = Some(ep);
                 a.low_usd = p.low_usd.clone();
                 a.low_at = p.low_at.clone();
@@ -709,7 +737,14 @@ pub(crate) fn alert_next(
 fn low_words(a: &BelowBottomAlert) -> String {
     match (&a.observed_since, &a.episode_started_at) {
         (Some(o), Some(ep)) if o != ep => {
-            format!("Lowest read since {} (the worker's reads had a gap before it)", parse_t(Some(o)).map(utc).unwrap_or_default())
+            let (obs, low_at) = (parse_t(Some(o)), parse_t(a.low_at.as_deref()));
+            match (obs, low_at) {
+                (Some(ob), Some(l)) if l < ob => format!(
+                    "Lowest read since crossing, across a gap in the worker's reads before {} (a lower price may have gone unread)",
+                    utc(ob)
+                ),
+                _ => format!("Lowest read since {} (the worker's reads had a gap before it)", obs.map(utc).unwrap_or_default()),
+            }
         }
         _ => "Lowest since crossing".to_string(),
     }
@@ -726,13 +761,16 @@ pub(crate) fn attach_below_bottom_alert(data: &mut SnapshotData, prev: Option<&S
     if !rule_on(bb, "alert") {
         return;
     }
+    let prev_alert = prev.and_then(|p| p.data.derived_metrics.below_bottom.as_ref()).and_then(|b| b.alert.as_ref());
     let (Some(bottom), Some(spot)) = (
-        bb.bottom_usd.as_deref().and_then(|v| v.parse::<f64>().ok()),
-        bb.spot_usd.as_deref().and_then(|v| v.parse::<f64>().ok()),
+        bb.bottom_usd.as_deref().and_then(|v| v.parse::<f64>().ok()).filter(|v| v.is_finite() && *v > 0.0),
+        bb.spot_usd.as_deref().and_then(|v| v.parse::<f64>().ok()).filter(|v| v.is_finite() && *v > 0.0),
     ) else {
+        // No usable spot this cycle: the previous alert state is carried forward unchanged,
+        // so the next cycle neither opens a new episode nor pushes again.
+        bb.alert = prev_alert.cloned();
         return;
     };
-    let prev_alert = prev.and_then(|p| p.data.derived_metrics.below_bottom.as_ref()).and_then(|b| b.alert.as_ref());
     let mut a = alert_next(prev_alert, continuous, bb.below, spot, bottom, cfg.rearm_hours_above.unwrap_or(0.0), now);
     if a.active {
         let reserve = match (&bb.reserve_available_usdc, data.derived_metrics.global_status.cash_reserve_usdc.as_deref()) {
@@ -741,7 +779,11 @@ pub(crate) fn attach_below_bottom_alert(data: &mut SnapshotData, prev: Option<&S
                 " Standing reserve ${r}: not released{}.",
                 if cfg.reserve_funds_below_bottom == Some(false) { " (reserve_funds_below_bottom is false)" } else { "" }
             ),
-            _ => " No standing reserve is set.".to_string(),
+            _ => match data.derived_metrics.global_status.reserve_note.as_deref() {
+                // An invalid reserve is named, never read as "no reserve" (#162).
+                Some(note) => format!(" Standing reserve: invalid ({note}): the doubled tranches and the buy are not sized."),
+                None => " No standing reserve is set.".to_string(),
+            },
         };
         a.text.push_str(&reserve);
     }
@@ -882,7 +924,13 @@ pub(crate) fn signals_from_closes(closes: &[HourClose], s: &SignalSettings) -> B
     };
     let (n_low_h, n_low) = low_of(&nk);
     let (n_last_h, n_close) = *nk.last().unwrap();
-    let since_low = (n_last_h - n_low_h).num_hours();
+    // One definition of a new low for every statement (the knife, the hours since, the "new
+    // low this hour" wording): a close strictly below every close of the lookback_hours
+    // before it. None: no close read was a new low.
+    let latest_new_low = latest_new_low_hour(closes, last, s.lookback_hours);
+    let since_low: Option<i64> = latest_new_low.map(|h| (last - h).num_hours());
+    let first_hour = closes.iter().filter(|c| c.nock.is_some()).map(|c| c.hour).min().unwrap_or(last);
+    let span_hours = (last - first_hour).num_hours();
     let above_pct = (n_close / n_low - 1.0) * 100.0;
     let (e_low_h, e_low) = low_of(&et);
     let (_, e_close) = *et.last().unwrap();
@@ -893,7 +941,7 @@ pub(crate) fn signals_from_closes(closes: &[HourClose], s: &SignalSettings) -> B
     out.nock_close_usd = Some(format!("{:.6}", n_close));
     out.nock_low_usd = Some(format!("{:.6}", n_low));
     out.nock_low_hour = Some(n_low_h.to_rfc3339());
-    out.nock_hours_since_low = Some(since_low);
+    out.nock_hours_since_low = since_low;
     out.nock_pct_above_low = Some(format!("{:.1}", above_pct));
     out.eth_close_usd = Some(format!("{:.2}", e_close));
     out.eth_low_usd = Some(format!("{:.2}", e_low));
@@ -903,11 +951,11 @@ pub(crate) fn signals_from_closes(closes: &[HourClose], s: &SignalSettings) -> B
     out.eth_fade_pct = Some(format!("{:.1}", fade));
     // Falling knife: the most recent NOCK close that was a new low (strictly below every
     // close in the lookback_hours before it) is under knife_new_low_hours old.
-    let last_new_low = last_new_low_hour(closes, last, s);
-    let new_low_age = last_new_low.map(|h| (last - h).num_hours());
-    out.nock_last_new_low_hour = last_new_low.map(|h| h.to_rfc3339());
-    let knife = matches!(new_low_age, Some(a) if (a as f64) < s.knife_new_low_hours);
-    let no_new_low = since_low as f64 >= s.bottom_no_new_low_hours;
+    let knife = matches!(since_low, Some(a) if (a as f64) < s.knife_new_low_hours);
+    let new_low_age = since_low.filter(|_| knife);
+    out.nock_last_new_low_hour = latest_new_low.filter(|_| knife).map(|h| h.to_rfc3339());
+    // With no new low among the closes read, the hours without one are at least their span.
+    let no_new_low = since_low.unwrap_or(span_hours) as f64 >= s.bottom_no_new_low_hours;
     let rebounded = rebound >= s.min_rebound_pct;
     let near_high = fade <= s.max_fade_pct;
     let near_low = above_pct <= s.nock_max_above_low_pct;
@@ -933,10 +981,10 @@ pub(crate) fn signals_from_closes(closes: &[HourClose], s: &SignalSettings) -> B
     for (seen, text) in [(knife, knife_text), (out.bottom_may_be_in, bottom_text)] {
         if seen { out.observed.push(text) } else { out.not_observed.push(text) }
     }
-    let nock_part = if since_low == 0 {
-        format!("NOCK ${:.6}: a new {lb} h low this hour", n_close)
-    } else {
-        format!("NOCK ${:.6}: no new low for {since_low} h, {:.1}% above it", n_close, above_pct)
+    let nock_part = match since_low {
+        Some(0) => format!("NOCK ${:.6}: a new {lb} h low this hour", n_close),
+        Some(h) => format!("NOCK ${:.6}: no new {lb} h low for {h} h, {:.1}% above its {lb} h low", n_close, above_pct),
+        None => format!("NOCK ${:.6}: no new {lb} h low in the {span_hours} h of closes read, {:.1}% above its {lb} h low", n_close, above_pct),
     };
     let titles = |v: &[String]| v.iter().map(|t| t.split(" (").next().unwrap_or("").to_string()).collect::<Vec<_>>().join("; ");
     out.line = format!(
@@ -954,14 +1002,19 @@ pub(crate) fn signals_from_closes(closes: &[HourClose], s: &SignalSettings) -> B
 /// strictly below every NOCK close in the `lookback_hours` before it (at least one such
 /// close is needed to call it new). Pure.
 pub(crate) fn last_new_low_hour(closes: &[HourClose], last: DateTime<Utc>, s: &SignalSettings) -> Option<DateTime<Utc>> {
-    let secs = |h: f64| chrono::Duration::seconds((h * 3600.0).round() as i64);
+    let knife_from = last - chrono::Duration::seconds((s.knife_new_low_hours * 3600.0).round() as i64);
+    latest_new_low_hour(closes, last, s.lookback_hours).filter(|h| *h > knife_from)
+}
+
+/// The hour of the most recent NOCK close at or before `last` that is strictly below every
+/// NOCK close in the `lookback_hours` before it (at least one is needed). Pure.
+pub(crate) fn latest_new_low_hour(closes: &[HourClose], last: DateTime<Utc>, lookback_hours: f64) -> Option<DateTime<Utc>> {
+    let lookback = chrono::Duration::seconds((lookback_hours * 3600.0).round() as i64);
     let nk: Vec<(DateTime<Utc>, f64)> = closes.iter().filter(|c| c.hour <= last).filter_map(|c| c.nock.map(|v| (c.hour, v))).collect();
-    let knife_from = last - secs(s.knife_new_low_hours);
     nk.iter()
         .rev()
-        .filter(|(h, _)| *h > knife_from)
         .find(|(h, v)| {
-            let before: Vec<f64> = nk.iter().filter(|(b, _)| *b < *h && *b >= *h - secs(s.lookback_hours)).map(|x| x.1).collect();
+            let before: Vec<f64> = nk.iter().filter(|(b, _)| *b < *h && *b >= *h - lookback).map(|x| x.1).collect();
             !before.is_empty() && before.iter().all(|b| v < b)
         })
         .map(|(h, _)| *h)

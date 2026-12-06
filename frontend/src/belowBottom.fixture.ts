@@ -131,7 +131,7 @@ export const BELOW_BOTTOM_2026_12_06: BelowBottom = {
     "eth_low_usd": "1278.49",
     "eth_rebound_pct": "8.3",
     "falling_knife": true,
-    "line": "NOCK $0.009598: no new low for 11 h, 7.1% above it; ETH +8.3% off its 72 h low and within 0.9% of its high since (hourly closes through 2026-12-06 05:00 UTC). Observed: falling knife; a bottom may be in. Not observed: none.",
+    "line": "NOCK $0.009598: no new 72 h low for 11 h, 7.1% above its 72 h low; ETH +8.3% off its 72 h low and within 0.9% of its high since (hourly closes through 2026-12-06 05:00 UTC). Observed: falling knife; a bottom may be in. Not observed: none.",
     "lookback_hours": "72",
     "nock_close_usd": "0.009598",
     "nock_closes": 72,

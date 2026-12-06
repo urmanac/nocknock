@@ -1468,7 +1468,9 @@ components:
             rearm_hours_above hours; a gap between cycles longer than the schedule allows
             restarts that stretch. A gap while below keeps the episode (no second push) but
             restarts below_since, observed_since and the low at the first read after it, so
-            no stretch or low is stated across reads the worker did not make. While active
+            no stretch or low is stated across reads the worker did not make; a low read
+            before a gap while above is labelled as spanning it. A cycle without a usable
+            spot carries the previous alert unchanged (no new episode, no push). While active
             the quiet scheduler reads the chain on every tick. Never a directive change.
           properties:
             active: { type: boolean }
@@ -1494,12 +1496,14 @@ components:
             lp_rebuild_suggestions with lp_multiplier × the LP target, NOCK only from NOCK
             strictly above treasury_floor_nock (no tolerance band), USDC from wallet USDC
             above the liquid floor and, unless the reserve is released below the bottom, at
-            most the standing reserve's headroom (global_status.dry_powder_usdc's rule: the
-            stable balance counts NOCK LP and ladder USDC). When the doubled set does not
+            most the standing reserve's headroom (the stable balance counts NOCK LP and
+            ladder USDC; so at most global_status.dry_powder_usdc, and equal to it only
+            with no active plan, whose remaining tranches the liquid floor keeps). When the doubled set does not
             beat the usual, the usual stands (usual_kept) and the text states the usual's
             own funds. limited_by names the binding source (checked by sizing again with
-            each source unbounded). An invalid cash_reserve_usdc sizes neither the double
-            nor the buy (reserve_invalid).
+            each source unbounded); when the reserve's headroom sets the USDC, the label and
+            each deposit's limited_by name it. An invalid cash_reserve_usdc sizes neither the
+            doubled part nor the buy (reserve_invalid); the usual tranches stand.
           properties:
             status: { type: string, enum: [applied, usual_kept, not_below, lp_not_empty, not_under_target, no_positions, nothing_eligible, reserve_invalid] }
             multiplier: { type: string }
@@ -1561,7 +1565,9 @@ components:
             set a low. Lows are dated to the earliest hour at the minimum. Falling knife:
             the most recent NOCK close that was strictly below every close of the
             lookback_hours before it (a new low) is under knife_new_low_hours old; the
-            history read is lookback_hours + knife_new_low_hours. A bottom may be in: NOCK no new low for
+            history read is lookback_hours + knife_new_low_hours. nock_hours_since_low and
+            the "new low this hour" wording use the same new-low rule (null: no close read
+            was a new low). A bottom may be in: NOCK no new low for
             bottom_no_new_low_hours or more, ETH at least bottom_market_min_rebound_pct
             above its own low and within bottom_market_max_fade_pct of its high since that
             low, NOCK at most bottom_nock_max_above_low_pct above its low.
