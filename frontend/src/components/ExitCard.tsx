@@ -1,5 +1,5 @@
 /**
- * The exit preview card (snapshot 2.13.0): one folded quiet line in the tracked-positions
+ * The exit preview card (snapshot 2.16.0): one folded quiet line in the tracked-positions
  * section and on the phone, with the card behind it.
  *
  * It answers one question: if the wallet's NOCK were sold now, which place returns the
@@ -442,7 +442,7 @@ export function ExitQuietLineView(props: ExitCardViewProps) {
 
 /**
  * The exit preview where the page shows it: nothing without the snapshot's block (a
- * snapshot stored before 2.13.0), otherwise the folded line. Holds the read the worker
+ * snapshot stored before 2.16.0), otherwise the folded line. Holds the read the worker
  * answered with; asks for the held read once, and reads the chain only on the tap.
  */
 export function ExitQuietLine({ data, syncStatus, compact }: { data: unknown; syncStatus?: SyncStatus; compact?: boolean }) {

@@ -42,10 +42,13 @@ mod bet_suggest_text;
 // Calls to action by tier and the ladder maintenance (#169): the same lines as the worker's.
 #[path = "../events_text.rs"]
 mod events_text;
-// The exit preview (snapshot 2.13.0): the tool, its wording and its text, one file for both
+// The exit preview (snapshot 2.16.0): the tool, its wording and its text, one file for both
 // transports. Nothing in it reads the chain.
 #[path = "../exit_text.rs"]
 mod exit_text;
+// Below the ladder bottom (#198): the worker's own lines, from the same source file.
+#[path = "../below_bottom_text.rs"]
+mod below_bottom_text;
 
 /// Worker base URL when NOCKNOCK_API_URL is unset. Point the variable at a remote
 /// deployment (e.g. `http://chudmax:8081`) to read it instead of a local worker.
@@ -308,8 +311,12 @@ async fn handle_tool_call(client: &Client, tool_name: &str, args: Option<&Value>
                             // The WETH/NOCK bet card (#181), after the ladder suggestion.
                             &bet_suggest_text::with_bet_suggestion(
                                 &ladder_suggest_text::with_ladder_suggestion(
-                                    // Calls to action by tier and the ladder maintenance (#169).
-                                    &events_text::with_events(&format_shot_advice(data), data, health.as_deref()),
+                                    // Below the ladder bottom (#198), after the calls to action.
+                                    &below_bottom_text::with_below_bottom(
+                                        // Calls to action by tier and the ladder maintenance (#169).
+                                        &events_text::with_events(&format_shot_advice(data), data, health.as_deref()),
+                                        data,
+                                    ),
                                     data,
                                     health.as_deref(),
                                 ),
@@ -871,7 +878,11 @@ mod tests_events;
 #[path = "../mcp_bin_tests_bets.rs"]
 mod tests_bets;
 
-// The exit preview (2.13.0): stdio parity with the worker's text, and no chain read.
+// The exit preview (2.16.0): stdio parity with the worker's text, and no chain read.
 #[cfg(test)]
 #[path = "../mcp_bin_tests_exit.rs"]
 mod tests_exit;
+// Below the ladder bottom (#198): stdio parity with the worker golden text.
+#[cfg(test)]
+#[path = "../mcp_bin_tests_below_bottom.rs"]
+mod tests_below_bottom;

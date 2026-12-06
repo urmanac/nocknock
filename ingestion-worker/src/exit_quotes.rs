@@ -2,7 +2,7 @@ use crate::exit_text as xt;
 use crate::*;
 
 // ============================================================
-// The exit preview (snapshot 2.13.0)
+// The exit preview (snapshot 2.16.0)
 // ============================================================
 // Two things, kept apart on purpose:
 //

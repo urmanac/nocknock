@@ -1,5 +1,5 @@
 /**
- * Static renders of the exit preview card (snapshot 2.13.0). The frontend tests have no
+ * Static renders of the exit preview card (snapshot 2.16.0). The frontend tests have no
  * DOM, so these check the markup the components produce. The block and its event are
  * the worker's own, built from its live snapshot of 2026-12-06; the quotes are one read
  * recorded at Base block 66880123, and the worker's partial answer on the same recorded

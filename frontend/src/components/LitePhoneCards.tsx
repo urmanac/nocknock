@@ -156,7 +156,7 @@ export function LiteStatusCard() {
           <FoundQuietLine detection={positionDetectionOf(snapshot.data)} onChanged={refetch} compact />
         </section>
       ) : null}
-      {/* The exit preview (2.13.0): a measurement, not a plan, so one folded quiet line
+      {/* The exit preview (2.16.0): a measurement, not a plan, so one folded quiet line
           under the other quiet lines. Quotes are read on a signed-in viewer's tap. */}
       {snapshot && exitPreviewOf(snapshot.data) ? (
         <section style={{ ...card, minWidth: 0, overflowWrap: 'anywhere' }} data-testid="exit-lite-section">

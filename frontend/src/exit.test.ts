@@ -1,5 +1,5 @@
 /**
- * The exit preview's wording and guards (snapshot 2.13.0), on the worker's own payloads:
+ * The exit preview's wording and guards (snapshot 2.16.0), on the worker's own payloads:
  * the snapshot block built from the live snapshot of 2026-12-06 and one read recorded at
  * Base block 66880123. Where the worker's MCP text golden is present, each line the
  * dashboard words is checked to be the line the worker prints.
@@ -728,7 +728,7 @@ describe('exit quotes: the tap and the two requests', () => {
   });
 
   it('why the held read could not be had is said in words', () => {
-    expect(exitLatestErrorText(Object.assign(new Error('Not Found'), { status: 404 }))).toBe('this worker answers 404 for the exit quotes, a route that arrived with snapshot 2.13.0');
+    expect(exitLatestErrorText(Object.assign(new Error('Not Found'), { status: 404 }))).toBe('this worker answers 404 for the exit quotes, a route that arrived with snapshot 2.16.0');
     expect(exitLatestErrorText(new TypeError('Failed to fetch'))).toBe('the worker did not answer: Failed to fetch');
     expect(exitLatestErrorText(Object.assign(new Error('HTTP 500'), { status: 500 }))).toBe('HTTP 500');
     expect(exitLatestErrorText(Object.assign(new Error('the worker is starting'), { status: 503 }))).toBe('HTTP 503: the worker is starting');
@@ -830,7 +830,7 @@ describe('exit card: the held read on mount, the tap and the sign-in', () => {
     w.latest.push(refuse(404, 'Not Found'));
     const a = card(w);
     await a.controller.loadHeld();
-    expect(a.controller.state()).toEqual({ ...EXIT_VIEW_START, latestError: 'this worker answers 404 for the exit quotes, a route that arrived with snapshot 2.13.0' });
+    expect(a.controller.state()).toEqual({ ...EXIT_VIEW_START, latestError: 'this worker answers 404 for the exit quotes, a route that arrived with snapshot 2.16.0' });
     w.latest.push(async () => '<html>');
     const b = card(w);
     await b.controller.loadHeld();

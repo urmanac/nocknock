@@ -31,11 +31,11 @@ export interface BetLine {
   weth: string;
   nock: string;
   value_usd: string;
-  /** 2.14.0 (#196): the range in NOCK per WETH, from the ticks alone. */
+  /** 2.16.0 (#196): the range in NOCK per WETH, from the ticks alone. */
   nock_per_weth_low?: string;
   nock_per_weth_high?: string;
-  /** 2.14.0 (#196): each leg in USD at the bet pool's price; null when not worked out.
-   *  Absent in a snapshot stored before 2.14.0. */
+  /** 2.16.0 (#196): each leg in USD at the bet pool's price; null when not worked out.
+   *  Absent in a snapshot stored before 2.16.0. */
   nock_usd?: string | null;
   weth_usd?: string | null;
   in_bet_pool?: boolean;

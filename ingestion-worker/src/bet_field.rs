@@ -2,7 +2,7 @@
 //!
 //! The bet field is every tracked WETH/NOCK bet together. Its split is the sum of the bets'
 //! NOCK legs over the sum of both legs, in USD at the bet pool's price (`nock_usd` and
-//! `weth_usd` of each `bets[]` line, snapshot 2.14.0); a bet with either leg unknown is left
+//! `weth_usd` of each `bets[]` line, snapshot 2.16.0); a bet with either leg unknown is left
 //! out and counted. The rule reads the whole field only, never one bet: a bet out of its
 //! range holds one token only by construction, so on its own it is always 100% one side.
 //!
@@ -15,7 +15,7 @@
 //!
 //! The previous share is read from the previous snapshot (the one in memory, or the latest
 //! stored one after a restart): no RPC and no query of its own. A snapshot stored before
-//! 2.14.0 has no legs, so they are worked out as the dashboard does: NOCK at its bet pool's
+//! 2.16.0 has no legs, so they are worked out as the dashboard does: NOCK at its bet pool's
 //! `usd_per_nock`, WETH at its cycle's ETH/USD. When the previous share is not known there
 //! is no event, and the line says why.
 //!
@@ -76,7 +76,7 @@ pub(crate) fn heavy_side_levels(cfg: &NockBetsConfig) -> std::result::Result<Vec
 }
 
 /// One bet's two legs in cents at its card's bet pool price: the worker's `nock_usd` /
-/// `weth_usd` from 2.14.0; before it, nock × pool.usd_per_nock and weth × the cycle's
+/// `weth_usd` from 2.16.0; before it, nock × pool.usd_per_nock and weth × the cycle's
 /// ETH/USD, each to the cent. None when not known. Pure.
 fn legs_cents(b: &Value, usd_per_nock: Option<f64>, eth_usd: Option<f64>) -> Option<(i64, i64)> {
     let o = b.as_object()?;

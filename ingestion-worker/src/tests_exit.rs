@@ -1,4 +1,4 @@
-//! The exit preview (snapshot 2.13.0): the snapshot block, the on-demand exit quotes, the
+//! The exit preview (snapshot 2.16.0): the snapshot block, the on-demand exit quotes, the
 //! two routes, the quiet event, the MCP tool and the wording.
 //!
 //! Fixtures (testdata/exit), none of them invented:
@@ -973,7 +973,7 @@ fn live_block() -> serde_json::Value {
     exit_preview_block(&live_envelope().data)
 }
 
-/// The live snapshot as the worker serves it from 2.13.0: with the block attached.
+/// The live snapshot as the worker serves it from 2.16.0: with the block attached.
 fn live_envelope_with_block() -> SnapshotEnvelope {
     let mut env = live_envelope();
     attach_exit_preview(&mut env.data);
@@ -1156,7 +1156,7 @@ fn test_attaching_the_block_reads_nothing_and_leaves_the_state_hash_alone() {
     assert_eq!(compute_state_hash(&before), compute_state_hash(&after));
     assert!(canonical_state_json(&after).pointer("/derived_metrics/exit_preview").is_none());
     assert!(serde_json::to_value(&after).unwrap().pointer("/derived_metrics/exit_preview").is_some());
-    // A snapshot without the block serializes without the key, as before 2.13.0.
+    // A snapshot without the block serializes without the key, as before 2.16.0.
     assert!(serde_json::to_value(&before).unwrap().pointer("/derived_metrics/exit_preview").is_none());
 }
 
@@ -2276,9 +2276,9 @@ fn test_the_exit_preview_tool_prints_the_block_and_the_held_quotes_with_their_ag
     assert!(none.contains(&format!("• Quotes: not read. {}\n", xt::EXIT_NOT_READ_DETAIL)));
     assert!(!none.contains("USDC at $"));
 
-    // A snapshot stored before 2.13.0 has no block: said, not invented.
+    // A snapshot stored before 2.16.0 has no block: said, not invented.
     let old = xt::exit_preview_text(&serde_json::to_value(&live_envelope().data).unwrap(), None, at("2026-12-06T14:18:20Z"));
-    assert!(old.contains("• Where the NOCK is: not reported (the snapshot predates 2.13.0).\n"));
+    assert!(old.contains("• Where the NOCK is: not reported (the snapshot predates 2.16.0).\n"));
     assert!(old.contains("• Quotes: the worker's held quotes could not be had. This tool never reads the chain.\n"));
 }
 
@@ -2476,12 +2476,13 @@ fn test_no_exit_text_tells_anyone_what_to_do() {
 // ---------------- The contract's version and its documents ----------------
 
 #[test]
-fn test_the_exit_preview_is_in_2_13_0_and_in_the_specs() {
-    // The exit preview shipped in 2.13.0; the bet field (#196) moved the spec to 2.14.0.
-    assert_eq!(SNAPSHOT_SPEC_VERSION, "2.14.0");
+fn test_the_exit_preview_is_in_2_16_0_and_in_the_specs() {
+    // Built as 2.13.0 on its branch; it ships in 2.16.0 with the bet field (#196), after
+    // #198's 2.15.0.
+    assert_eq!(SNAPSHOT_SPEC_VERSION, "2.16.0");
     let snapshot_spec = include_str!("../../specs/core/snapshot.yaml");
-    assert!(snapshot_spec.contains("  version: 2.14.0"));
-    assert!(snapshot_spec.contains("2.13.0 (the exit preview"));
+    assert!(snapshot_spec.contains("  version: 2.16.0"));
+    assert!(snapshot_spec.contains("2.16.0, the exit preview"));
     for field in [
         "exit_preview:",
         "ExitPreview:",

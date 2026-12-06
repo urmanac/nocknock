@@ -664,7 +664,7 @@ pub fn exit_preview_text(data: &Value, quotes: Option<&Value>, now: DateTime<Utc
     let mut out = "🚪 Exit Preview (read-only; a preview, not a plan)\n=========================================\n".to_string();
     match data.pointer("/derived_metrics/exit_preview").filter(|b| b.is_object()) {
         Some(block) => out.push_str(&block_lines(block)),
-        None => out.push_str("• Where the NOCK is: not reported (the snapshot predates 2.13.0).\n"),
+        None => out.push_str("• Where the NOCK is: not reported (the snapshot predates 2.16.0).\n"),
     }
     match quotes {
         Some(q) => out.push_str(&quote_lines(q, now)),

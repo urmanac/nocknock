@@ -59,6 +59,7 @@
             ladder_rungs: None,
             ladder_maintenance: None,
             nock_bets: None,
+            below_bottom: None,
         }
     }
 
@@ -366,9 +367,10 @@ database_url: "postgresql://localhost/test"
         // Issue #63: only wallet USDC backs the virtual tax reserve. USDC inside LP
         // (B+D in this fixture) does not cover it and is not dry powder.
         let mut raw = four_position_fixture();
-        raw.spot_price_nock_usd = 0.015; // dip zone (< 0.020)
+        raw.spot_price_nock_usd = 0.015; // dip zone (below the operator's $0.020 ladder bottom)
         raw.wallet_balances[1].amount = "10.0".to_string();
-        let profile = operator_profile_no_floor(); // ratio 0.40
+        // ratio 0.40; the dip zone is below the operator's own ladder bottom (#198).
+        let profile = OperatorProfile { ladder_bottom_usd: Some(0.020), ..operator_profile_no_floor() };
         let ledger = LedgerAggregate { total_usd: 500.0, harvest_count: 3, last_at: None, unpriced_count: 0 };
         let metrics = compute_derived_metrics(
             &raw, 0.0, &profile, StructuralChannels { channels: vec![] }, &[], &ledger, &MarketRegime::default(),
@@ -696,8 +698,12 @@ database_url: "postgresql://localhost/test"
         let raw = liquid_wallet_fixture();
         assert_eq!(raw.wallet_balances[0].token_symbol, "NOCK");
         assert_eq!(raw.wallet_balances[1].token_symbol, "USDC");
-        // No plan: the dip zone is stated as a fact and nothing is sized (v0.5.1).
-        let legacy = metrics_with_plan(&raw, &PlanContext::none(), &MarketRegime::default());
+        // No plan: the dip zone is stated as a fact and nothing is sized (v0.5.1). The dip
+        // zone is below the operator's own ladder bottom (#198), here $0.020.
+        let legacy = compute_derived_metrics_with_plan(
+            &raw, 0.0, &OperatorProfile { ladder_bottom_usd: Some(0.020), ..operator_profile_2026_11() }, StructuralChannels { channels: vec![] }, &[],
+            &LedgerAggregate::default(), &MarketRegime::default(), &PlanContext::none(),
+        );
         assert_eq!(legacy.global_status.shot_advice_action, "DIP ZONE (No Buy Plan Configured)");
         assert!(!legacy.global_status.shot_advice_details.contains("Deploy $"));
         assert!(legacy.accumulation_plan.is_none());
@@ -1825,6 +1831,7 @@ database_url: "postgresql://localhost/test"
                 ladder_profile: None,
                 bet_suggestion: None,
                 exit_preview: None,
+                below_bottom: None,
                 asset_aggregation_series: AssetAggregationSeries {
                     time_points: vec!["2026-10-11T00:00:00Z".to_string()],
                     safe_haven_series: vec!["48.00".to_string()],
@@ -2986,13 +2993,17 @@ eth_price_pool: "0xd0b53d9277642d899df5c87a3966a349a798f224"
     fn test_planless_dip_zone_states_facts_only() {
         // R7: the operator's 2026-11-14 wallet with no plan section.
         let raw = liquid_wallet_fixture();
+        // The dip zone is below the operator's own ladder bottom (#198); $0.020 here.
+        let with_bottom = OperatorProfile { ladder_bottom_usd: Some(0.020), ..operator_profile_2026_11() };
         let m = compute_derived_metrics_with_plan(
-            &raw, 0.0, &operator_profile_2026_11(), StructuralChannels { channels: vec![] }, &[],
+            &raw, 0.0, &with_bottom, StructuralChannels { channels: vec![] }, &[],
             &LedgerAggregate::default(), &MarketRegime::default(), &PlanContext::none(),
         );
         assert_eq!(m.global_status.shot_advice_action, "DIP ZONE (No Buy Plan Configured)");
         let d = &m.global_status.shot_advice_details;
         assert!(d.contains("$0.01229") && d.contains("$1053.00") && d.contains("accumulation_plan"), "{d}");
+        assert!(d.contains("is below your $0.0200 ladder bottom"), "{d}");
+        assert!(!d.contains("accumulation line"), "{d}");
         assert!(d.contains("Liquid dry powder: $929.22 (wallet USDC $1053.00 less the larger of the $123.78 cash target and the $0.00 virtual tax reserve)."), "{d}");
         // The whole text, including the appended LP-bias sentence, invents nothing.
         assert!(d.contains("Standing bias: "), "{d}");
@@ -3318,7 +3329,8 @@ eth_price_pool: "0xd0b53d9277642d899df5c87a3966a349a798f224"
         // replaces HOLD; below it, it carries DIP ZONE, so the crossing changes the action.
         let mut raw = rebuild_fixture();
         let none = PlanContext::none();
-        let profile = operator_profile_no_floor();
+        // The dip zone is below the operator's own ladder bottom (#198); $0.020 here.
+        let profile = OperatorProfile { ladder_bottom_usd: Some(0.020), ..operator_profile_no_floor() };
         let run = |raw: &RawOnChainData| compute_derived_metrics_with_plan(raw, 0.0, &profile, StructuralChannels { channels: vec![] }, &[], &LedgerAggregate::default(), &MarketRegime::default(), &none);
         raw.spot_price_nock_usd = 0.025;
         let above = run(&raw);

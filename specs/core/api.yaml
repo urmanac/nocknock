@@ -375,7 +375,7 @@ paths:
       summary: The exit quotes the worker holds, from memory
       operationId: latestExitQuotes
       description: |
-        The exit preview's quotes (snapshot 2.13.0): what selling the wallet's NOCK for
+        The exit preview's quotes (snapshot 2.16.0): what selling the wallet's NOCK for
         USDC returns on each place at one block, as a signed-in viewer last read it. It
         makes no RPC call and quotes nothing. The quotes live in the worker's memory only:
         not in the database, a history row, a snapshot or the state hash, and they are
@@ -1344,7 +1344,7 @@ components:
     ExitQuotes:
       type: object
       description: |
-        One read of the exit quotes (snapshot 2.13.0), or the statement that none was
+        One read of the exit quotes (snapshot 2.16.0), or the statement that none was
         made. NOCK in, USDC out. Every figure is a contract read at `block_number`; none
         is an estimate of what a swap would settle at. With `status` not_read, or
         unavailable before a block was read, `block_number`, `quoted_at`, `age_seconds`,

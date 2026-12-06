@@ -1,5 +1,5 @@
 /**
- * The exit preview (snapshot 2.13.0): wording and guards for the card.
+ * The exit preview (snapshot 2.16.0): wording and guards for the card.
  *
  * Two things are shown, and they come from two places:
  *
@@ -49,7 +49,7 @@ export const EXIT_COOLDOWN_NOTE =
 /** Said when a tap brought no read and the card keeps the read it was showing. */
 export const EXIT_EARLIER_READ_SHOWN = 'The figures shown here are from the earlier read.';
 
-/** The snapshot's exit block, or null (a snapshot stored before 2.13.0). */
+/** The snapshot's exit block, or null (a snapshot stored before 2.16.0). */
 export function exitPreviewOf(data: any): ExitPreview | null {
   const b = data?.derived_metrics?.exit_preview;
   if (!b || typeof b !== 'object') return null;
@@ -512,13 +512,13 @@ export function exitSnapshotLine(q: Pick<ExitQuotes, 'snapshot_generated_at'>): 
 
 /**
  * Why the read the worker holds could not be had, in words. A 404 is a worker without
- * the route (it arrived with snapshot 2.13.0); no status at all is a worker that did
+ * the route (it arrived with snapshot 2.16.0); no status at all is a worker that did
  * not answer.
  */
 export function exitLatestErrorText(e: unknown): string {
   const status = (e as { status?: unknown })?.status;
   const text = e instanceof Error && e.message ? e.message : String(e);
-  if (status === 404) return 'this worker answers 404 for the exit quotes, a route that arrived with snapshot 2.13.0';
+  if (status === 404) return 'this worker answers 404 for the exit quotes, a route that arrived with snapshot 2.16.0';
   if (typeof status !== 'number') return `the worker did not answer: ${text}`;
   return text.startsWith('HTTP ') ? text : `HTTP ${status}: ${text}`;
 }

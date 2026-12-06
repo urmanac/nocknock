@@ -358,6 +358,45 @@ operator_profile:
   #   gas_floor_eth: 0.005
   #   heavy_side_levels_pct: [60, 65, 70, 75, 80]
 
+  # --- Below the ladder bottom (#198) -------------------------------------------------
+  # What happens while NOCK is under ladder_bottom_usd. Every key is YOUR number: none has
+  # a default, a rule stays off until every setting it needs is set (ladder_bottom_usd
+  # included), and the card and get_shot_advice name the ones it is missing. NockNock
+  # measures and states; it builds no transaction and signs and sends nothing.
+  #   rearm_hours_above              alert: one push when NOCK first crosses below the
+  #                                  bottom; it re-arms only after NOCK has held at or
+  #                                  above the bottom this many hours. 0 or more.
+  #   lp_multiplier                  doubled LP tranches: while below the bottom and NOCK LP
+  #                                  holds nothing, the rebuild suggestion is this multiple
+  #                                  of the usual. NOCK comes only from NOCK strictly above
+  #                                  treasury_floor_nock (the tolerance band is not used);
+  #                                  the card says what limits it. 1 or more.
+  #   reserve_funds_below_bottom     true: below the bottom the standing reserve
+  #                                  (cash_reserve_usdc) may fund the doubled tranches and
+  #                                  the buy. false: it stays out of them.
+  #   The buy with the USDC saved needs the same three: the doubled deposits' USDC at the
+  #   bottom less their USDC at spot, capped by the USDC left after the deposits.
+  #   lookback_hours                 signals: hourly closes measured. 1 or more.
+  #   knife_new_low_hours            "falling knife" while NOCK made a new low within this
+  #                                  many hours. Above 0.
+  #   bottom_no_new_low_hours        "a bottom may be in" needs no new NOCK low for this
+  #                                  many hours, and
+  #   bottom_market_min_rebound_pct  ETH at least this far above its lookback low, and
+  #   bottom_market_max_fade_pct     ETH within this far of its high since that low, and
+  #   bottom_nock_max_above_low_pct  NOCK within this far above its low. 0 or more.
+  # The signals are descriptive only: they never change an amount or the directive.
+  # The operator's own values of 2026-12-06, shown as an example only:
+  # below_bottom:
+  #   rearm_hours_above: 24
+  #   lp_multiplier: 2
+  #   reserve_funds_below_bottom: true
+  #   lookback_hours: 72
+  #   knife_new_low_hours: 12
+  #   bottom_no_new_low_hours: 6
+  #   bottom_market_min_rebound_pct: 5
+  #   bottom_market_max_fade_pct: 3
+  #   bottom_nock_max_above_low_pct: 10
+
   # Target allocation weights in Portfolio Deviation Matrix (basis points, sum = 10000).
   # v2.0.0: Aerodrome tranche liquidated — the LP bucket is the aggregate across the
   # tracked positions. Since #151 the LP target counts NOCK-pair positions only (token0

@@ -18,7 +18,7 @@ import type { BetLine, BetSuggestion } from './betSuggestion';
 import { isGapRow } from './timeline';
 
 const NEW_FIELDS = ['nock_per_weth_low', 'nock_per_weth_high', 'nock_usd', 'weth_usd'];
-/** The live card as a worker before 2.14.0 served it: the four fields absent. */
+/** The live card as a worker before 2.16.0 served it: the four fields absent. */
 const before214 = (): BetSuggestion => ({
   ...structuredClone(BET_FIELD_LIVE),
   bets: BET_FIELD_LIVE.bets.map((b) => Object.fromEntries(Object.entries(b).filter(([k]) => !NEW_FIELDS.includes(k))) as BetLine),
@@ -63,7 +63,7 @@ describe('graph 1: the ranges in NOCK per WETH', () => {
     expect(hi).toBeGreaterThanOrEqual(157126);
   });
 
-  it('a snapshot before 2.14.0 draws the same bars from the ticks', () => {
+  it('a snapshot before 2.16.0 draws the same bars from the ticks', () => {
     expect(betRanges(before214()).bars).toEqual(betRanges(BET_FIELD_LIVE).bars);
   });
 
@@ -101,7 +101,7 @@ describe('graph 2: the split between NOCK and WETH', () => {
     expect(card.toFixed(2)).toBe('158.16');
   });
 
-  it('before 2.14.0 the legs are worked out the worker way, to the cent', () => {
+  it('before 2.16.0 the legs are worked out the worker way, to the cent', () => {
     const old = before214();
     for (let i = 0; i < old.bets.length; i++) {
       expect(betLegs(old.bets[i], old, ETH)).toEqual(betLegs(BET_FIELD_LIVE.bets[i], BET_FIELD_LIVE, ETH));

@@ -252,7 +252,7 @@ pub(crate) fn usd_per_nock_at(tick: f64, weth0: bool, d0: i32, d1: i32, eth_usd:
     }
 }
 
-/// NOCK per WETH at a pool tick (2.14.0, #196): the price the bet chart draws on, with no
+/// NOCK per WETH at a pool tick (2.16.0, #196): the price the bet chart draws on, with no
 /// USD in it. `pool_json` states the pool's own with the same formula. Pure.
 pub(crate) fn nock_per_weth_at(tick: i32, weth0: bool, d0: i32, d1: i32) -> f64 {
     let raw = 1.0001f64.powi(tick) * 10f64.powi(d0 - d1); // token1 per token0, human units
@@ -412,12 +412,12 @@ fn bet_line(p: &Position, pool: Option<&BetPoolRead>, eth_usd: Option<f64>) -> V
     };
     let range_text = range_usd.map(|(lo, hi)| format!("${}–${} per NOCK", price4(lo), price4(hi))).unwrap_or_else(|| format!("ticks {}..{}", p.lower_tick, p.upper_tick));
     let in_bet_pool = pool.is_none_or(|b| lc(&p.pool_id) == b.pool);
-    // The range in NOCK per WETH (2.14.0, #196): from the ticks alone, no price read.
+    // The range in NOCK per WETH (2.16.0, #196): from the ticks alone, no price read.
     let (npw_low, npw_high) = {
         let (a, b) = (nock_per_weth_at(p.lower_tick, weth0, d0, d1), nock_per_weth_at(p.upper_tick, weth0, d0, d1));
         (a.min(b), a.max(b))
     };
-    // Each leg in USD at the bet pool's price this cycle (2.14.0, #196): NOCK at the pool's
+    // Each leg in USD at the bet pool's price this cycle (2.16.0, #196): NOCK at the pool's
     // usd_per_nock, WETH at the cycle's ETH/USD. value_usd values NOCK at the price
     // source's spot instead, so the two legs need not add up to it. Null without the pool,
     // without ETH/USD, or for a bet outside the bet pool.

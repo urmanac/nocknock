@@ -1,4 +1,4 @@
-//! stdio MCP binary: the exit preview tool (snapshot 2.13.0). Included from src/bin/mcp.rs.
+//! stdio MCP binary: the exit preview tool (snapshot 2.16.0). Included from src/bin/mcp.rs.
 //! Parity is checked against the text the worker's own test pinned
 //! (testdata/exit/golden_exit_preview_text.json), from the same block and the same recorded
 //! read, through the file both transports compile (src/exit_text.rs).
@@ -81,10 +81,10 @@ fn test_stdio_takes_the_age_the_worker_states_not_its_own_clock() {
 
 #[test]
 fn test_stdio_without_the_block_or_the_held_quotes_says_so() {
-    // A worker older than 2.13.0, and a worker whose memory read did not answer.
+    // A worker older than 2.16.0, and a worker whose memory read did not answer.
     let text = exit_text::exit_preview_text(&json!({ "derived_metrics": {} }), None, at("2026-12-06T14:18:20Z"));
     assert!(text.starts_with("🚪 Exit Preview (read-only; a preview, not a plan)\n"));
-    assert!(text.contains("• Where the NOCK is: not reported (the snapshot predates 2.13.0).\n"));
+    assert!(text.contains("• Where the NOCK is: not reported (the snapshot predates 2.16.0).\n"));
     assert!(text.contains("• Quotes: the worker's held quotes could not be had. This tool never reads the chain.\n"));
     assert!(!text.contains("USDC at $"));
     // The worker unreachable: the tool's own header, and nothing that was not read.

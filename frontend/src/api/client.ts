@@ -374,7 +374,7 @@ export const api = {
   latestRouteQuotes: () =>
     request<LatestRouteQuotesResponse>('/accumulation/quotes/latest', { cache: 'no-store' }),
 
-  // The exit preview's quotes (snapshot 2.13.0): NOCK in, USDC out, per place at one block.
+  // The exit preview's quotes (snapshot 2.16.0): NOCK in, USDC out, per place at one block.
   // `exitQuotesLatest` reads what the worker holds in memory and calls nothing
   // (status "not_read" when nothing was read since it started). `refreshExitQuotes` is
   // the one chain read: no body and no amount, for a signed-in viewer only (401

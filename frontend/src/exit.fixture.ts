@@ -1,5 +1,5 @@
 /**
- * The exit preview as the worker states it (snapshot 2.13.0). Each constant is a verbatim
+ * The exit preview as the worker states it (snapshot 2.16.0). Each constant is a verbatim
  * copy of a file the worker's own tests write and pin under
  * ingestion-worker/testdata/exit/ (keys in the worker's alphabetical order):
  *

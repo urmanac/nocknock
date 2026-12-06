@@ -62,7 +62,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Exit preview: a read-only card for the possibility above.** It measures and compares.
   It does not advise a sale, and it builds, signs and sends nothing.
   - **In the snapshot, with no chain read**: `derived_metrics.exit_preview` (snapshot spec
-    2.12.0 to 2.13.0, additive; left out of the state hash). Built every full cycle from
+    2.16.0, additive; left out of the state hash). Built every full cycle from
     what the snapshot already holds: the NOCK in the wallet (what one swap can sell now),
     the total, and each position that holds NOCK outside the wallet with the token it
     sits with and whether it is staked in a gauge; what would remain against the
@@ -142,13 +142,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     field's NOCK and WETH in USD over the stored snapshots the dashboard already loads
     for its charts (no request of its own). The phone cockpit shows the field's split
     only, as one compact bar and its line. With no bets the section is one quiet line.
-  - **Snapshot 2.14.0**, additive: each `bet_suggestion.bets[]` entry gains
+  - **Snapshot 2.16.0**, additive: each `bet_suggestion.bets[]` entry gains
     `nock_per_weth_low` / `nock_per_weth_high` (from its ticks, the formula of
     `pool.nock_per_weth`) and `nock_usd` / `weth_usd` (NOCK at the pool's `usd_per_nock`,
     WETH at the cycle's ETH/USD; null when not worked out, never zero). `value_usd` values
     NOCK at the price source's spot, so the two legs need not add up to it, and the
     section says so. No new RPC request; the card stays out of the state hash. A stored
-    snapshot older than 2.14.0 is drawn with the same formulas from its own ticks,
+    snapshot older than 2.16.0 is drawn with the same formulas from its own ticks,
     amounts, pool price and ETH/USD.
   - **Heavy-side levels, tidal** (operator decision, 2026-12-06: the bet field alerts when
     its NOCK/WETH split crosses one of a list of operator-set levels, up or down; it is
@@ -168,10 +168,58 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     there is a quiet line with the next levels; with the previous share unknown, the line
     says why. The levels are drawn as faint dashed lines on the split graph. NockNock
     states the share, the level and the direction and never says what to do. Snapshot
-    2.14.0 gains `bet_suggestion.heavy_side` (folded into the unreleased 2.14.0). The
+    2.16.0 gains `bet_suggestion.heavy_side`. The
     previous share comes from the previous snapshot (no RPC, no query of its own). Tested
     on the live snapshot of 2026-12-06 and the stored rows of 2026-11-29 to 2026-12-05.
   - Not built yet (#196's second comment): the fees-against-holding measurement.
+
+- **Below the ladder bottom (#198).** A new `operator_profile.below_bottom` section, every
+  key the operator's own with no default; a rule stays off until all it needs are set, and
+  the card, the quiet events and get_shot_advice name what is missing. Snapshot 2.15.0 adds
+  `derived_metrics.below_bottom` (out of the state hash).
+  - **Alert:** one push when NOCK first crosses under `ladder_bottom_usd`, joined to the
+    cycle's notification (the directive is unchanged), and a top-of-page event on the
+    accumulation plan card with the stretch, the hours below and the low since the crossing.
+    The clocks are carried in the stored snapshot, so a restart neither repeats nor swallows
+    the push; it re-arms only after NOCK holds at or above the bottom for
+    `rearm_hours_above` hours without a gap the worker cannot vouch for. A gap while below
+    never repeats the push, and the stretch and the low are counted again from after it; a
+    low read before a gap is labelled as spanning it. A cycle without a usable spot carries
+    the alert unchanged: no new episode, no push.
+  - **LP tranches:** while below the bottom and NOCK LP holds nothing, the rebuild
+    suggestion is `lp_multiplier` times the usual. NOCK comes only from what sits strictly
+    above `treasury_floor_nock` (the tolerance band is not used); with
+    `reserve_funds_below_bottom: true` the standing reserve may fund it, and the reserve
+    event is quiet ("RESERVE IN USE BELOW THE LADDER BOTTOM") instead of a breach;
+    otherwise its USDC is at most the reserve's headroom (at most the dashboard's dry powder;
+    equal to it with no active plan), and the label and each deposit's reason name that
+    headroom when it binds. When the doubled set does not beat the usual, the usual stands
+    and says where its funds come from. An invalid `cash_reserve_usdc` sizes neither the
+    doubled part nor the buy (the usual tranches stand), and the alert names it. The card
+    says "×2 of the usual" or "×1.3: limited by USDC" (or NOCK above the floor, or both).
+  - **Buy with the USDC saved:** the doubled deposits' USDC at the bottom less their USDC
+    at spot, same ranges and same NOCK (`mint_math` for concentrated ranges, the pool ratio
+    for a full-range Aero pool), capped by the USDC the deposits leave. A statement of the
+    rule; NockNock signs nothing.
+  - **Signals, descriptive only:** "falling knife" and "a bottom may be in" on hourly
+    closes (the last stored reading of each completed UTC hour) of NOCK and ETH, read from
+    stored snapshots at most once per UTC hour. A low is dated to the first hour at it; a
+    new low is a close strictly below every close of the lookback before it, one rule for
+    the knife, the hours since the last new low and the "new low this hour" wording. They never change an amount or the
+    directive. On the stored prices of 2026-12-02..06 with the operator's values, "a bottom
+    may be in" is first observed with the 05Z close on 12-06 and not on 12-05 05-11Z, where
+    single-reading ETH wicks would have set it off.
+  - Below the bottom every quiet tick is a full read of the chain.
+
+### Changed
+
+- **Snapshot spec 2.16.0.** The exit preview and the bet field were built as 2.13.0 and
+  2.14.0 on their branch, never released, and merged after #198's 2.15.0, so both ship as
+  2.16.0. A worker built from that branch stored rows marked 2.13.0 or 2.14.0; no code
+  reads the version string.
+- The DIP ZONE directive for a wallet with no buy plan is read against `ladder_bottom_usd`
+  ("is below your $0.0100 ladder bottom") instead of a hard-coded $0.020 line; with no
+  ladder bottom set there is no dip zone.
 
 ### Fixed
 

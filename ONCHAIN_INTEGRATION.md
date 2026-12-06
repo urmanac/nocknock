@@ -1691,7 +1691,7 @@ still read as the bet pool: bets are found and counted, and only a new bet is no
 
 ---
 
-## 17. Exit Preview: Selling NOCK for USDC, Read Only (snapshot 2.13.0) — Verified Record
+## 17. Exit Preview: Selling NOCK for USDC, Read Only (snapshot 2.16.0) — Verified Record
 
 The exit preview quotes NOCK in and USDC out, on demand, for a signed-in viewer
 (`POST /v1/exit/quotes/refresh`; `ingestion-worker/src/exit_quotes.rs`). It never builds,

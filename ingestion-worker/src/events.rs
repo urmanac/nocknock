@@ -245,6 +245,24 @@ pub(crate) fn reserve_event(data: &SnapshotData) -> Option<Value> {
         text.push_str(&line);
         numbers.extend(n);
     }
+    // Below the ladder bottom with the reserve released (#198): the reserve is in use as set,
+    // not breached. Quiet, and worded as such.
+    let released = data.derived_metrics.below_bottom.as_ref().map_or(false, |b| b.below && b.reserve_released);
+    if released {
+        return Some(json!({
+            "id": "reserve_below",
+            "kind": "reserve_below",
+            "tier": "quiet",
+            "title": "RESERVE IN USE BELOW THE LADDER BOTTOM",
+            "what_changed": "Wallet USDC is below your standing reserve: the reserve is in use below the ladder bottom, as set.",
+            "text": format!("Reserve in use below the ladder bottom, as set (operator_profile.below_bottom.reserve_funds_below_bottom). {text}"),
+            "numbers": Value::Object(numbers),
+            "links": [],
+            "would_sign": Value::Null,
+            "card": "reserve",
+            "source": "derived_metrics.global_status",
+        }));
+    }
     Some(json!({
         "id": "reserve_below",
         "kind": "reserve_below",
@@ -661,6 +679,7 @@ pub(crate) fn events_block(data: &SnapshotData, prev_events: Option<&Value>, con
     if let Some(e) = reserve_event(data) {
         all.push(e);
     }
+    all.extend(below_bottom_events(data));
     all.extend(fill_offer_events(data));
     if let Some(e) = found_positions_event(data) {
         all.push(e);
@@ -724,6 +743,8 @@ pub(crate) fn attach_maintenance_and_events(
     data.derived_metrics.ladder_profile = ladder_profile_block(data);
     // The bet field's heavy-side levels (#196), against the previous snapshot's bet field.
     attach_bet_field(data, profile, prev.map(|p| &p.data));
+    // The below-bottom alert (#198): its clocks from the previous snapshot's block.
+    attach_below_bottom_alert(data, prev, continuous, profile, now);
     let prev_events = prev.and_then(|p| p.data.derived_metrics.events.as_ref());
     data.derived_metrics.events = Some(events_block(data, prev_events, continuous, now));
 }

@@ -846,7 +846,7 @@ async fn test_decided_stakes_rotate_and_a_new_one_is_read_first() {
 }
 
 // ------------------------------------------------------------------
-// The bet field (2.14.0, #196): each bet's range in NOCK per WETH and its two legs in USD
+// The bet field (2.16.0, #196): each bet's range in NOCK per WETH and its two legs in USD
 // ------------------------------------------------------------------
 
 /// The deployed worker's snapshot of 2026-12-06 (four tracked bets, the CL200 pool at tick
@@ -991,7 +991,7 @@ fn test_without_the_pool_or_an_eth_price_the_legs_are_null_never_zero() {
 #[test]
 fn test_the_spec_documents_the_bet_field() {
     let spec = include_str!("../../specs/core/snapshot.yaml");
-    assert!(spec.contains("2.14.0 (the bet field, issue #196)"));
+    assert!(spec.contains("2.16.0, the bet field (issue #196)"));
     for f in ["nock_per_weth_low", "nock_per_weth_high", "nock_usd + weth_usd need not"] {
         assert!(spec.contains(f), "snapshot.yaml does not mention {f}");
     }

@@ -9,10 +9,10 @@
  *   charts (no request of its own).
  *
  * Measurements only. The worker states each bet's range in NOCK per WETH and its two USD
- * legs (snapshot 2.14.0), and the field's split against the operator's heavy-side levels
+ * legs (snapshot 2.16.0), and the field's split against the operator's heavy-side levels
  * (`heavy_side`, #196): the dashboard shows its sentence and draws the levels, and decides
  * nothing itself. No action is named.
- * A snapshot stored before 2.14.0 has neither, so the same formulas are applied here to
+ * A snapshot stored before 2.16.0 has neither, so the same formulas are applied here to
  * the fields it does hold (ticks, nock, weth, the pool's usd_per_nock and the cycle's
  * ETH/USD); a figure that cannot be worked out is left out and said, never zero.
  */
@@ -80,7 +80,7 @@ function rangeOf(l: BetLine, b: BetSuggestion): [number, number] | null {
   const lo = num(l.nock_per_weth_low);
   const hi = num(l.nock_per_weth_high);
   if (lo !== null && hi !== null) return [lo, hi];
-  // Before 2.14.0: the same formula on the ticks, when the pool says which token is first.
+  // Before 2.16.0: the same formula on the ticks, when the pool says which token is first.
   const w0 = wethIsToken0(b);
   if (w0 === null || !Number.isFinite(l.tick_lower) || !Number.isFinite(l.tick_upper)) return null;
   const a = nockPerWethAtTick(l.tick_lower, w0);
@@ -141,7 +141,7 @@ export interface BetSplitRow {
   inRange: boolean | null;
 }
 
-/** One bet's two legs in USD at the bet pool's price. The worker's figures from 2.14.0;
+/** One bet's two legs in USD at the bet pool's price. The worker's figures from 2.16.0;
  *  before it, nock × pool.usd_per_nock and weth × the cycle's ETH/USD. Null when not
  *  known (no pool price, no ETH/USD, or a bet outside the bet pool). */
 export function betLegs(l: BetLine, b: BetSuggestion, ethUsd: number | null): { nockUsd: number; wethUsd: number } | null {

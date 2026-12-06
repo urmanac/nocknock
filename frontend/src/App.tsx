@@ -548,7 +548,7 @@ function Dashboard() {
             Measurements only; one quiet line with no bets. */}
         <EventAnchors events={pageEvents} card="bet_field" />
         <BetFieldSection data={rawData} history={history} generatedAt={snapshot?.meta?.generated_at} syncWindowSeconds={syncWindowSeconds} />
-        {/* The exit preview (2.13.0): a measurement, not a plan, so only ever a folded
+        {/* The exit preview (2.16.0): a measurement, not a plan, so only ever a folded
             quiet line here. Quotes are read on a signed-in viewer's tap. No input. */}
         <EventAnchors events={pageEvents} card="exit" />
         <ExitQuietLine data={rawData} syncStatus={freshness.syncStatus} />
@@ -830,6 +830,7 @@ function Dashboard() {
           <AccumulationPlanPanel
             plan={metrics?.accumulation_plan}
             lpRebuild={metrics?.lp_rebuild}
+            belowBottom={metrics?.below_bottom}
             onRecorded={refetch}
           />
         </CanvasPanel>

@@ -4,13 +4,13 @@
  * - BET_FIELD_GOLDEN is ingestion-worker/testdata/bets/golden_bet_field.json, which
  *   tests_bets.rs writes from the deployed worker's snapshot of 2026-12-06 16:15 UTC (four
  *   tracked bets, the Aero CL200 WETH/NOCK pool at tick 72174, ETH/USD 1455.68), with the
- *   2.14.0 fields. betField.test.ts checks the copy against the file when it is present.
+ *   2.16.0 fields. betField.test.ts checks the copy against the file when it is present.
  * - BET_FIELD_LIVE is that snapshot's derived_metrics.bet_suggestion as the worker served
  *   it (2.13.0), with its bets[] replaced by the golden's: the worker test proves every
- *   2.13.0 field of each bet is unchanged, so only the four 2.14.0 fields differ.
+ *   2.13.0 field of each bet is unchanged, so only the four 2.16.0 fields differ.
  * - BET_FIELD_HISTORY is every stored snapshot with a bet card that GET
  *   /v1/snapshot/historical returned for the recorded times from 2026-11-29 to 2026-12-05
- *   (snapshot 2.12.0, before the 2.14.0 fields), trimmed to the parts the bet field reads.
+ *   (snapshot 2.12.0, before the 2.16.0 fields), trimmed to the parts the bet field reads.
  */
 import type { BetSuggestion } from './betSuggestion';
 import type { HistoryEntry } from './timeline';

@@ -62,9 +62,13 @@ export interface DerivedMetrics {
   /** The ladder shape (2.11.0, #169): bars whose area on a log price axis is their capital.
    *  Absent without a tracked ladder or from an older worker. */
   ladder_profile?: import('../ladderProfile').LadderProfile | null;
-  /** The exit preview (2.13.0): where the NOCK is, built from the snapshot with no chain
+  /** The exit preview (2.16.0): where the NOCK is, built from the snapshot with no chain
    *  read. A measurement, not a plan. Absent from a worker that predates it. */
   exit_preview?: ExitPreview | null;
+  /** Below the ladder bottom (2.15.0, #198): the alert, the doubled LP tranches, the buy
+   *  with the USDC saved and the descriptive signals. Absent without
+   *  `operator_profile.below_bottom` or from an older worker. */
+  below_bottom?: import('../belowBottom').BelowBottom | null;
 }
 
 /** Plan progress, derived from config + receipt-verified buys only (2.1.0) */
@@ -174,7 +178,7 @@ export interface RouteAttempt {
 }
 
 /**
- * The exit preview block (2.13.0): `derived_metrics.exit_preview`. Where the NOCK is and
+ * The exit preview block (2.16.0): `derived_metrics.exit_preview`. Where the NOCK is and
  * what one swap could sell from the wallet now, from data already in the snapshot. It
  * carries no dollar proceeds; those exist only in a read a signed-in viewer asks for
  * (`ExitQuotes`). Left out of the state hash.
@@ -225,7 +229,7 @@ export interface ExitLockedPosition {
 }
 
 /**
- * Exit quotes (2.13.0): NOCK in, USDC out, per place at one block. The body of
+ * Exit quotes (2.16.0): NOCK in, USDC out, per place at one block. The body of
  * GET /exit/quotes/latest and POST /exit/quotes/refresh. Held in the worker's memory
  * only; read from the chain only on a signed-in viewer's tap, never in a cycle. A
  * comparison of routes: it sizes nothing and no transaction is built from it.
