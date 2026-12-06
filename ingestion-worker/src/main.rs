@@ -120,6 +120,9 @@ use bet_suggest::*;
 mod bet_suggest_text;
 mod bet_detect;
 use bet_detect::*;
+mod exit_text;
+mod exit_quotes;
+use exit_quotes::*;
 
 // ============================================================
 // Configuration
@@ -1228,6 +1231,14 @@ struct DerivedMetrics {
     /// set. Left out of the state hash.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     bet_suggestion: Option<serde_json::Value>,
+    /// The exit preview (snapshot 2.13.0): where the NOCK is (the wallet, and each position
+    /// that holds NOCK with what it sits with), what would remain against the operator's
+    /// floor with the wallet's NOCK sold, and what the recorded cost covers. A measurement,
+    /// not a plan: no proceeds, no quote, no amount to sell. Built from this snapshot alone
+    /// by `exit_quotes::attach_exit_preview`, which reads nothing. The quotes themselves are
+    /// never in a snapshot (GET /v1/exit/quotes/latest). Left out of the state hash.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    exit_preview: Option<serde_json::Value>,
 }
 
 /// Fees per unit of liquidity measured on our own tracked ranges (2.10.0). One pool
@@ -2066,7 +2077,7 @@ struct LadderRungSetting {
 }
 
 /// Snapshot spec version the worker emits (specs/core/snapshot.yaml info.version).
-const SNAPSHOT_SPEC_VERSION: &str = "2.12.0";
+const SNAPSHOT_SPEC_VERSION: &str = "2.13.0";
 
 /// The gas (wallet ETH + WETH) and ETH pillar figures, each None when it cannot be
 /// measured: unread wallet balances or an unpriced ETH. Never a zero stand-in.
@@ -2223,6 +2234,9 @@ struct AppState {
     cycle_gate: CycleGate,
     /// When POST /v1/accumulation/quotes/refresh last read the chain (issue #133).
     quote_refresh_at: std::sync::Mutex<Option<std::time::Instant>>,
+    /// The exit quotes a signed-in viewer last read and that read's own cooldown slot
+    /// (exit_quotes.rs). Memory only: never stored, hashed or put in a snapshot.
+    exit: ExitState,
     /// Signed-in viewers, their heartbeat and when the last cycle started (presence.rs).
     presence: Presence,
 }
@@ -2331,6 +2345,7 @@ async fn main() -> Result<()> {
         last_ingest_error: std::sync::Mutex::new(None),
         cycle_gate: CycleGate::default(),
         quote_refresh_at: std::sync::Mutex::new(None),
+        exit: ExitState::default(),
         presence: Presence::default(),
     });
     // Sessions stored before the restart: nobody is signed out by it.
@@ -2683,3 +2698,5 @@ mod tests_presence;
 mod tests_quiet;
 #[cfg(test)]
 mod tests_bets;
+#[cfg(test)]
+mod tests_exit;

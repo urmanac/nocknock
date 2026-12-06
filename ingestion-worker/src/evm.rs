@@ -29,6 +29,12 @@ impl<'de> serde::Deserialize<'de> for U256 {
 impl U256 {
     pub fn from_hex_be(hex_str: &str) -> Result<Self> {
         let clean = hex_str.trim_start_matches("0x");
+        // A multi-byte character is not hex, and slicing the padded string by byte would
+        // cut it in the middle (a panic, in release builds too). An endpoint's answer is
+        // not trusted to be ASCII.
+        if !clean.is_ascii() {
+            return Err(anyhow::anyhow!("Hex string for U256 is not ASCII"));
+        }
         if clean.len() > 64 {
             return Err(anyhow::anyhow!("Hex string too long for U256: {}", clean.len()));
         }

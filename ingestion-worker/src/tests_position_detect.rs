@@ -1566,6 +1566,7 @@ fn offline_state() -> Arc<AppState> {
         last_ingest_error: std::sync::Mutex::new(None),
         cycle_gate: CycleGate::default(),
         quote_refresh_at: std::sync::Mutex::new(None),
+        exit: ExitState::default(),
         presence: Presence::default(),
     })
 }
@@ -1775,7 +1776,7 @@ async fn test_the_scan_block_is_out_of_the_state_hash_and_the_block_is_absent_fr
     assert!(detect_at < read_at, "detection runs before the position reads, so a deposit is counted in the cycle that finds it");
     let (attach, suggest) = (ingest.find("derived_metrics.position_detection = Some(position_detection)").unwrap(), ingest.find("attach_ladder_suggestion(&mut snapshot_data").unwrap());
     assert!(attach < suggest);
-    assert_eq!(SNAPSHOT_SPEC_VERSION, "2.12.0", "additive (the bets, #181, moved it to 2.12.0): detection's 2.9.0 additions shipped in 2.10.0 with the ladder shape; #169 moved it to 2.11.0");
+    assert_eq!(SNAPSHOT_SPEC_VERSION, "2.13.0", "additive (the exit preview moved it to 2.13.0; the bets, #181, moved it to 2.12.0): detection's 2.9.0 additions shipped in 2.10.0 with the ladder shape; #169 moved it to 2.11.0");
 }
 
 #[test]
@@ -1813,7 +1814,7 @@ fn test_the_specs_document_the_block_and_the_five_routes() {
 
     let snap_text = include_str!("../../specs/core/snapshot.yaml");
     let snap: serde_yaml::Value = serde_yaml::from_str(snap_text).expect("snapshot.yaml parses");
-    assert_eq!(snap["info"]["version"].as_str(), Some("2.12.0"), "additive (#181 moved it to 2.12.0): detection's 2.9.0 notes shipped in 2.10.0; #169 moved it to 2.11.0");
+    assert_eq!(snap["info"]["version"].as_str(), Some("2.13.0"), "additive (the exit preview moved it to 2.13.0; #181 moved it to 2.12.0): detection's 2.9.0 notes shipped in 2.10.0; #169 moved it to 2.11.0");
     let prop = &snap["components"]["schemas"]["DerivedMetrics"]["properties"]["position_detection"];
     assert!(prop.is_mapping(), "DerivedMetrics.position_detection is in the schema");
     assert_eq!(prop["nullable"].as_bool(), Some(true));

@@ -215,7 +215,11 @@ port: 8080
 # Operator Strategic Profile
 # ============================================================
 operator_profile:
-  # Hard floor invariant: Minimum sovereign NOCK holding required before capital deployment.
+  # The operator's floor (a setting): the NOCK total this operator chose to hold at least.
+  # It is one operator's number, not a default for you. Below it the directive reads
+  # DEFENSIVE LOCK and a push is sent; nothing is locked and nothing is prevented.
+  # For no floor rule set 0 in your config.yaml: this file is the base layer, so leaving
+  # the key out there keeps the value below.
   treasury_floor_nock: 100000.0
 
   # LP floor tolerance: how far below the floor the stack may fall if every LP range

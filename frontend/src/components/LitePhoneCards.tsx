@@ -29,6 +29,8 @@ import { EventAnchors } from './EventAnchors';
 import { eventsOf } from '../events';
 import { BetLiteCard } from './BetSuggestionCard';
 import { betSuggestionOf } from '../betSuggestion';
+import { ExitQuietLine } from './ExitCard';
+import { exitPreviewOf } from '../exit';
 
 const card: React.CSSProperties = {
   background: '#161b22',
@@ -149,6 +151,13 @@ export function LiteStatusCard() {
           <LadderShapeChart data={snapshot.data} width={340} compact />
           <LadderDeployedLine suggestion={ladderSuggestionOf(snapshot.data)} syncStatus={now?.syncStatus ?? freshness.syncStatus} compact />
           <FoundQuietLine detection={positionDetectionOf(snapshot.data)} onChanged={refetch} compact />
+        </section>
+      ) : null}
+      {/* The exit preview (2.13.0): a measurement, not a plan, so one folded quiet line
+          under the other quiet lines. Quotes are read on a signed-in viewer's tap. */}
+      {snapshot && exitPreviewOf(snapshot.data) ? (
+        <section style={{ ...card, minWidth: 0, overflowWrap: 'anywhere' }} data-testid="exit-lite-section">
+          <ExitQuietLine data={snapshot.data} syncStatus={now?.syncStatus ?? freshness.syncStatus} compact />
         </section>
       ) : null}
       {snapshot && metrics?.accumulation_plan ? (

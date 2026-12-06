@@ -259,11 +259,11 @@ pub(crate) fn route_table() -> Vec<RouteSpec> {
 
 // ---------------- Calldata (pure) ----------------
 
-fn abi_word(v: u128) -> String {
+pub(crate) fn abi_word(v: u128) -> String {
     format!("{v:064x}")
 }
 
-fn abi_address(a: &str) -> String {
+pub(crate) fn abi_address(a: &str) -> String {
     format!("{:0>64}", a.trim_start_matches("0x").to_lowercase())
 }
 
@@ -478,7 +478,12 @@ pub(crate) fn pool_exhausted(hex: &str) -> Option<bool> {
     if !clean.is_ascii() {
         return None;
     }
-    let word = |i: usize| clean.get(i * 64..(i + 1) * 64);
+    // The offset and the length come from the answer itself: an index too large to
+    // multiply is "not that shape", never a wrapped index or a panic.
+    let word = |i: usize| {
+        let from = i.checked_mul(64)?;
+        clean.get(from..from.checked_add(64)?)
+    };
     let small = |i: usize| word(i).and_then(decode_small_word).and_then(|v| usize::try_from(v).ok());
     let offset = small(1)?;
     if offset % 32 != 0 {
@@ -491,7 +496,7 @@ pub(crate) fn pool_exhausted(hex: &str) -> Option<bool> {
     }
     let mut exhausted = false;
     for i in 0..len {
-        let v = U256::from_hex_be(word(start + 1 + i)?).ok()?;
+        let v = U256::from_hex_be(word(start.checked_add(1)?.checked_add(i)?)?).ok()?;
         let (hi, lo) = (v.0, v.1);
         if (hi, lo) == (0, 0) {
             continue;
@@ -898,7 +903,7 @@ const _: () = assert!(
 
 /// One `eth_call` at a stated block, with the reason when it fails. Each of `attempts`
 /// tries may take `request_timeout`.
-async fn quote_eth_call(
+pub(crate) async fn quote_eth_call(
     client: &Client,
     rpc_url: &str,
     to: &str,
@@ -943,7 +948,7 @@ async fn quote_eth_call(
 }
 
 /// The latest block's number and time, so every quote can be read at that one block.
-async fn latest_block(client: &Client, rpc_url: &str) -> Option<(i64, DateTime<Utc>)> {
+pub(crate) async fn latest_block(client: &Client, rpc_url: &str) -> Option<(i64, DateTime<Utc>)> {
     let payload = json!({ "jsonrpc": "2.0", "id": 47, "method": "eth_getBlockByNumber", "params": ["latest", false] });
     post_rpc_with_retry(client, rpc_url, &payload, 2).await.and_then(|res| parse_block_header(&res))
 }
@@ -951,7 +956,7 @@ async fn latest_block(client: &Client, rpc_url: &str) -> Option<(i64, DateTime<U
 /// The fee of one hop in percent, read at the quote block where it is not fixed. Each
 /// read is tried once. None when a read fails: the hop is then shown without a fee,
 /// never with a default one.
-async fn read_hop_fee(
+pub(crate) async fn read_hop_fee(
     client: &Client,
     rpc_url: &str,
     hop: &HopSpec,

@@ -360,6 +360,11 @@ pub(crate) async fn run_ingestion_cycle(state: &Arc<AppState>) -> Result<()> {
     // The bet card (#181), on the assembled snapshot, like the ladder card: it never changes
     // the directive or a push. Left out of the state hash.
     attach_bet_suggestion(&mut snapshot_data, &profile, &bet_detection);
+    // The exit preview (2.13.0): where the NOCK is, from the snapshot assembled above. It
+    // takes no HTTP client and reads nothing; the exit quotes are read only on a signed-in
+    // viewer's tap, never here. It never changes the directive or a push. Left out of the
+    // state hash.
+    attach_exit_preview(&mut snapshot_data);
     // Ladder maintenance and the calls to action as events (#169), after everything they
     // read is attached. Their clocks come from the previous snapshot (in memory; the
     // latest stored one after a restart); a gap past the /health window restarts them.
@@ -502,7 +507,10 @@ pub(crate) fn canonical_state_json(data: &SnapshotData) -> serde_json::Value {
 }
 
 pub(crate) fn strip_volatile_time_fields(value: &mut serde_json::Value) {
-    const VOLATILE_KEYS: [&str; 18] = [
+    const VOLATILE_KEYS: [&str; 19] = [
+        // The exit preview (2.13.0): worked out from the hashed balances, positions, floor
+        // and cost basis; it adds nothing to the wallet's state.
+        "exit_preview",
         // The bet card (#181): worked out from the hashed positions and the bet pool's
         // price, which moves with every swap; it adds nothing to the wallet's state.
         "bet_suggestion",

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { LadderShapeChart } from './LadderShapeChart';
 import { LaddersCard, LadderLiteCard } from './Ladders';
-import { FoundQuietLine, LadderDeployedLine, ladderSuggestionAtTop } from './QuietLadderLines';
+import { FoundQuietLine, LadderDeployedLine, deployedLine, ladderSuggestionAtTop } from './QuietLadderLines';
 import { chartGeometry, ladderProfileOf, type LadderProfile } from '../ladderProfile';
 import { EVENTS_LIVE_UNSET } from '../events.fixture';
 import { LADDERS_BOUGHT, LADDERS_ABOVE, POSITIONS_ABOVE } from '../ladderTrack.fixture';
@@ -11,6 +11,7 @@ import { foundNeedsAttention, foundQuietLine, type PositionDetection } from '../
 import type { LadderSuggestion } from '../ladderSuggestion';
 import { LADDER_BOTTLE_ALL_DEPLOYED } from '../ladderBottle.fixture';
 import { DETECTION_TRACKED_BY_ITSELF } from '../foundPositions.fixture';
+import { LADDER_3_WITHDRAWN } from '../ladderWithdrawn.fixture';
 
 const live = EVENTS_LIVE_UNSET as any;
 const profile = (): LadderProfile => structuredClone(ladderProfileOf(live)!);
@@ -97,6 +98,32 @@ describe('only real calls to action at the top (#169)', () => {
     expect(found).toContain('data-testid="found-positions"');
     // A real call to action is not a quiet line.
     expect(renderToStaticMarkup(<FoundQuietLine detection={{ ...detection, status: 'partial' }} />)).toBe('');
+  });
+
+  it('a ladder whose rungs were withdrawn never reads "all 0 rungs deployed" (live, 2026-12-06)', () => {
+    // The suggestion block of the live snapshot of 2026-12-06: three rungs, all withdrawn.
+    const file = new URL('../../../ingestion-worker/testdata/exit/ladder_suggestion_3_withdrawn.json', import.meta.url);
+    if (existsSync(file)) expect(LADDER_3_WITHDRAWN).toEqual(JSON.parse(readFileSync(file, 'utf8')));
+    expect([LADDER_3_WITHDRAWN.status, LADDER_3_WITHDRAWN.shape!.deployed, LADDER_3_WITHDRAWN.shape!.of]).toEqual(['ladder_deployed', 0, 3]);
+    expect(LADDER_3_WITHDRAWN.shape!.rungs.map((r) => r.status)).toEqual(['withdrawn', 'withdrawn', 'withdrawn']);
+    expect(ladderSuggestionAtTop(LADDER_3_WITHDRAWN)).toBe(false);
+    // The worker's corrected event text: the block's own headline, which counts by status.
+    expect(deployedLine(LADDER_3_WITHDRAWN)).toBe('Ladder: nothing is left to deposit (3 withdrawn).');
+    const line = renderToStaticMarkup(<LadderDeployedLine suggestion={LADDER_3_WITHDRAWN} syncStatus="fresh" />);
+    expect(line).toMatch(/^<details data-testid="ladder-deployed-line"[^>]*><summary[^>]*>Ladder: nothing is left to deposit \(3 withdrawn\)\.<\/summary>/);
+    expect(line).not.toContain('<details open');
+    expect(line).not.toMatch(/all \d+ rungs? deployed/);
+    expect(renderToStaticMarkup(<LadderDeployedLine suggestion={LADDER_3_WITHDRAWN} syncStatus="fresh" compact />)).not.toContain('all 0 rungs deployed');
+    // "all N rungs deployed" is said only when every rung of the shape is deployed.
+    expect(deployedLine(deployed)).toBe('Ladder: all 3 rungs deployed');
+    expect(deployed.shape!.deployed).toBe(deployed.shape!.of);
+    const partly = { ...LADDER_3_WITHDRAWN, shape: { ...LADDER_3_WITHDRAWN.shape!, deployed: 2 } } as LadderSuggestion;
+    expect(deployedLine(partly)).toBe('Ladder: nothing is left to deposit (3 withdrawn).');
+    // Without a headline the count is stated, never "all".
+    expect(deployedLine({ ...LADDER_3_WITHDRAWN, headline: null } as LadderSuggestion)).toBe('Ladder: nothing is left to deposit (0 of 3 rungs deployed).');
+    expect(deployedLine({ ...partly, headline: '  ' } as LadderSuggestion)).toBe('Ladder: nothing is left to deposit (2 of 3 rungs deployed).');
+    const one = { ...deployed, shape: { ...deployed.shape!, deployed: 1, of: 1 } } as LadderSuggestion;
+    expect(deployedLine(one)).toBe('Ladder: all 1 rung deployed');
   });
 
   it('the page puts them in the ladder section, and the phone does the same', () => {

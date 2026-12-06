@@ -63,6 +63,7 @@ import { eventsOf } from './events';
 import { ladderSuggestionOf } from './ladderSuggestion';
 import { BetQuietLine, BetSuggestionCard } from './components/BetSuggestionCard';
 import { betAtTop, betSuggestionOf } from './betSuggestion';
+import { ExitQuietLine } from './components/ExitCard';
 import { FoundPositionsCard } from './components/FoundPositions';
 import { ViewerSessionBar } from './components/ViewerSession';
 import { positionDetectionOf } from './foundPositions';
@@ -541,6 +542,10 @@ function Dashboard() {
         <LaddersCard data={rawData} />
         {!betTop && <EventAnchors events={pageEvents} card="bet_suggestion" />}
         <BetQuietLine bet={bet} syncStatus={freshness.syncStatus} onChanged={refetch} />
+        {/* The exit preview (2.13.0): a measurement, not a plan, so only ever a folded
+            quiet line here. Quotes are read on a signed-in viewer's tap. No input. */}
+        <EventAnchors events={pageEvents} card="exit" />
+        <ExitQuietLine data={rawData} syncStatus={freshness.syncStatus} />
       </section>
 
       {/* Storyboard Canvas — Real Charts (structural channel panel appears when band data exists) */}

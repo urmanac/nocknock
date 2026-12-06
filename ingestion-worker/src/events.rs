@@ -377,6 +377,21 @@ fn found_positions_event(data: &SnapshotData) -> Option<Value> {
     }))
 }
 
+/// The quiet line of a ladder with nothing left to deposit. "all N rungs deployed" is said
+/// only when every rung of the shape is deployed; otherwise (a rung withdrawn, over its
+/// target, or the cap left out by the reserve) the line is the suggestion block's own
+/// headline, which counts the rungs by status. Before 2026-12-06 a ladder whose three rungs
+/// were withdrawn read "Ladder: all 0 rungs deployed". Pure.
+pub(crate) fn ladder_deployed_line(l: &Value, deployed: u64, of: u64) -> String {
+    if of > 0 && deployed == of {
+        return format!("Ladder: all {deployed} rung{} deployed", if deployed == 1 { "" } else { "s" });
+    }
+    match l.get("headline").and_then(|h| h.as_str()).filter(|h| !h.trim().is_empty()) {
+        Some(headline) => headline.to_string(),
+        None => format!("Ladder: nothing is left to deposit ({deployed} of {of} rung{} deployed).", if of == 1 { "" } else { "s" }),
+    }
+}
+
 fn ladder_suggestion_event(data: &SnapshotData) -> Option<Value> {
     let l = data.derived_metrics.ladder_suggestion.as_ref()?;
     if l.get("status").and_then(|v| v.as_str()) == Some("ladder_deployed") {
@@ -389,7 +404,7 @@ fn ladder_suggestion_event(data: &SnapshotData) -> Option<Value> {
             "tier": "quiet",
             "title": "LADDER",
             "what_changed": "Nothing is left to deposit.",
-            "text": format!("Ladder: all {deployed} rung{} deployed", if deployed == 1 { "" } else { "s" }),
+            "text": ladder_deployed_line(l, deployed, of),
             "numbers": { "deployed": deployed.to_string(), "of": of.to_string() },
             "links": [],
             "would_sign": Value::Null,
@@ -587,6 +602,11 @@ pub(crate) fn events_block(data: &SnapshotData, prev_events: Option<&Value>, con
         all.push(e);
     }
     all.extend(bet_events(data));
+    // The exit preview: one quiet line, present only with its block. It carries no link
+    // and nothing to sign, and it never changes the directive or a push.
+    if let Some(e) = exit_preview_event(data) {
+        all.push(e);
+    }
     if let Some(rungs) = data.derived_metrics.ladder_maintenance.as_ref().and_then(|m| m.get("rungs")).and_then(|r| r.as_array()) {
         for r in rungs {
             // A rung's own event, and the event of a setting that cannot work for it.

@@ -492,6 +492,16 @@ pub(crate) fn api_router(state: Arc<AppState>) -> axum::Router {
             "/v1/accumulation/candidates/restore",
             axum::routing::post(restore_candidate_handler),
         )
+        // The exit preview's quotes (exit_quotes.rs): held in memory, read only when a
+        // signed-in viewer asks, never by a cycle. Neither path is an operator write.
+        .route(
+            "/v1/exit/quotes/latest",
+            axum::routing::get(latest_exit_quotes_handler),
+        )
+        .route(
+            "/v1/exit/quotes/refresh",
+            axum::routing::post(refresh_exit_quotes_handler),
+        )
         .route(
             "/v1/accumulation/quotes/latest",
             axum::routing::get(latest_route_quotes_handler),

@@ -100,6 +100,7 @@ export const EVENT_CARDS = [
   'found_positions',
   'accumulation_plan',
   'bet_suggestion',
+  'exit',
 ] as const;
 
 /** The element id for an event's deep link ('#event-…' → 'event-…'). */

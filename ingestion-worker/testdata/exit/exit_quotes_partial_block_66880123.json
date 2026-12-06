@@ -1,0 +1,308 @@
+{
+  "age_seconds": null,
+  "block_number": 66880123,
+  "caveat": "Quotes are contract reads at the stated block: estimates as of that time, not a promise. A pool is shallower once your own liquidity is withdrawn from it. The wallet app's own router may route differently. This compares routes; it is not advice to sell.",
+  "cooldown": false,
+  "depth": null,
+  "detail": "Aerodrome v2 pool for 187,264.2333 NOCK: its one route could not be quoted: the RPC answered HTTP 429; Aerodrome v2 pool for 95,449 NOCK: its one route could not be quoted: the RPC answered HTTP 429; the mid of the reference pool was not read, so no figure is given against it; the NOCK total supply was not read; the reserves of the Aerodrome v2 pool were not read",
+  "holder_rank": {
+    "reason": "no keyless source of the NOCK holder list on Base answered on 2026-12-06; rank is not shown",
+    "status": "not_read"
+  },
+  "quoted_at": "2026-12-06T14:13:20+00:00",
+  "reference": null,
+  "sizes": [
+    {
+      "comparison": "Uniswap returns more USDC by 274.24% ($1,239.65) for 187,264.2333 NOCK at block 66880123: 1,691.683056 USDC against 452.036896 on Aero.",
+      "id": "wallet",
+      "more_usdc_by_pct": "274.24",
+      "more_usdc_by_usd": "1239.65",
+      "more_usdc_venue": "Uniswap",
+      "nock_in": "187264.2332922150918107",
+      "venues": [
+        {
+          "drained": false,
+          "effective_price_usd": "0.00241390",
+          "reason": null,
+          "route": {
+            "hops": [
+              {
+                "fee_pct": null,
+                "kind": "Aero basic volatile",
+                "pool": "0x770fe8fc9248c6382950a86e39a9391b41d59e0a"
+              }
+            ],
+            "id": "aero-basic-direct",
+            "label": "NOCK → USDC"
+          },
+          "routes_tried": [
+            {
+              "drained": false,
+              "id": "aero-basic-direct",
+              "label": "NOCK → USDC",
+              "reason": null,
+              "status": "ok",
+              "usdc_out": "452.036896"
+            },
+            {
+              "drained": true,
+              "id": "aero-cl50-weth",
+              "label": "NOCK → WETH → USDC",
+              "reason": "drained: the larger amount returns almost the same USDC as the smaller one, so the pool has little left to give",
+              "status": "ok",
+              "usdc_out": "295.447292"
+            },
+            {
+              "drained": true,
+              "id": "aero-cl100-weth",
+              "label": "NOCK → WETH → USDC",
+              "reason": "drained: the larger amount returns almost the same USDC as the smaller one, so the pool has little left to give",
+              "status": "ok",
+              "usdc_out": "295.36577"
+            },
+            {
+              "drained": true,
+              "id": "aero-usdt-weth",
+              "label": "NOCK → WETH → USDT → USDC",
+              "reason": "drained: the larger amount returns almost the same USDC as the smaller one, so the pool has little left to give",
+              "status": "ok",
+              "usdc_out": "295.70778"
+            }
+          ],
+          "status": "ok",
+          "swap_url": "https://app.aero.xyz/swap",
+          "swap_url_note": null,
+          "usdc_out": "452.036896",
+          "venue": "Aero",
+          "vs_mid_pct": null
+        },
+        {
+          "drained": false,
+          "effective_price_usd": "0.00903367",
+          "reason": null,
+          "route": {
+            "hops": [
+              {
+                "fee_pct": "3",
+                "kind": "Uniswap v4",
+                "pool": "0x064a5df2ecfcb7c05779b147aa38e4b0e91c966267fbdbc8cf16addd83636b13"
+              }
+            ],
+            "id": "uniswap-v4-direct",
+            "label": "NOCK → USDC"
+          },
+          "routes_tried": [
+            {
+              "drained": false,
+              "id": "uniswap-v4-direct",
+              "label": "NOCK → USDC",
+              "reason": null,
+              "status": "ok",
+              "usdc_out": "1691.683056"
+            },
+            {
+              "drained": false,
+              "id": "uniswap-v3-weth",
+              "label": "NOCK → WETH → USDC",
+              "reason": "a pool on this route ran out of liquidity before the whole amount was swapped",
+              "status": "unavailable",
+              "usdc_out": null
+            },
+            {
+              "drained": true,
+              "id": "uniswap-v4-eth",
+              "label": "NOCK → ETH → USDC",
+              "reason": "drained: the larger amount returns almost the same USDC as the smaller one, so the pool has little left to give",
+              "status": "ok",
+              "usdc_out": "211.40498"
+            },
+            {
+              "drained": false,
+              "id": "uniswap-v4-direct-150",
+              "label": "NOCK → USDC",
+              "reason": null,
+              "status": "ok",
+              "usdc_out": "1687.028455"
+            }
+          ],
+          "status": "ok",
+          "swap_url": "https://app.uniswap.org/swap",
+          "swap_url_note": null,
+          "usdc_out": "1691.683056",
+          "venue": "Uniswap",
+          "vs_mid_pct": null
+        },
+        {
+          "drained": false,
+          "effective_price_usd": null,
+          "reason": "its one route could not be quoted: the RPC answered HTTP 429",
+          "route": null,
+          "routes_tried": [
+            {
+              "drained": false,
+              "id": "aerodrome-v2-direct",
+              "label": "NOCK → USDC",
+              "reason": "the RPC answered HTTP 429",
+              "status": "unavailable",
+              "usdc_out": null
+            }
+          ],
+          "status": "unavailable",
+          "swap_url": null,
+          "swap_url_note": null,
+          "usdc_out": null,
+          "venue": "Aerodrome v2 pool",
+          "vs_mid_pct": null
+        }
+      ]
+    },
+    {
+      "comparison": "Uniswap returns more USDC by 141.52% ($515.47) for 95,449 NOCK at block 66880123: 879.723192 USDC against 364.249885 on Aero.",
+      "id": "above_floor",
+      "more_usdc_by_pct": "141.52",
+      "more_usdc_by_usd": "515.47",
+      "more_usdc_venue": "Uniswap",
+      "nock_in": "95449",
+      "venues": [
+        {
+          "drained": false,
+          "effective_price_usd": "0.00381617",
+          "reason": null,
+          "route": {
+            "hops": [
+              {
+                "fee_pct": null,
+                "kind": "Aero basic volatile",
+                "pool": "0x770fe8fc9248c6382950a86e39a9391b41d59e0a"
+              }
+            ],
+            "id": "aero-basic-direct",
+            "label": "NOCK → USDC"
+          },
+          "routes_tried": [
+            {
+              "drained": false,
+              "id": "aero-basic-direct",
+              "label": "NOCK → USDC",
+              "reason": null,
+              "status": "ok",
+              "usdc_out": "364.249885"
+            },
+            {
+              "drained": false,
+              "id": "aero-cl50-weth",
+              "label": "NOCK → WETH → USDC",
+              "reason": null,
+              "status": "ok",
+              "usdc_out": "295.438223"
+            },
+            {
+              "drained": false,
+              "id": "aero-cl100-weth",
+              "label": "NOCK → WETH → USDC",
+              "reason": null,
+              "status": "ok",
+              "usdc_out": "295.356704"
+            },
+            {
+              "drained": false,
+              "id": "aero-usdt-weth",
+              "label": "NOCK → WETH → USDT → USDC",
+              "reason": null,
+              "status": "ok",
+              "usdc_out": "295.698705"
+            }
+          ],
+          "status": "ok",
+          "swap_url": "https://app.aero.xyz/swap",
+          "swap_url_note": null,
+          "usdc_out": "364.249885",
+          "venue": "Aero",
+          "vs_mid_pct": null
+        },
+        {
+          "drained": false,
+          "effective_price_usd": "0.00921668",
+          "reason": null,
+          "route": {
+            "hops": [
+              {
+                "fee_pct": "1.5",
+                "kind": "Uniswap v4",
+                "pool": "0x42e0452e7ce8557b889af78f0fefff309f193028824910ebbce863a06c240033"
+              }
+            ],
+            "id": "uniswap-v4-direct-150",
+            "label": "NOCK → USDC"
+          },
+          "routes_tried": [
+            {
+              "drained": false,
+              "id": "uniswap-v4-direct",
+              "label": "NOCK → USDC",
+              "reason": null,
+              "status": "ok",
+              "usdc_out": "868.041289"
+            },
+            {
+              "drained": false,
+              "id": "uniswap-v3-weth",
+              "label": "NOCK → WETH → USDC",
+              "reason": null,
+              "status": "ok",
+              "usdc_out": "830.422761"
+            },
+            {
+              "drained": false,
+              "id": "uniswap-v4-eth",
+              "label": "NOCK → ETH → USDC",
+              "reason": null,
+              "status": "ok",
+              "usdc_out": "211.404971"
+            },
+            {
+              "drained": false,
+              "id": "uniswap-v4-direct-150",
+              "label": "NOCK → USDC",
+              "reason": null,
+              "status": "ok",
+              "usdc_out": "879.723192"
+            }
+          ],
+          "status": "ok",
+          "swap_url": "https://app.uniswap.org/swap",
+          "swap_url_note": null,
+          "usdc_out": "879.723192",
+          "venue": "Uniswap",
+          "vs_mid_pct": null
+        },
+        {
+          "drained": false,
+          "effective_price_usd": null,
+          "reason": "its one route could not be quoted: the RPC answered HTTP 429",
+          "route": null,
+          "routes_tried": [
+            {
+              "drained": false,
+              "id": "aerodrome-v2-direct",
+              "label": "NOCK → USDC",
+              "reason": "the RPC answered HTTP 429",
+              "status": "unavailable",
+              "usdc_out": null
+            }
+          ],
+          "status": "unavailable",
+          "swap_url": null,
+          "swap_url_note": null,
+          "usdc_out": null,
+          "venue": "Aerodrome v2 pool",
+          "vs_mid_pct": null
+        }
+      ]
+    }
+  ],
+  "snapshot_generated_at": "2026-12-06T13:48:27.711350542+00:00",
+  "status": "partial",
+  "supply": null,
+  "wallet_nock_at_block": "187264.2332922150918107"
+}
