@@ -1,8 +1,8 @@
 //! The ladder shape (issue #169, operator 2026-11-21): every deployed NOCK range as a bar on
 //! a logarithmic USD-per-NOCK axis, its height the capital density `capital / ln(high/low)`,
 //! so on that axis each bar's AREA is its capital and the stacked outline is the depth
-//! profile ("so that we can approximate the bottle shape and judge whether it looks
-//! bottle-y"). `derived_metrics.ladder_profile`, built from the assembled snapshot only.
+//! profile, so the operator can approximate the bottle shape and judge whether the ladder
+//! matches it. `derived_metrics.ladder_profile`, built from the assembled snapshot only.
 //!
 //! - A ladder rung's capital is what it holds as all USDC at its top
 //!   (`vs_top.usdc_at_top`), which does not change with the price; any other range's is its

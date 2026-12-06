@@ -24,7 +24,7 @@ The last part ran overnight without the operator, by their instruction.*
 ## Afterwards, on 2026-11-16: merged and deployed
 
 The sections below were written overnight, before the operator was back. This is what
-happened next, at the operator's instruction ("Yes, merge in order", and a standing
+happened next, at the operator's instruction (merge the stack in order, with a standing
 authorization to deploy to chudmax whenever it is appropriate):
 
 - **Merged.** #120 to #126 went into `main` one at a time, in order, each after a green CI
@@ -41,8 +41,8 @@ authorization to deploy to chudmax whenever it is appropriate):
 - **Each buy's reference spot** was written by the corrected lookup (#129) from the
   worker's own reads within a minute of the swap, and equals the cost-basis panel's figure
   for the same buy.
-- **Released as v0.8.0** the same day, with the operator's authorization ("Yes, tag
-  v0.8.0"): one minor release for all three milestones. The release pull request added the
+- **Released as v0.8.0** the same day, with the operator's authorization to tag
+  v0.8.0: one minor release for all three milestones. The release pull request added the
   CHANGELOG version section and moved the worker, brain and frontend versions from 0.5.0
   to 0.8.0; the tagged commit was then deployed so chudmax matches the tag.
 - **Found on chudmax:** the average-cost chart labels every hourly backfilled candle as a

@@ -10,9 +10,9 @@ after v0.8.0 was released and deployed.*
 - NOCK had risen almost 30% in a day; the WETH/NOCK ranges were at or past their tops.
 - Add the Aero CL block to the config, and check that the assistant's own MCP connection
   to NockNock is configured.
-- The WETH in the out-of-range position stays where it is: "it might count as a reserve
-  tank", ready to buy if the price dips back into the range. No rule was set for it.
-- "Can we make sure this tranche reports its earnings as collectible too?" (issue #142).
+- The WETH in the out-of-range position stays where it is, as a possible reserve, ready to
+  buy if the price dips back into the range. No rule was set for it.
+- Make this tranche report its earnings as collectible too (issue #142).
 
 ## What was done
 

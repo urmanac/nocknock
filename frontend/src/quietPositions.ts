@@ -1,6 +1,6 @@
 /**
- * Keeping the page quiet as the history grows (v0.10.0, operator 2026-12-05: "the web UI
- * is way too noisy").
+ * Keeping the page quiet as the history grows (v0.10.0, operator decision 2026-12-05: the
+ * web UI had become too noisy).
  *
  * A tracked position that holds nothing (an emptied ladder NFT that can be refilled, a
  * withdrawn range) stays tracked: the structure is kept. It is only folded into one

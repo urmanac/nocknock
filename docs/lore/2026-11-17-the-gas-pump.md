@@ -1,7 +1,7 @@
 # The gas pump
 
 *Lore entry, 2026-11-17. A draft. The operator asked for a story about how this makes
-money that is not "NOCK goes up", and named the answer; Claude wrote it up, with the first
+money other than by the price of NOCK rising, and named the answer; Claude wrote it up, with the first
 lap taken from the chain. Like
 [Four pillars, and no hurry](2026-11-14-four-pillars-no-hurry.md), it is one person's
 position about one wallet, not a recommendation to anyone.*
@@ -10,11 +10,9 @@ position about one wallet, not a recommendation to anyone.*
 
 ## Why a story at all
 
-> "We need a story to tell that isn't 'nock goes to the moon.' It isn't rent paid. It's
-> not the thing of value being measured. [...] So we need a story that explains how we
-> make money that is something other than the price of Nock going up. I think the answer
-> is this gas pump."
-> — the operator
+Operator decision, 2026-11-17: the project needs an account of how it makes money that
+does not depend on the price of NOCK going up. The price of NOCK is not the thing of value
+being measured. The answer is the gas pump.
 
 ## The story
 
@@ -34,13 +32,6 @@ gas we kept, and it fills back up with NOCK. Then we wait for the next crowd.
 That's the whole business. We don't measure it by what NOCK is worth. We measure it by how
 much gas is in the tank after each lap, compared with the lap before.
 
-Somebody has to pump the gas. Some days it feels like we're doing it because that's the
-rule and somebody has to. We'd still like to make some money on it.
-
-> "We pump our own gas, or someone does it for us - anyway, I sure hope we make some money
-> on this gas. You know? Same old story."
-> — the operator
-
 ## What the pump is, without the story
 
 A concentrated WETH/NOCK liquidity range. Inside its range it holds both tokens; as NOCK's
@@ -48,10 +39,8 @@ price in ETH rises it sells NOCK for WETH, and above the top of the range it hol
 WETH and earns nothing. If the price comes back down into the range it buys NOCK again.
 Closing the position at the top and not reopening it is what keeps the gas.
 
-> "If we repeat this transactional circuit over and over again and wait the appropriate
-> amount of time before restarting the engine, where the price of [NOCK] is low and when
-> it goes high, we've cashed out in Ethereum."
-> — the operator
+The cycle: repeat this circuit, waiting the appropriate time before reopening the range
+where NOCK is low; when NOCK rises, the range has cashed out in ETH.
 
 ## The first lap
 
@@ -83,12 +72,9 @@ The story is only worth telling with this part in it.
   the pump has turned the gas back into NOCK on the way down.
 - **Waiting is part of the machine.** An LP left running buys on the way up and sells on
   the way down. The lap only keeps its gas if the pump is closed at the top and stays
-  closed for a while.
-
-  > "We should not dilute our gas holdings by 'buying on the way up and selling on the way
-  > down' as that's what an LP naturally does, so leaving the land to lie fallow for a turn
-  > is definitely a move we would consider."
-  > — the operator
+  closed for a while. Operator decision, 2026-11-17: gas holdings are not to be diluted by
+  an LP buying on the way up and selling on the way down, so leaving the range closed for a
+  turn is an accepted move.
 - **The fees are small.** Dollars, not a living.
 - **Every sale is a taxable event,** and so is every restart.
 

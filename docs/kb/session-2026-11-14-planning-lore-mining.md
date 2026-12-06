@@ -12,12 +12,12 @@ code changed. It follows the v0.5.0 session in
 - Answer two v0.5.1 questions, which the operator did:
   - **ETH (#94)** is "gas": a pillar with value and utility, counted in the total, but
     neither cash nor investable.
-  - **Backups (#96)** are not wanted: "We're not in production, and we're not calling
-    anything a backup." The database is disposable and the wallet is the record.
+  - **Backups (#96)** are not wanted: the project is not in production, and nothing is
+    to be called a backup. The database is disposable and the wallet is the record.
 - Write lore documentation presenting the position: four pillars, an underwater cost
   basis, and no hurry to average down.
-- Consider a test case for a newcomer with an empty portfolio asking for shot advice: "we
-  are building in public."
+- Consider a test case for a newcomer with an empty portfolio asking for shot advice,
+  because the project is built in public.
 - Respond to the Chat agent's handoff on L1 mining and the Mecris boundary.
 - In maximum-thinking mode, plan rather than build.
 
