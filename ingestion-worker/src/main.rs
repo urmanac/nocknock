@@ -2505,6 +2505,10 @@ struct NotificationConfig {
     /// only through `notify::pushover_user_key`, where `pushover_user` wins.
     pushover_user_key: Option<String>,
     webhook_url: Option<String>,
+    /// Hermes Agent's webhook route, in full: `http://<host>:8644/webhooks/<route>` (#192).
+    hermes_webhook_url: Option<String>,
+    /// That route's HMAC secret. Signs each post; never sent, logged or returned.
+    hermes_webhook_secret: Option<String>,
     cockpit_url: Option<String>,
 }
 

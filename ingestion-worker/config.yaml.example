@@ -498,6 +498,11 @@ market_data:
 # Pushover: at pushover.net, "Your User Key" is pushover_user; "Create an
 #   Application/API Token" gives pushover_token. (pushover_user_key, this file's name
 #   for the user key until v0.5.3, is read when pushover_user is not set.)
+# Hermes: a route on a Hermes Agent's webhook adapter (signature: generic,
+#   deliver_only: true) that delivers to its Telegram. hermes_webhook_url is the full
+#   route URL; hermes_webhook_secret is that route's secret, which signs each post and is
+#   never sent. Both are needed. Bot chats are not end-to-end encrypted: nothing secret
+#   is sent.
 # Full steps: DEPLOYMENT.md section 7.
 #
 # Keep this block commented here. This file is the base layer of the worker's config, so
@@ -508,4 +513,6 @@ market_data:
 #   pushover_token: "your-application-api-token"
 #   pushover_user: "your-user-key"
 #   webhook_url: "https://hooks.example/nocknock"     # receives POST {"text": "..."}
+#   hermes_webhook_url: "http://your-hermes-host:8644/webhooks/nocknock"
+#   hermes_webhook_secret: "the-route-secret-from-hermes"
 #   cockpit_url: "http://your-host:3000/?view=lite"   # link appended to each message

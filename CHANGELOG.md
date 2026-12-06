@@ -34,6 +34,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Hermes, a notification channel next to Telegram, Pushover and the webhook (#192).**
+  The operator already runs a Hermes Agent connected to Telegram, so NockNock pushes
+  through it rather than through a bot of its own. New keys
+  `notifications.hermes_webhook_url` (the full route URL) and
+  `notifications.hermes_webhook_secret`; both are needed, and one alone is reported as
+  `incomplete`. Each message is a `POST` of `{"event_type": "nocknock", "delivery_id",
+  "text"}` (plus `cockpit_url` when set), signed with Hermes's generic V2 scheme:
+  `X-Webhook-Timestamp` (Unix seconds) and `X-Webhook-Signature-V2`, the hex HMAC-SHA256
+  of `<timestamp>.<body>`. The delivery id is also `X-Request-ID`, the header Hermes keys
+  its duplicate cache on, and is new for every message. The secret is never sent, logged
+  or returned. Hermes is the fourth channel in `GET /v1/notifications/status` and is
+  sent by `POST /v1/notifications/test` (and the dashboard's TEST button); a failed send
+  reports Hermes's HTTP status and answer, and a 404 says it can mean an unknown route
+  or a rejected signature. A 2xx `ignored` or `duplicate` answer is reported as failed.
+  `DEPLOYMENT.md` §7.2 has the directions: the Hermes route YAML (`signature: generic`,
+  `deliver: telegram`, `deliver_only: true`, `prompt: "{text}"`, `mirror_to_session:
+  true`, the secret from Hermes's environment), the `hermes webhook subscribe`
+  alternative, the LAN-only path from the Podman host to Hermes's port 8644 in k3s (a
+  change to the Hermes HelmRelease, outside this repo), and how to test. Bot chats are not
+  end-to-end encrypted, so nothing secret is sent. New dependency `hmac` 0.12 (already in
+  the lockfile through another crate). Tested against a known HMAC vector computed with
+  Python's `hmac` and a local Hermes stand-in that checks the signature, the ±300 s
+  timestamp and the headers; no live Hermes was called, and the end-to-end test to the
+  operator's Telegram is still to be arranged.
+
 - **Exit preview: a read-only card for the possibility above.** It measures and compares.
   It does not advise a sale, and it builds, signs and sends nothing.
   - **In the snapshot, with no chain read**: `derived_metrics.exit_preview` (snapshot spec
@@ -137,7 +162,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     that one cycle (`bet_field:<rose|fell>:<side>:<level>`, card `bet_field`, an in-page
     link to the bet field and the bets holding the side) and one line in that cycle's
     push, as a fact of its own like a position closing, so it is pushed once. Several
-    levels in one cycle are one event naming the highest, with the count. Inside a band
+    levels in one cycle are one event with the count; a rise names the highest level
+    crossed and a fall the lowest, the level the share now sits under ("fell back below
+    70% NOCK: now 69.9%", not 80%). Inside a band
     there is a quiet line with the next levels; with the previous share unknown, the line
     says why. The levels are drawn as faint dashed lines on the split graph. NockNock
     states the share, the level and the direction and never says what to do. Snapshot

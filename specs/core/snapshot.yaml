@@ -31,7 +31,8 @@ info:
       measured between the previous snapshot (in memory, or the latest stored one after
       a restart; a 2.12.0 or 2.13.0 row's legs are worked out from its own pool
       usd_per_nock and ETH/USD) and this one, on both sides; several levels crossed in
-      one cycle are one crossing naming the highest level, with the count and the list.
+      one cycle are one crossing, with the count and the list; a rise names the highest
+      level crossed and a fall the lowest (the level the share now sits under).
       When the previous share is not known (no previous snapshot, no bet card or no bets
       in it, or its bets not valued) the status is previous_unknown and the text says why.
     - Events: "bet_field:<rose|fell>:<side>:<level>" is top tier for the one cycle that

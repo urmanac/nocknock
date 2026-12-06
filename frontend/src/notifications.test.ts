@@ -23,6 +23,7 @@ const NONE = status([
   ch('telegram', 'not_configured', 'notifications.telegram_bot_token and notifications.telegram_chat_id are not set'),
   ch('pushover', 'not_configured', 'notifications.pushover_token and notifications.pushover_user are not set'),
   ch('webhook', 'not_configured', 'notifications.webhook_url is not set'),
+  ch('hermes', 'not_configured', 'notifications.hermes_webhook_url and notifications.hermes_webhook_secret are not set'),
 ]);
 
 describe('status summary', () => {
@@ -72,6 +73,15 @@ describe('channel lines', () => {
     expect(channelTone('failed')).toBe('bad');
     expect(channelTone('incomplete')).toBe('warn');
     expect(channelTone('not_configured')).toBe('muted');
+  });
+
+  it('names Hermes (#192) and says what it is missing or why it failed', () => {
+    expect(channelLine(ch('hermes', 'delivered', 'accepted by Hermes (HTTP 200, delivered)'))).toBe('Hermes: accepted');
+    expect(
+      channelLine(ch('hermes', 'incomplete', 'notifications.hermes_webhook_url is set but notifications.hermes_webhook_secret is not, so nothing is sent')),
+    ).toBe('Hermes: incomplete (notifications.hermes_webhook_url is set but notifications.hermes_webhook_secret is not, so nothing is sent)');
+    expect(channelLine(ch('hermes', 'failed', 'HTTP 502: Delivery failed'))).toBe('Hermes: FAILED (HTTP 502: Delivery failed)');
+    expect(statusSummary(status([ch('telegram', 'configured'), ch('hermes', 'configured')])).text).toBe('Telegram and Hermes are configured.');
   });
 });
 

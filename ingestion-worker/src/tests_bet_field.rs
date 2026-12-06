@@ -226,7 +226,7 @@ fn test_a_fall_back_below_a_level() {
 }
 
 #[test]
-fn test_several_levels_in_one_cycle_are_one_event_naming_the_highest_and_the_count() {
+fn test_several_levels_in_one_cycle_are_one_event_naming_the_level_now_passed_and_the_count() {
     // Rising: 2026-12-02 (40.1% NOCK) to 2026-12-03 (66.6% NOCK) passes 60% and 65% NOCK.
     let h = between("2026-12-02T11:56:22.062661Z", "2026-12-03T11:59:21.490624Z", &OPERATOR_LEVELS);
     assert_eq!(
@@ -234,24 +234,43 @@ fn test_several_levels_in_one_cycle_are_one_event_naming_the_highest_and_the_cou
         json!("Bet field rose past 65% NOCK: now 66.6% NOCK ($118.79 NOCK, $59.50 WETH) at block 65543889; it was 40.1% at block 65110994. 2 levels crossed: 60% and 65% NOCK.")
     );
     // Falling: 2026-12-04 19:09 (100.0% NOCK) to 20:59 (69.9% NOCK) falls below 80, 75 and 70.
+    // A fall names the lowest level crossed, the one the share now sits under.
     let h = between("2026-12-04T19:09:20.636680Z", "2026-12-04T20:59:21.025027Z", &OPERATOR_LEVELS);
     assert_eq!(
         h["crossing"]["push"],
-        json!("Bet field fell back below 80% NOCK: now 69.9% NOCK ($27.46 NOCK, $11.80 WETH) at block 66137888; it was 100.0% at block 66104889. 3 levels crossed: 80%, 75% and 70% NOCK.")
+        json!("Bet field fell back below 70% NOCK: now 69.9% NOCK ($27.46 NOCK, $11.80 WETH) at block 66137888; it was 100.0% at block 66104889. 3 levels crossed: 80%, 75% and 70% NOCK.")
     );
     assert_eq!(h["crossing"]["count"], json!(3));
+    assert_eq!(h["crossing"]["level_pct"], json!("70"));
     // A swing from one side to the other: 2026-11-29 11:56 (75.8% NOCK) to 2026-11-30 (61.8% WETH).
     let h = between("2026-11-29T11:56:20.612055Z", "2026-11-30T11:56:22.144355Z", &OPERATOR_LEVELS);
     assert_eq!(
         h["crossing"]["push"],
-        json!("Bet field fell back below 75% NOCK: now 38.2% NOCK ($40.76 NOCK, $65.89 WETH) at block 64246994; it was 75.8% at block 63814994. 5 levels crossed: 75%, 70%, 65% and 60% NOCK (fell) and 60% WETH (rose).")
+        json!("Bet field fell back below 60% NOCK: now 38.2% NOCK ($40.76 NOCK, $65.89 WETH) at block 64246994; it was 75.8% at block 63814994. 5 levels crossed: 75%, 70%, 65% and 60% NOCK (fell) and 60% WETH (rose).")
     );
     // One event for the cycle, whatever the count.
     let mut data = live_data();
     data.derived_metrics.bet_suggestion = Some(json!({ "heavy_side": h }));
     let events: Vec<Value> = crate::events::events_block(&data, None, false, Utc::now()).as_array().unwrap().iter().filter(|e| e["kind"] == json!("bet_field")).cloned().collect();
     assert_eq!(events.len(), 1);
-    assert_eq!(events[0]["id"], json!("bet_field:fell:NOCK:75"));
+    assert_eq!(events[0]["id"], json!("bet_field:fell:NOCK:60"));
+    assert_eq!(events[0]["what_changed"], json!("The bet field's NOCK share fell back below 60% since the previous snapshot."));
+}
+
+#[test]
+fn test_a_fall_names_the_lowest_level_crossed_and_a_rise_the_highest() {
+    // The real shares of the tests above, through the operator's levels.
+    let lv = |c: Option<&crate::bet_field::Crossing>| c.map(|c| (c.side, c.level, c.rose));
+    // 100.0% to 69.9% NOCK: below 80, 75 and 70; the share now sits under 70.
+    assert_eq!(lv(named_crossing(&crossings((100.0, 0.0), (69.9, 30.1), &OPERATOR_LEVELS))), Some(("NOCK", 70.0, false)));
+    // 40.1% to 66.6% NOCK: past 60 and 65; a rise still names the highest.
+    assert_eq!(lv(named_crossing(&crossings((40.1, 59.9), (66.6, 33.4), &OPERATOR_LEVELS))), Some(("NOCK", 65.0, true)));
+    // 75.8% NOCK to 61.8% WETH: NOCK falls below 75 down to 60, WETH rises past 60. The
+    // highest level crossed is a NOCK fall, so the NOCK side's lowest is named.
+    assert_eq!(lv(named_crossing(&crossings((75.8, 24.2), (38.2, 61.8), &OPERATOR_LEVELS))), Some(("NOCK", 60.0, false)));
+    // One level: the same either way.
+    assert_eq!(lv(named_crossing(&crossings((100.0, 0.0), (69.9, 30.1), &[75.0]))), Some(("NOCK", 75.0, false)));
+    assert_eq!(named_crossing(&crossings((42.8, 57.2), (42.8, 57.2), &OPERATOR_LEVELS)), None);
 }
 
 #[test]

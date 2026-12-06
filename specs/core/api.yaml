@@ -1134,9 +1134,10 @@ paths:
       summary: Which notification channels are configured (v0.6.0)
       operationId: getNotificationStatus
       description: |
-        States which of Telegram, Pushover and the webhook are configured, and when the
-        worker notifies. Reads config only: nothing is sent. The response never carries a
-        token, a user key or the webhook URL.
+        States which of Telegram, Pushover, the webhook and Hermes are configured, and
+        when the worker notifies. Reads config only: nothing is sent. The response never
+        carries a token, a user key, the webhook URL, the Hermes route URL or its secret.
+        `channels` always lists all four, in that order (Hermes since #192).
       responses:
         '200':
           description: Channel readiness
@@ -1989,7 +1990,16 @@ components:
       properties:
         channel:
           type: string
-          enum: [telegram, pushover, webhook]
+          enum: [telegram, pushover, webhook, hermes]
+          description: |
+            hermes (#192) posts to a Hermes Agent webhook route
+            (notifications.hermes_webhook_url) as JSON {event_type "nocknock",
+            delivery_id, text, cockpit_url when set}, signed with Hermes's generic V2
+            scheme: X-Webhook-Timestamp (Unix seconds) and X-Webhook-Signature-V2, the
+            hex HMAC-SHA256 of "<timestamp>.<body>" under
+            notifications.hermes_webhook_secret. The delivery id is also sent as
+            X-Request-ID, Hermes's duplicate key. A 2xx answer whose status is ignored
+            or duplicate is reported as failed.
         status:
           type: string
           enum: [configured, incomplete, not_configured, delivered, failed]

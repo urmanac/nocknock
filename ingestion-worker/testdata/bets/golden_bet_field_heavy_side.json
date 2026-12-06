@@ -426,7 +426,7 @@
           }
         ],
         "card": "bet_field",
-        "id": "bet_field:fell:NOCK:80",
+        "id": "bet_field:fell:NOCK:70",
         "kind": "bet_field",
         "links": [
           {
@@ -439,7 +439,7 @@
           "bets_left_out": "0",
           "block": "66137888",
           "direction": "fell",
-          "level_pct": "80",
+          "level_pct": "70",
           "levels_crossed": "3",
           "nock_pct": "69.9",
           "nock_usd": "27.46",
@@ -449,12 +449,12 @@
           "weth_pct": "30.1",
           "weth_usd": "11.80"
         },
-        "push": "Bet field fell back below 80% NOCK: now 69.9% NOCK ($27.46 NOCK, $11.80 WETH) at block 66137888; it was 100.0% at block 66104889. 3 levels crossed: 80%, 75% and 70% NOCK.",
+        "push": "Bet field fell back below 70% NOCK: now 69.9% NOCK ($27.46 NOCK, $11.80 WETH) at block 66137888; it was 100.0% at block 66104889. 3 levels crossed: 80%, 75% and 70% NOCK.",
         "source": "derived_metrics.bet_suggestion.heavy_side",
-        "text": "Bet field fell back below 80% NOCK: now 69.9% NOCK ($27.46 NOCK, $11.80 WETH) at block 66137888; it was 100.0% at block 66104889. 3 levels crossed: 80%, 75% and 70% NOCK. Bets holding NOCK: #6509593 $27.46 NOCK of $39.26.",
+        "text": "Bet field fell back below 70% NOCK: now 69.9% NOCK ($27.46 NOCK, $11.80 WETH) at block 66137888; it was 100.0% at block 66104889. 3 levels crossed: 80%, 75% and 70% NOCK. Bets holding NOCK: #6509593 $27.46 NOCK of $39.26.",
         "tier": "top",
         "title": "BET FIELD",
-        "what_changed": "The bet field's NOCK share fell back below 80% since the previous snapshot.",
+        "what_changed": "The bet field's NOCK share fell back below 70% since the previous snapshot.",
         "would_sign": null
       },
       "heavy_side": {
@@ -465,7 +465,7 @@
         "crossing": {
           "count": 3,
           "direction": "fell",
-          "level_pct": "80",
+          "level_pct": "70",
           "levels_crossed": [
             {
               "direction": "fell",
@@ -484,7 +484,7 @@
             }
           ],
           "now_pct": "69.9",
-          "push": "Bet field fell back below 80% NOCK: now 69.9% NOCK ($27.46 NOCK, $11.80 WETH) at block 66137888; it was 100.0% at block 66104889. 3 levels crossed: 80%, 75% and 70% NOCK.",
+          "push": "Bet field fell back below 70% NOCK: now 69.9% NOCK ($27.46 NOCK, $11.80 WETH) at block 66137888; it was 100.0% at block 66104889. 3 levels crossed: 80%, 75% and 70% NOCK.",
           "side": "NOCK",
           "was_pct": "100.0"
         },
@@ -521,7 +521,7 @@
         "setting_key": "operator_profile.nock_bets.heavy_side_levels_pct",
         "statement": "A measurement of the bet field at the bet pool's price. NockNock states the split and, when it crosses one of your levels between two snapshots, the level and the direction, once. It builds no transaction and does not say what to do.",
         "status": "crossed",
-        "text": "Bet field fell back below 80% NOCK: now 69.9% NOCK ($27.46 NOCK, $11.80 WETH) at block 66137888; it was 100.0% at block 66104889. 3 levels crossed: 80%, 75% and 70% NOCK. Bets holding NOCK: #6509593 $27.46 NOCK of $39.26.",
+        "text": "Bet field fell back below 70% NOCK: now 69.9% NOCK ($27.46 NOCK, $11.80 WETH) at block 66137888; it was 100.0% at block 66104889. 3 levels crossed: 80%, 75% and 70% NOCK. Bets holding NOCK: #6509593 $27.46 NOCK of $39.26.",
         "total_usd": "39.26",
         "weth_pct": "30.1",
         "weth_usd": "11.80"

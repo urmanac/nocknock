@@ -15,6 +15,37 @@ pub(crate) const PUSHOVER_MESSAGE_LIMIT: usize = 1024;
 /// Telegram's limit is 4096 UTF-16 units; the margin covers characters that take two.
 pub(crate) const TELEGRAM_MESSAGE_LIMIT: usize = 4000;
 
+/// The `event_type` of every post to Hermes (#192), which a Hermes route can filter on.
+pub(crate) const HERMES_EVENT_TYPE: &str = "nocknock";
+
+/// Hermes Agent's generic V2 webhook signature (#192): the lowercase hex HMAC-SHA256 of
+/// `<timestamp>.<raw body>` under the route's secret, sent as `X-Webhook-Signature-V2`
+/// with the timestamp (Unix seconds) as `X-Webhook-Timestamp`. Hermes rejects a
+/// timestamp more than 300 s from its own clock, and the body-only V1 scheme. Pure.
+pub(crate) fn hermes_signature(secret: &str, timestamp: i64, body: &[u8]) -> String {
+    use hmac::{Hmac, Mac};
+    let mut mac = <Hmac<Sha256> as Mac>::new_from_slice(secret.as_bytes()).expect("HMAC takes a key of any length");
+    mac.update(timestamp.to_string().as_bytes());
+    mac.update(b".");
+    mac.update(body);
+    hex::encode(mac.finalize().into_bytes())
+}
+
+/// The JSON body posted to Hermes, as the bytes that are signed and sent. Pure.
+/// `delivery_id` is also sent as `X-Request-ID`, the header Hermes keys its one-hour
+/// duplicate cache on, so each message needs its own.
+pub(crate) fn hermes_body(text: &str, delivery_id: &str, cockpit_url: Option<&str>) -> Vec<u8> {
+    let mut body = json!({
+        "event_type": HERMES_EVENT_TYPE,
+        "delivery_id": delivery_id,
+        "text": fit_message(text, TELEGRAM_MESSAGE_LIMIT),
+    });
+    if let Some(url) = cockpit_url.map(str::trim).filter(|u| !u.is_empty()) {
+        body["cockpit_url"] = json!(url);
+    }
+    serde_json::to_vec(&body).expect("a JSON value serializes")
+}
+
 /// Shorten `text` to at most `limit` characters. Pure. The cut is marked with "…", and a
 /// last line that is the cockpit link ("→ …") is kept whole, since the full text is one
 /// tap away there. A short test message fitting a provider's limit says nothing about a
@@ -51,7 +82,7 @@ pub(crate) fn pushover_user_key(cfg: &NotificationConfig) -> Option<(&'static st
         .or_else(|| configured(&cfg.pushover_user_key).map(|v| ("pushover_user_key", v)))
 }
 
-/// Which channels the config enables. Pure. Always reports all three, in a fixed order,
+/// Which channels the config enables. Pure. Always reports all four, in a fixed order,
 /// so "nothing is configured" is stated rather than shown as an empty list. A channel
 /// with only half of its pair set is `incomplete` and names the missing key: before #89
 /// it was skipped without a word.
@@ -89,6 +120,11 @@ pub(crate) fn channel_readiness(cfg: &NotificationConfig) -> Vec<ChannelReport> 
         } else {
             report("webhook", "not_configured", "notifications.webhook_url is not set".to_string())
         },
+        pair(
+            "hermes",
+            ("hermes_webhook_url", configured(&cfg.hermes_webhook_url).is_some()),
+            ("hermes_webhook_secret", configured(&cfg.hermes_webhook_secret).is_some()),
+        ),
     ]
 }
 
@@ -100,6 +136,8 @@ pub(crate) fn notification_secrets(cfg: &NotificationConfig) -> Vec<String> {
         &cfg.pushover_user,
         &cfg.pushover_user_key,
         &cfg.webhook_url,
+        &cfg.hermes_webhook_url,
+        &cfg.hermes_webhook_secret,
     ]
     .into_iter()
     .filter_map(configured)
@@ -121,7 +159,8 @@ pub(crate) fn redact_secrets(text: &str, secrets: &[String]) -> String {
 
 /// What a provider said when it refused a message. Pure. Telegram answers
 /// `{"ok":false,"error_code":401,"description":"Unauthorized"}` and Pushover
-/// `{"status":0,"errors":["application token is invalid"]}`; a webhook's body is
+/// `{"status":0,"errors":["application token is invalid"]}`; Hermes answers in a few
+/// words (`Unknown route`, `Delivery failed`) or a JSON `error`. A webhook's body is
 /// arbitrary, so only its status is reported.
 pub(crate) fn provider_error_detail(channel: &str, http_status: u16, body: &str) -> String {
     let parsed: Option<serde_json::Value> = serde_json::from_str(body).ok();
@@ -137,14 +176,42 @@ pub(crate) fn provider_error_detail(channel: &str, http_status: u16, body: &str)
             .and_then(|e| e.as_array())
             .map(|errs| errs.iter().filter_map(|e| e.as_str()).collect::<Vec<_>>().join("; "))
             .filter(|s| !s.is_empty()),
+        "hermes" => parsed
+            .as_ref()
+            .and_then(|v| ["error", "message", "detail", "reason"].iter().find_map(|k| v.get(*k).and_then(|d| d.as_str()).map(str::to_string)))
+            .or_else(|| {
+                let plain = body.trim();
+                (parsed.is_none() && !plain.is_empty()).then(|| plain.to_string())
+            }),
         _ => None,
     };
-    match said {
+    let mut detail = match said {
         Some(s) => {
             let s: String = s.chars().take(200).collect();
             format!("HTTP {}: {}", http_status, s)
         }
         None => format!("HTTP {}", http_status),
+    };
+    // Hermes answers a bad signature exactly as an unknown route, so route names cannot be
+    // probed; say both.
+    if channel == "hermes" && http_status == 404 {
+        detail.push_str(" (Hermes gives this for an unknown route and for a signature it rejects: check the route name in hermes_webhook_url, hermes_webhook_secret, the route's signature: generic, and that the two clocks agree within 300 s)");
+    }
+    detail
+}
+
+/// What Hermes's 2xx answer means. Pure. A direct-delivery route answers
+/// `{"status": "delivered", …}`; `ignored` (a route filter or script dropped it) is not a
+/// delivery, and `duplicate` means the delivery id was seen within the hour.
+pub(crate) fn hermes_accepted(http_status: u16, body: &str) -> (&'static str, String) {
+    let said = serde_json::from_str::<serde_json::Value>(body)
+        .ok()
+        .and_then(|v| v.get("status").and_then(|s| s.as_str()).map(str::to_string));
+    match said.as_deref() {
+        Some("ignored") => ("failed", format!("HTTP {http_status}: Hermes ignored it (a route filter or script); nothing was delivered")),
+        Some("duplicate") => ("failed", format!("HTTP {http_status}: Hermes saw this delivery id within the hour and did not deliver it again")),
+        Some(s) => ("delivered", format!("accepted by Hermes (HTTP {http_status}, {})", s.chars().take(40).collect::<String>())),
+        None => ("delivered", format!("accepted by Hermes (HTTP {http_status})")),
     }
 }
 
@@ -174,6 +241,7 @@ fn provider_name(channel: &str) -> &'static str {
     match channel {
         "telegram" => "Telegram",
         "pushover" => "Pushover",
+        "hermes" => "Hermes",
         _ => "the webhook",
     }
 }
@@ -189,6 +257,8 @@ pub(crate) async fn deliver_notifications(
 ) -> Vec<ChannelReport> {
     let secrets = notification_secrets(cfg);
     let mut reports = channel_readiness(cfg);
+    // One id per message: Hermes drops a post whose id it saw within the hour.
+    let delivery_id = format!("nocknock-{}", Uuid::now_v7());
     for report in reports.iter_mut().filter(|r| r.status == "configured") {
         let request = match report.channel.as_str() {
             "telegram" => {
@@ -203,6 +273,17 @@ pub(crate) async fn deliver_notifications(
                 http.post(&endpoints.pushover_url)
                     .json(&json!({ "token": token, "user": user, "message": fit_message(text, PUSHOVER_MESSAGE_LIMIT) }))
             }
+            "hermes" => {
+                let body = hermes_body(text, &delivery_id, configured(&cfg.cockpit_url));
+                let timestamp = Utc::now().timestamp();
+                let signature = hermes_signature(configured(&cfg.hermes_webhook_secret).unwrap_or_default(), timestamp, &body);
+                http.post(configured(&cfg.hermes_webhook_url).unwrap_or_default())
+                    .header(reqwest::header::CONTENT_TYPE, "application/json")
+                    .header("X-Webhook-Timestamp", timestamp.to_string())
+                    .header("X-Webhook-Signature-V2", signature)
+                    .header("X-Request-ID", delivery_id.as_str())
+                    .body(body)
+            }
             _ => http
                 .post(configured(&cfg.webhook_url).unwrap_or_default())
                 .json(&json!({ "text": text })),
@@ -214,7 +295,10 @@ pub(crate) async fn deliver_notifications(
         let (status, detail) = match outcome {
             Ok(resp) => {
                 let code = resp.status();
-                if code.is_success() {
+                if code.is_success() && report.channel == "hermes" {
+                    let body = resp.text().await.unwrap_or_default();
+                    hermes_accepted(code.as_u16(), &body)
+                } else if code.is_success() {
                     ("delivered", format!("accepted by {} (HTTP {})", provider_name(&report.channel), code.as_u16()))
                 } else {
                     let body = resp.text().await.unwrap_or_default();
@@ -583,7 +667,7 @@ pub(crate) async fn run_notification_test(
         return json!({
             "sent": false,
             "any_configured": false,
-            "message": "No notification channel is configured, so nothing was sent. Add a notifications block to config.yaml (Telegram, Pushover or a webhook) and redeploy.",
+            "message": "No notification channel is configured, so nothing was sent. Add a notifications block to config.yaml (Telegram, Pushover, a webhook or Hermes) and redeploy.",
             "channels": readiness,
         });
     }

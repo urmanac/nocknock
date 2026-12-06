@@ -154,9 +154,17 @@ pub(crate) fn crossings(was: (f64, f64), now: (f64, f64), levels: &[f64]) -> Vec
     out
 }
 
-/// The crossing an event names: the highest level crossed; at a tie, the one risen past.
+/// The crossing an event names. The highest level crossed (at a tie, the one risen past)
+/// decides the side and the direction. A rise names that highest level; a fall names the
+/// lowest level that side fell below, which is the level the share now sits under:
+/// 100% to 69.9% NOCK "fell back below 70% NOCK", not 80%. Pure.
 pub(crate) fn named_crossing(c: &[Crossing]) -> Option<&Crossing> {
-    c.iter().max_by(|a, b| a.level.partial_cmp(&b.level).unwrap_or(std::cmp::Ordering::Equal).then(a.rose.cmp(&b.rose)))
+    let by_level = |a: &&Crossing, b: &&Crossing| a.level.partial_cmp(&b.level).unwrap_or(std::cmp::Ordering::Equal);
+    let top = c.iter().max_by(|a, b| by_level(a, b).then(a.rose.cmp(&b.rose)))?;
+    if top.rose {
+        return Some(top);
+    }
+    c.iter().filter(|x| x.side == top.side && !x.rose).min_by(by_level)
 }
 
 /// "60%, 65% and 70%".

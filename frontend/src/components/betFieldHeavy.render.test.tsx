@@ -114,7 +114,7 @@ describe('a crossing: a top-of-page event for one cycle', () => {
       'Bet field rose past 65% NOCK: now 66.6% NOCK ($118.79 NOCK, $59.50 WETH) at block 65543889; it was 40.1% at block 65110994. 2 levels crossed: 60% and 65% NOCK.',
     );
     expect(heavyState('2026-12-04 19:09 to 20:59').event!.push).toBe(
-      'Bet field fell back below 80% NOCK: now 69.9% NOCK ($27.46 NOCK, $11.80 WETH) at block 66137888; it was 100.0% at block 66104889. 3 levels crossed: 80%, 75% and 70% NOCK.',
+      'Bet field fell back below 70% NOCK: now 69.9% NOCK ($27.46 NOCK, $11.80 WETH) at block 66137888; it was 100.0% at block 66104889. 3 levels crossed: 80%, 75% and 70% NOCK.',
     );
   });
 
