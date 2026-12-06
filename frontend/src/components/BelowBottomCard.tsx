@@ -42,6 +42,11 @@ export function BelowBottomCard({ belowBottom }: { belowBottom?: BelowBottom | n
           .
         </div>
       )}
+      {b.double?.status === 'reserve_invalid' && (
+        <div data-testid="below-bottom-reserve-invalid" style={{ color: '#f59e0b' }}>
+          LP tranches: {b.double.text}
+        </div>
+      )}
       {buy && line && (
         <div>
           <strong style={{ color: '#f0f6fc' }}>{line}</strong>

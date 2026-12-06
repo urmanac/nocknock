@@ -184,8 +184,10 @@ pub(crate) struct DoubleCtx<'a> {
     pub(crate) floor: f64,
     /// Wallet USDC less the liquid floor (cash target, tax reserve, plan remainder).
     pub(crate) usdc_free: f64,
-    /// The standing reserve, when set and valid.
-    pub(crate) reserve_usdc: Option<f64>,
+    /// The NOCK the usual rule tolerates below the floor (named when the usual stands).
+    pub(crate) floor_tolerance_nock: f64,
+    /// The #162 standing reserve as read this cycle.
+    pub(crate) reserve: &'a StandingReserve,
 }
 
 /// The sum of one token's legs over a list of suggestions. Pure.
@@ -200,6 +202,12 @@ pub(crate) fn leg_sum(sgs: &[LpSuggestion], sym: &str) -> f64 {
 
 pub(crate) fn add_usd_sum(sgs: &[LpSuggestion]) -> f64 {
     sgs.iter().filter_map(|s| s.add_usd.parse::<f64>().ok()).sum()
+}
+
+/// The double's and the buy's words for an invalid standing reserve, as the dry-powder
+/// sentence names it. Pure.
+pub(crate) fn reserve_invalid_text() -> String {
+    format!("Not sized: {}. The doubled LP tranches and the buy wait until the reserve is valid; an invalid reserve is never read as no reserve.", RESERVE_INVALID_NOTE)
 }
 
 fn double_shell(status: &str, multiplier: f64, text: String) -> BelowBottomDouble {
@@ -225,6 +233,11 @@ pub(crate) fn double_rebuild(
         bb.double = Some(double_shell("not_below", mult, format!("NOCK is at or above the ${bottom} ladder bottom: the usual LP tranche suggestion stands.")));
         return (usual, usual_excluded);
     }
+    // An invalid reserve is never read as "no reserve": nothing is sized (#162's rule).
+    if *ctx.reserve == StandingReserve::Invalid {
+        bb.double = Some(double_shell("reserve_invalid", mult, reserve_invalid_text()));
+        return (usual, usual_excluded);
+    }
     if ctx.nock_lp_usd >= LP_EMPTY_USD {
         bb.double = Some(double_shell(
             "lp_not_empty",
@@ -237,20 +250,20 @@ pub(crate) fn double_rebuild(
         bb.double = Some(double_shell("nothing_eligible", mult, "No tracked range is eligible for a deposit, so there is nothing to double.".to_string()));
         return (usual, usual_excluded);
     }
-    let usual_nock = leg_sum(&usual, "NOCK");
-    let usual_usdc = leg_sum(&usual, "USDC");
     let usual_total = add_usd_sum(&usual);
-    let nock_above_floor = if ctx.floor > 0.0 { ctx.wallet_nock - ctx.floor } else { ctx.wallet_nock };
+    let nock_above_floor = (if ctx.floor > 0.0 { ctx.wallet_nock - ctx.floor } else { ctx.wallet_nock }).max(0.0);
     let released = bb.reserve_released;
-    let reserve = ctx.reserve_usdc.unwrap_or(0.0);
-    let usdc_available = if released { ctx.usdc_free } else { ctx.usdc_free - reserve };
-    // Never below what the usual suggestion already takes: the double adds to it.
-    let funds = RebuildFunds {
-        nock: nock_above_floor.max(usual_nock),
-        floor_tolerance_nock: 0.0,
-        floor_set: ctx.floor > 0.0,
-        usdc: usdc_available.max(usual_usdc),
-    };
+    // The #162 reserve's own headroom (stable = wallet USDC + NOCK LP USDC + ladder USDC,
+    // less the reserve) bounds the USDC unless the reserve is released below the bottom.
+    let headroom = if released { None } else { ctx.reserve.headroom().map(|h| h.max(0.0)) };
+    let usdc_available = match headroom {
+        Some(h) => ctx.usdc_free.min(h),
+        None => ctx.usdc_free,
+    }
+    .max(0.0);
+    // The double's own funds: NOCK strictly above the floor (never the tolerance band) and
+    // the USDC above. It is never padded up to the usual suggestion's amounts.
+    let funds = RebuildFunds { nock: nock_above_floor, floor_tolerance_nock: 0.0, floor_set: ctx.floor > 0.0, usdc: usdc_available };
     let target = mult * ctx.lp_target_usd;
     let (dbl, dbl_ex) = lp_rebuild_suggestions(ctx.raw, target, funds);
     const UNBOUND: f64 = 1e18;
@@ -260,49 +273,71 @@ pub(crate) fn double_rebuild(
     let nock_binds = total_with(RebuildFunds { usdc: UNBOUND, ..funds }) < full - 0.01;
     let dbl_total = add_usd_sum(&dbl);
     let applied = dbl_total > usual_total + 0.005;
-    let k = if usual_total > 0.0 { if applied { dbl_total / usual_total } else { 1.0 } } else { 1.0 };
+    let k = if usual_total > 0.0 && applied { dbl_total / usual_total } else { 1.0 };
     let limited_by = match (usdc_binds, nock_binds) {
         (true, true) => Some("usdc_and_nock"),
         (true, false) => Some("usdc"),
         (false, true) => Some("nock"),
         _ => None,
     };
+    let limit_words = |l: &str| match l {
+        "usdc" => "USDC",
+        "nock" => "NOCK above the floor",
+        _ => "USDC and NOCK above the floor",
+    };
     let label = match limited_by {
         None => format!("×{} of the usual", multiple_text(k)),
-        Some(l) => format!(
-            "×{}: limited by {}",
-            multiple_text(k),
-            match l {
-                "usdc" => "USDC",
-                "nock" => "NOCK above the floor",
-                _ => "USDC and NOCK above the floor",
-            }
-        ),
+        Some(l) => format!("×{}: limited by {}", multiple_text(k), limit_words(l)),
     };
     let (sgs, ex) = if applied { (dbl, dbl_ex) } else { (usual, usual_excluded) };
     let in_nock = leg_sum(&sgs, "NOCK");
     let in_usdc = leg_sum(&sgs, "USDC");
     let total = add_usd_sum(&sgs);
+    let reserve_amount = ctx.reserve.amount();
     let usdc_words = if released {
-        format!("${:.2} of wallet USDC above the liquid floor (the standing reserve may fund it below the bottom, as set)", usdc_available.max(0.0))
-    } else if ctx.reserve_usdc.is_some() {
-        format!("${:.2} of wallet USDC above the liquid floor and the ${:.2} reserve (reserve_funds_below_bottom is false)", usdc_available.max(0.0), reserve)
+        format!("${:.2} of wallet USDC above the liquid floor (the standing reserve may fund it below the bottom, as set)", usdc_available)
+    } else if let (Some(h), Some(r)) = (headroom, reserve_amount) {
+        let why = if bb.below && cfg.reserve_funds_below_bottom == Some(false) { " (reserve_funds_below_bottom is false)" } else { "" };
+        format!(
+            "${:.2}: wallet USDC above the liquid floor (${:.2}), at most the ${:.2} the stable balance holds above the ${:.2} reserve{why}",
+            usdc_available,
+            ctx.usdc_free.max(0.0),
+            h,
+            r
+        )
     } else {
-        format!("${:.2} of wallet USDC above the liquid floor", usdc_available.max(0.0))
+        format!("${:.2} of wallet USDC above the liquid floor", usdc_available)
     };
     let floor_words = if ctx.floor > 0.0 {
-        format!("the {:.0} NOCK strictly above the {:.0} floor (no tolerance band)", nock_above_floor.max(0.0), ctx.floor)
+        format!("the {:.0} NOCK strictly above the {:.0} floor (no tolerance band)", nock_above_floor, ctx.floor)
     } else {
-        format!("the wallet's {:.0} NOCK (no floor is set)", nock_above_floor.max(0.0))
+        format!("the wallet's {:.0} NOCK (no floor is set)", nock_above_floor)
     };
-    let lead = if applied {
-        format!("{label}: ${:.2} of deposits instead of the usual ${:.2}", total, usual_total)
+    let text = if applied {
+        format!(
+            "{label}: ${:.2} of deposits instead of the usual ${:.2}, while NOCK is below the ${bottom} ladder bottom and NOCK LP holds nothing. NOCK comes only from {floor_words}; USDC from {usdc_words}. {LP_SELLS_USDC_NOTE}",
+            total, usual_total
+        )
     } else {
-        format!("{label}: the funds allow no more than the usual ${:.2}", usual_total)
+        // The usual suggestion stands, sized by the usual rule: say where its funds come from.
+        let usual_nock_words = if ctx.floor > 0.0 {
+            format!(
+                "the NOCK above the {:.0} floor plus the {:.0} NOCK tolerated band (the usual rule)",
+                ctx.floor, ctx.floor_tolerance_nock
+            )
+        } else {
+            "the wallet's NOCK (no floor is set)".to_string()
+        };
+        let why = match limited_by {
+            Some(l) => format!(" Doubled from {floor_words} and {usdc_words}, the deposits would come to ${:.2}, no more than the usual: limited by {}.", dbl_total, limit_words(l)),
+            None => format!(" Doubled, the deposits would come to ${:.2}, no more than the usual.", dbl_total),
+        };
+        format!(
+            "{label}: the usual ${:.2} of deposits stands, while NOCK is below the ${bottom} ladder bottom and NOCK LP holds nothing. Its NOCK comes from {usual_nock_words}; its USDC from ${:.2} of wallet USDC above the liquid floor.{why} {LP_SELLS_USDC_NOTE}",
+            usual_total,
+            ctx.usdc_free.max(0.0)
+        )
     };
-    let text = format!(
-        "{lead}, while NOCK is below the ${bottom} ladder bottom and NOCK LP holds nothing. NOCK comes only from {floor_words}; USDC from {usdc_words}. {LP_SELLS_USDC_NOTE}"
-    );
     bb.double = Some(BelowBottomDouble {
         status: if applied { "applied" } else { "usual_kept" }.to_string(),
         multiplier: multiple_text(mult),
@@ -453,7 +488,7 @@ pub(crate) fn saved_usdc_ranges(raw: &RawOnChainData, suggestions: &[LpSuggestio
 
 /// The buy with the USDC saved by waiting (#198): only below the bottom, only with the
 /// double sized (applied, or the usual kept). Pure.
-pub(crate) fn buy_from_double(bb: &mut BelowBottom, raw: &RawOnChainData, suggestions: &[LpSuggestion], spot: f64) {
+pub(crate) fn buy_from_double(bb: &mut BelowBottom, raw: &RawOnChainData, suggestions: &[LpSuggestion], spot: f64, usdc_free: f64, reserve: &StandingReserve) {
     if !rule_on(bb, "buy") || !bb.below {
         return;
     }
@@ -463,16 +498,32 @@ pub(crate) fn buy_from_double(bb: &mut BelowBottom, raw: &RawOnChainData, sugges
     let saved: f64 = ranges.iter().filter_map(|r| r.saved_usdc.as_deref()).filter_map(|v| v.parse::<f64>().ok()).sum::<f64>().max(0.0);
     let at_b: f64 = ranges.iter().filter_map(|r| r.usdc_at_bottom.as_deref()).filter_map(|v| v.parse::<f64>().ok()).sum();
     let at_s: f64 = ranges.iter().filter_map(|r| r.usdc_at_spot.as_deref()).filter_map(|v| v.parse::<f64>().ok()).sum();
-    let avail = d.usdc_available.as_deref().and_then(|v| v.parse::<f64>().ok()).unwrap_or(0.0);
     let in_usdc = d.usdc_in_tranches.as_deref().and_then(|v| v.parse::<f64>().ok()).unwrap_or(0.0);
-    let left = (avail - in_usdc).max(0.0);
+    // Wallet USDC above the liquid floor that the deposits leave, and, unless the reserve is
+    // released below the bottom, no more than the #162 reserve's headroom (depositing into
+    // NOCK LP leaves the stable balance, and so the headroom, unchanged).
+    let after_deposits = (usdc_free - in_usdc).max(0.0);
+    let left = if bb.reserve_released {
+        after_deposits
+    } else {
+        match reserve.headroom() {
+            Some(h) => after_deposits.min(h.max(0.0)),
+            None => after_deposits,
+        }
+    };
     let buy = saved.min(left);
     let nock = if spot > 0.0 { buy / spot } else { 0.0 };
     let status = if saved < 0.005 { "nothing_saved" } else if left < 0.005 { "no_usdc_left" } else { "stated" };
     let limited_by = (buy + 0.005 < saved).then(|| "usdc_left".to_string());
     let unmeasured = ranges.iter().filter(|r| r.saved_usdc.is_none()).count();
     let unmeasured_note = if unmeasured > 0 { format!(" {unmeasured} deposit(s) could not be measured; their notes say why.") } else { String::new() };
-    let reserve_words = if bb.reserve_released { "the USDC left after the deposits, the standing reserve included below the bottom, as set" } else { "the USDC left after the deposits" };
+    let reserve_words = if bb.reserve_released {
+        "the USDC left after the deposits, the standing reserve included below the bottom, as set"
+    } else if reserve.headroom().is_some() {
+        "the USDC left after the deposits, at most the stable balance's headroom above the standing reserve"
+    } else {
+        "the USDC left after the deposits"
+    };
     let text = match status {
         "stated" => format!(
             "Waiting for this price saved ${:.2}: the same deposits (same ranges, same NOCK) would need ${:.2} of USDC at the ${:.6} bottom and need ${:.2} at ${:.6}. The rule: buy NOCK with the USDC saved, ${:.2}{}, about {:.0} NOCK at spot. A statement of the rule; NockNock signs nothing.{}",
@@ -561,22 +612,34 @@ pub(crate) fn alert_next(
     if below {
         match (prev, prev_episode) {
             (Some(p), Some(ep)) => {
-                a.episode_started_at = Some(ep);
-                a.below_since = if p.active { p.below_since.clone().or_else(|| Some(now_s.clone())) } else { Some(now_s.clone()) };
-                let prev_low = p.low_usd.as_deref().and_then(|v| v.parse::<f64>().ok());
-                match prev_low {
-                    Some(l) if l <= spot => {
-                        a.low_usd = p.low_usd.clone();
-                        a.low_at = p.low_at.clone();
+                // The same episode: never pushed again, gap or not.
+                a.episode_started_at = Some(ep.clone());
+                if continuous {
+                    a.below_since = if p.active { p.below_since.clone().or_else(|| Some(now_s.clone())) } else { Some(now_s.clone()) };
+                    a.observed_since = p.observed_since.clone().or_else(|| Some(ep.clone()));
+                    let prev_low = p.low_usd.as_deref().and_then(|v| v.parse::<f64>().ok());
+                    match prev_low {
+                        Some(l) if l <= spot => {
+                            a.low_usd = p.low_usd.clone();
+                            a.low_at = p.low_at.clone();
+                        }
+                        _ => {
+                            a.low_usd = Some(format!("{:.6}", spot));
+                            a.low_at = Some(now_s.clone());
+                        }
                     }
-                    _ => {
-                        a.low_usd = Some(format!("{:.6}", spot));
-                        a.low_at = Some(now_s.clone());
-                    }
+                } else {
+                    // A gap the worker cannot vouch for: the stretch and the low are counted
+                    // again from now, never stated across reads it did not make.
+                    a.below_since = Some(now_s.clone());
+                    a.observed_since = Some(now_s.clone());
+                    a.low_usd = Some(format!("{:.6}", spot));
+                    a.low_at = Some(now_s.clone());
                 }
             }
             _ => {
                 a.episode_started_at = Some(now_s.clone());
+                a.observed_since = Some(now_s.clone());
                 a.below_since = Some(now_s.clone());
                 a.low_usd = Some(format!("{:.6}", spot));
                 a.low_at = Some(now_s.clone());
@@ -586,8 +649,9 @@ pub(crate) fn alert_next(
         let since = parse_t(a.below_since.as_deref()).unwrap_or(now);
         let h = (now - since).num_seconds().max(0) as f64 / 3600.0;
         a.hours_below = Some(format!("{:.1}", h));
+        let low_words = low_words(&a);
         a.text = format!(
-            "NOCK ${:.6} is below your ${:.6} ladder bottom, for {:.1} h (since {}). Lowest since crossing: ${} ({}).",
+            "NOCK ${:.6} is below your ${:.6} ladder bottom, for {:.1} h (since {}). {low_words}: ${} ({}).",
             spot,
             bottom,
             h,
@@ -613,6 +677,7 @@ pub(crate) fn alert_next(
                     multiple_text_hours(rearm_hours)
                 );
             } else {
+                a.observed_since = p.observed_since.clone().or_else(|| Some(ep.clone()));
                 a.episode_started_at = Some(ep);
                 a.low_usd = p.low_usd.clone();
                 a.low_at = p.low_at.clone();
@@ -620,10 +685,11 @@ pub(crate) fn alert_next(
                 a.rearms_at = Some(rearm_at.to_rfc3339());
                 a.armed = false;
                 a.text = format!(
-                    "NOCK ${:.6} is back at or above your ${:.6} ladder bottom since {}. Lowest since crossing: ${}. The alert re-arms at {} if it stays there ({} h).",
+                    "NOCK ${:.6} is back at or above your ${:.6} ladder bottom since {}. {}: ${}. The alert re-arms at {} if it stays there ({} h).",
                     spot,
                     bottom,
                     utc(above_since),
+                    low_words(&a),
                     a.low_usd.clone().unwrap_or_default(),
                     utc(rearm_at),
                     multiple_text_hours(rearm_hours)
@@ -636,6 +702,17 @@ pub(crate) fn alert_next(
         }
     }
     a
+}
+
+/// "Lowest since crossing", or, after a gap in the worker's reads, the time the low is
+/// counted from. Pure.
+fn low_words(a: &BelowBottomAlert) -> String {
+    match (&a.observed_since, &a.episode_started_at) {
+        (Some(o), Some(ep)) if o != ep => {
+            format!("Lowest read since {} (the worker's reads had a gap before it)", parse_t(Some(o)).map(utc).unwrap_or_default())
+        }
+        _ => "Lowest since crossing".to_string(),
+    }
 }
 
 fn multiple_text_hours(h: f64) -> String {
@@ -796,10 +873,11 @@ pub(crate) fn signals_from_closes(closes: &[HourClose], s: &SignalSettings) -> B
         out.line = format!("Signals: not measured ({}).", out.reason.clone().unwrap_or_default());
         return out;
     }
-    // Lows: the latest hour at the lowest close.
+    // Lows: dated to the EARLIEST hour at the lowest close. A price that sits at its low for
+    // hours made no new low after the first of them.
     let low_of = |v: &[(DateTime<Utc>, f64)]| {
         let m = v.iter().map(|x| x.1).fold(f64::INFINITY, f64::min);
-        let h = v.iter().filter(|x| x.1 == m).map(|x| x.0).max().unwrap_or(last);
+        let h = v.iter().filter(|x| x.1 == m).map(|x| x.0).min().unwrap_or(last);
         (h, m)
     };
     let (n_low_h, n_low) = low_of(&nk);
@@ -823,17 +901,28 @@ pub(crate) fn signals_from_closes(closes: &[HourClose], s: &SignalSettings) -> B
     out.eth_high_since_low_usd = Some(format!("{:.2}", e_high));
     out.eth_rebound_pct = Some(format!("{:.1}", rebound));
     out.eth_fade_pct = Some(format!("{:.1}", fade));
-    let knife = (since_low as f64) < s.knife_new_low_hours;
+    // Falling knife: the most recent NOCK close that was a new low (strictly below every
+    // close in the lookback_hours before it) is under knife_new_low_hours old.
+    let last_new_low = last_new_low_hour(closes, last, s);
+    let new_low_age = last_new_low.map(|h| (last - h).num_hours());
+    out.nock_last_new_low_hour = last_new_low.map(|h| h.to_rfc3339());
+    let knife = matches!(new_low_age, Some(a) if (a as f64) < s.knife_new_low_hours);
     let no_new_low = since_low as f64 >= s.bottom_no_new_low_hours;
     let rebounded = rebound >= s.min_rebound_pct;
     let near_high = fade <= s.max_fade_pct;
     let near_low = above_pct <= s.nock_max_above_low_pct;
     out.falling_knife = knife;
     out.bottom_may_be_in = no_new_low && rebounded && near_high && near_low;
-    let knife_text = format!(
-        "falling knife (NOCK's {lb} h low is {since_low} h old; within {} h)",
-        multiple_text(s.knife_new_low_hours)
-    );
+    let knife_text = match new_low_age {
+        Some(a) => format!(
+            "falling knife (NOCK's last new {lb} h low close was {a} h ago; within {} h counts)",
+            multiple_text(s.knife_new_low_hours)
+        ),
+        None => format!(
+            "falling knife (no NOCK close in the last {} h was below every close of the {lb} h before it)",
+            multiple_text(s.knife_new_low_hours)
+        ),
+    };
     let bottom_text = format!(
         "a bottom may be in (NOCK no new low for {} h or more, ETH {}% or more off its low and within {}% of its high since, NOCK at most {}% above its low)",
         multiple_text(s.bottom_no_new_low_hours),
@@ -859,6 +948,23 @@ pub(crate) fn signals_from_closes(closes: &[HourClose], s: &SignalSettings) -> B
         if out.not_observed.is_empty() { "none".to_string() } else { titles(&out.not_observed) },
     );
     out
+}
+
+/// The hour of the most recent NOCK close, within `knife_new_low_hours` of `last`, that is
+/// strictly below every NOCK close in the `lookback_hours` before it (at least one such
+/// close is needed to call it new). Pure.
+pub(crate) fn last_new_low_hour(closes: &[HourClose], last: DateTime<Utc>, s: &SignalSettings) -> Option<DateTime<Utc>> {
+    let secs = |h: f64| chrono::Duration::seconds((h * 3600.0).round() as i64);
+    let nk: Vec<(DateTime<Utc>, f64)> = closes.iter().filter(|c| c.hour <= last).filter_map(|c| c.nock.map(|v| (c.hour, v))).collect();
+    let knife_from = last - secs(s.knife_new_low_hours);
+    nk.iter()
+        .rev()
+        .filter(|(h, _)| *h > knife_from)
+        .find(|(h, v)| {
+            let before: Vec<f64> = nk.iter().filter(|(b, _)| *b < *h && *b >= *h - secs(s.lookback_hours)).map(|x| x.1).collect();
+            !before.is_empty() && before.iter().all(|b| v < b)
+        })
+        .map(|(h, _)| *h)
 }
 
 /// USD per NOCK from a stored price-source pool (`sqrt_price_x96` hex, decimals and the
@@ -936,25 +1042,28 @@ pub(crate) async fn signals_for_cycle(db: &PgPool, profile: &OperatorProfile, no
     let ok = SIGNAL_NEEDS.iter().all(|n| setting_state(profile, cfg, n) == (true, true));
     let s = SignalSettings::from_config(cfg).filter(|_| ok)?;
     let this_hour = hour_start(now);
+    let window = s.lookback_hours + s.knife_new_low_hours;
     let cached = {
         let slot = SIGNALS_CACHE.lock().unwrap_or_else(|p| p.into_inner());
         slot.as_ref().map(|c| (c.hour, c.lookback_hours, c.computed_at, c.closes.clone()))
     };
     let (closes, computed_at, carried_note) = match cached {
-        Some((h, lb, at, closes)) if signals_cache_fresh(h, lb, now, s.lookback_hours) => (closes, at, None),
+        Some((h, lb, at, closes)) if signals_cache_fresh(h, lb, now, window) => (closes, at, None),
         stale => {
-            let since = this_hour - chrono::Duration::seconds((s.lookback_hours * 3600.0).round() as i64);
+            // The knife looks back lookback_hours from each of the last knife_new_low_hours
+            // closes, so the window is both.
+            let since = this_hour - chrono::Duration::seconds((window * 3600.0).round() as i64);
             match fetch_price_rows(db, since, this_hour).await {
                 Ok(rows) => {
                     let closes = hourly_closes(&rows, this_hour);
                     *SIGNALS_CACHE.lock().unwrap_or_else(|p| p.into_inner()) =
-                        Some(SignalsCache { hour: this_hour, lookback_hours: s.lookback_hours, computed_at: now, closes: closes.clone() });
+                        Some(SignalsCache { hour: this_hour, lookback_hours: window, computed_at: now, closes: closes.clone() });
                     (closes, now, None)
                 }
                 Err(e) => {
                     tracing::warn!("below_bottom signals history query failed (non-fatal): {e}");
                     match stale {
-                        Some((_, lb, at, closes)) if lb == s.lookback_hours => (closes, at, Some("the stored history could not be read this cycle; the last hourly closes read are used")),
+                        Some((_, lb, at, closes)) if lb == window => (closes, at, Some("the stored history could not be read this cycle; the last hourly closes read are used")),
                         _ => {
                             return Some(BelowBottomSignals {
                                 status: "unavailable".to_string(),

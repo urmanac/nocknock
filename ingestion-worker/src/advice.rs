@@ -481,7 +481,8 @@ pub(crate) fn compute_derived_metrics_with_fills(raw: &RawOnChainData, prev_hwm:
                     wallet_nock,
                     floor,
                     usdc_free: wallet_usdc - liquid_floor,
-                    reserve_usdc: reserve.amount(),
+                    floor_tolerance_nock,
+                    reserve: &reserve,
                 };
                 double_rebuild(bb, cfg, &ctx, suggestions, excluded)
             }
@@ -504,7 +505,7 @@ pub(crate) fn compute_derived_metrics_with_fills(raw: &RawOnChainData, prev_hwm:
     if let (Some(bb), Some(cfg)) = (below_bottom.as_mut(), profile.below_bottom.as_ref()) {
         double_not_sized(bb, cfg, &lp_rebuild.status);
         // The buy with the USDC saved by waiting (#198), from the deposits just sized.
-        buy_from_double(bb, raw, &lp_rebuild.suggestions, spot_price);
+        buy_from_double(bb, raw, &lp_rebuild.suggestions, spot_price, wallet_usdc - liquid_floor, &reserve);
     }
 
     // Dynamic Shot Advice Engine (v0.5.1). Every figure comes from config or the chain;

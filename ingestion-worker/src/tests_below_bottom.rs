@@ -362,8 +362,10 @@ fn test_the_double_is_limited_by_usdc_by_nock_above_the_floor_and_by_both() {
 
 #[test]
 fn test_the_reserve_funds_the_double_only_below_the_bottom() {
-    // reserve_funds_below_bottom: false keeps the $950 reserve out of the double: $954.13
-    // free less $950 leaves less than the usual already takes, so the usual stands.
+    // reserve_funds_below_bottom: false keeps the $950 reserve out of the double. What the
+    // double may use is the #162 reserve's own headroom: stable $1115.03 (wallet USDC, NOCK
+    // LP empty, no ladder) less $950 = $165.03, the dashboard's dry powder. The doubled
+    // deposits on $165.03 come to less than the usual, so the usual stands.
     let mut cfg = operator_below_bottom();
     cfg.reserve_funds_below_bottom = Some(false);
     let raw = real_raw();
@@ -372,9 +374,20 @@ fn test_the_reserve_funds_the_double_only_below_the_bottom() {
     assert!(!bb.reserve_released && bb.reserve_available_usdc.is_none());
     let d = bb.double.as_ref().unwrap();
     assert_eq!(d.status, "usual_kept");
-    assert_eq!(d.usdc_available.as_deref(), Some("4.13"));
-    assert_eq!(d.label.as_deref(), Some("×1: limited by USDC"));
+    assert_eq!(d.usdc_available.as_deref(), Some("165.03"));
+    assert_eq!(d.usdc_available, m.global_status.dry_powder_usdc);
+    assert_eq!(d.label.as_deref(), Some("×1: limited by USDC"), "USDC really binds: $165.03 against the $524 the double takes");
     assert_eq!(usd_sum(&m), 643.60);
+    // The text is true for the deposits actually suggested: the usual, with its own funds.
+    assert!(d.text.contains("the usual $643.60 of deposits stands"), "{}", d.text);
+    assert!(d.text.contains("Its NOCK comes from the NOCK above the 100000 floor plus the 10000 NOCK tolerated band (the usual rule); its USDC from $954.13 of wallet USDC above the liquid floor."), "{}", d.text);
+    assert!(d.text.contains("at most the $165.03 the stable balance holds above the $950.00 reserve (reserve_funds_below_bottom is false)"), "{}", d.text);
+    // The buy is capped by that headroom too: the usual deposits leave $954.13 − their USDC
+    // in the wallet, but no more than $165.03 above the reserve.
+    let buy = bb.buy.as_ref().unwrap();
+    let in_usdc = num(d.usdc_in_tranches.as_deref().unwrap());
+    assert_eq!(buy.usdc_left_after_tranches, format!("{:.2}", (954.13 - in_usdc).min(165.03)));
+    assert!(num(&buy.buy_usdc) <= 165.03);
     // Above the bottom nothing changes: a $0.009 bottom puts the same spot above it.
     let mut above = operator_profile(Some(operator_below_bottom()));
     above.ladder_bottom_usd = Some(0.009);
@@ -564,15 +577,25 @@ fn test_a_restart_neither_repeats_nor_swallows_the_push() {
         data: first,
     };
     let stored: SnapshotEnvelope = serde_json::from_str(&serde_json::to_string(&env).unwrap()).unwrap();
-    let after_restart = snapshot_with(real_raw(), &p, "2026-12-06T09:00:00Z", Some(&stored));
-    assert_eq!(below_bottom_push(stored.data.derived_metrics.below_bottom.as_ref(), after_restart.derived_metrics.below_bottom.as_ref()), None);
-    let a = after_restart.derived_metrics.below_bottom.as_ref().unwrap().alert.as_ref().unwrap();
+    // A restart inside the schedule (30 minutes later): the stretch carries on.
+    let soon = snapshot_with(real_raw(), &p, "2026-12-06T06:20:06Z", Some(&stored));
+    assert_eq!(below_bottom_push(stored.data.derived_metrics.below_bottom.as_ref(), soon.derived_metrics.below_bottom.as_ref()), None);
+    let a = soon.derived_metrics.below_bottom.as_ref().unwrap().alert.as_ref().unwrap();
     assert_eq!(a.below_since.as_deref(), Some("2026-12-06T05:50:06+00:00"));
+    assert_eq!(a.hours_below.as_deref(), Some("0.5"));
     // The top event carries the stretch's start as its since.
-    let e = events_of(&after_restart).into_iter().find(|e| e["id"] == "below_bottom").unwrap();
+    let e = events_of(&soon).into_iter().find(|e| e["id"] == "below_bottom").unwrap();
     assert_eq!(e["tier"], "top");
     assert_eq!(e["since"], "2026-12-06T05:50:06+00:00");
     assert_eq!(e["card"], "accumulation_plan");
+    // A restart after a gap past the schedule (3 h): still the same episode, never pushed
+    // again, but the stretch and the low are counted from the first read after the gap.
+    let after_restart = snapshot_with(real_raw(), &p, "2026-12-06T09:00:00Z", Some(&stored));
+    assert_eq!(below_bottom_push(stored.data.derived_metrics.below_bottom.as_ref(), after_restart.derived_metrics.below_bottom.as_ref()), None);
+    let a = after_restart.derived_metrics.below_bottom.as_ref().unwrap().alert.as_ref().unwrap();
+    assert_eq!(a.episode_started_at.as_deref(), Some("2026-12-06T05:50:06+00:00"));
+    assert_eq!(a.below_since.as_deref(), Some("2026-12-06T09:00:00+00:00"));
+    assert!(a.text.contains("Lowest read since 2026-12-06 09:00 UTC (the worker's reads had a gap before it)"), "{}", a.text);
     // The directive is unchanged by the alert.
     assert_eq!(after_restart.derived_metrics.global_status.shot_advice_action, metrics(&real_raw(), &operator_profile(None)).global_status.shot_advice_action);
 }
@@ -735,17 +758,20 @@ fn test_a_bottom_may_be_in_fires_about_06z_on_12_06_and_not_on_the_12_05_wick() 
     let s = signals_at(&rows, first);
     assert_eq!(s.through_hour.as_deref(), Some("2026-12-06T05:00:00+00:00"));
     assert_eq!(s.nock_low_usd.as_deref(), Some("0.008962"));
-    assert_eq!(s.nock_hours_since_low, Some(10));
+    // Dated to the first hour at the low (18Z on 12-05), not the last hour NOCK sat there.
+    assert_eq!(s.nock_low_hour.as_deref(), Some("2026-12-05T18:00:00+00:00"));
+    assert_eq!(s.nock_hours_since_low, Some(11));
+    assert_eq!(s.nock_last_new_low_hour.as_deref(), Some("2026-12-05T18:00:00+00:00"));
     assert_eq!(s.eth_low_usd.as_deref(), Some("1278.49"));
     assert_eq!(s.eth_rebound_pct.as_deref(), Some("8.3"));
     assert_eq!(s.eth_fade_pct.as_deref(), Some("0.9"));
     assert_eq!(s.nock_pct_above_low.as_deref(), Some("7.1"));
-    assert!(s.falling_knife, "the low is 10 h old, within 12 h");
+    assert!(s.falling_knife, "the last new-low close (18Z) is 11 h old, within 12 h");
     // The card's wording: measured numbers, observed and not, a description, no forecast.
     let s = signals_at(&rows, at("2026-12-06T08:30:00Z"));
     assert_eq!(
         s.line,
-        "NOCK $0.009412: no new low for 12 h, 5.0% above it; ETH +9.6% off its 72 h low and within 0.0% of its high since (hourly closes through 2026-12-06 07:00 UTC). Observed: a bottom may be in. Not observed: falling knife."
+        "NOCK $0.009412: no new low for 13 h, 5.0% above it; ETH +9.6% off its 72 h low and within 0.0% of its high since (hourly closes through 2026-12-06 07:00 UTC). Observed: a bottom may be in. Not observed: falling knife."
     );
     assert!(s.note.contains("never change an amount or the directive"));
     // At the low itself: a falling knife, no bottom.
@@ -807,7 +833,7 @@ fn test_golden_below_bottom_text() {
     assert!(text.contains("  LP tranches: ×2 of the usual: $1287.22 of deposits instead of the usual $643.60"), "{text}");
     assert!(text.contains("  Buy with the USDC saved: Waiting for this price saved $"), "{text}");
     assert!(text.contains("(mint_math)") && text.contains("(full_range_ratio)"), "{text}");
-    assert!(text.contains("  Signals: NOCK $0.009598: no new low for 10 h"), "{text}");
+    assert!(text.contains("  Signals: NOCK $0.009598: no new low for 11 h"), "{text}");
     // Nothing without the block.
     let none = serde_json::to_value(&snapshot_with(real_raw(), &operator_profile(None), "2026-12-06T05:50:06Z", None)).unwrap();
     assert_eq!(below_bottom_lines(&none), "");
@@ -890,4 +916,206 @@ async fn test_below_bottom_price_sql_against_a_scratch_database() {
     assert_eq!(rows[2], PriceRow { at: at("2099-01-01T03:30:00Z"), nock: None, eth: None });
     // The window's upper end is open.
     assert!(before_first.is_empty());
+}
+
+// ============================================================
+// Review fixes (#198 second pass)
+// ============================================================
+
+/// The real wallet plus one tracked ladder rung below the price on the v4 pool (all USDC):
+/// a made-up rung, the real wallet otherwise, to have ladder USDC in the reserve's stable.
+fn raw_with_ladder(wallet_usdc: &str) -> RawOnChainData {
+    let mut raw = raw_2026_12_06("187264.2333", wallet_usdc);
+    let mut rung = empty_position("uniswap-v4:base:9990001", "uniswap-v4", 9990001, V4_POOL, V4_SQRT, 276734, 280000, 282000, 300, false);
+    rung.liquidity = 2_000_000_000_000_000;
+    rung.in_range = false;
+    let rung = crate::tests_gas_lp::with_amounts(rung);
+    assert!(rung.amount0 > 1.0 && rung.amount1 == 0.0, "all USDC below the price: {} {}", rung.amount0, rung.amount1);
+    raw.pool_liquidity.insert(rung.position_id.clone(), "126883127189598363".to_string());
+    raw.ladders.insert(rung.position_id.clone(), crate::tests_ladder_track::tag("ladder-deep", Some("deep"), None));
+    raw.positions.push(rung);
+    raw
+}
+
+#[test]
+fn test_the_double_uses_the_reserve_headroom_counting_ladder_usdc() {
+    // Not released (reserve_funds_below_bottom: false): the double may use the #162
+    // reserve's headroom, whose stable balance counts the ladder's USDC, and never more
+    // than the wallet USDC above the liquid floor. It equals the dashboard's dry powder.
+    let mut cfg = operator_below_bottom();
+    cfg.reserve_funds_below_bottom = Some(false);
+    let raw = raw_with_ladder("900");
+    let ladder_usdc = raw.positions.last().unwrap().amount0;
+    let m = metrics(&raw, &operator_profile(Some(cfg)));
+    assert_eq!(m.global_status.reserve_ladder_usdc.as_deref(), Some(format!("{:.2}", ladder_usdc).as_str()));
+    let d = m.below_bottom.as_ref().unwrap().double.clone().unwrap();
+    assert_eq!(d.usdc_available, m.global_status.dry_powder_usdc, "{}", d.text);
+    // 900 + the ladder's USDC − 950 of headroom: the ladder USDC is what makes it positive.
+    let headroom = 900.0 + ladder_usdc - 950.0;
+    assert!(headroom > 0.0);
+    assert!((num(d.usdc_available.as_deref().unwrap()) - headroom).abs() < 0.011, "{:?} vs {headroom}", d.usdc_available);
+    // Released below the bottom: the reserve no longer bounds it.
+    let m = metrics(&raw, &operator_profile(Some(operator_below_bottom())));
+    let bb = m.below_bottom.as_ref().unwrap();
+    assert!(bb.reserve_released);
+    let d = bb.double.as_ref().unwrap();
+    assert!(num(d.usdc_available.as_deref().unwrap()) > headroom + 100.0, "{:?}", d.usdc_available);
+}
+
+#[test]
+fn test_the_label_says_limited_by_usdc_only_when_usdc_binds() {
+    // The NOCK-short wallet (140000, not 187264) with plenty of USDC: NOCK binds, USDC does not.
+    let m = metrics(&raw_2026_12_06("140000", "1115.0346"), &operator_profile(Some(operator_below_bottom())));
+    let d = m.below_bottom.unwrap().double.unwrap();
+    assert_eq!(d.limited_by.as_deref(), Some("nock"));
+    assert!(!d.label.as_deref().unwrap().contains("USDC"), "{:?}", d.label);
+    // The unlimited real wallet names no limit at all.
+    let d = metrics(&real_raw(), &operator_profile(Some(operator_below_bottom()))).below_bottom.unwrap().double.unwrap();
+    assert_eq!(d.limited_by, None);
+    assert_eq!(d.label.as_deref(), Some("×2 of the usual"));
+}
+
+#[test]
+fn test_the_double_never_reaches_into_the_tolerance_band() {
+    // 103000 NOCK (not the real 187264): 3000 above the 100000 floor, inside the 10000 the
+    // usual rule tolerates. The usual takes NOCK from the band; the double may use only the
+    // 3000, which sizes less than the usual, so the usual stands and says where its NOCK is from.
+    let raw = raw_2026_12_06("103000", "1115.0346");
+    let usual = metrics(&raw, &operator_profile(None));
+    let usual_nock = leg_sum(&usual.lp_rebuild.suggestions, "NOCK");
+    assert!(usual_nock > 3000.0, "the usual uses the band: {usual_nock}");
+    let m = metrics(&raw, &operator_profile(Some(operator_below_bottom())));
+    let d = m.below_bottom.as_ref().unwrap().double.clone().unwrap();
+    assert_eq!(d.status, "usual_kept");
+    assert_eq!(d.nock_above_floor.as_deref(), Some("3000"));
+    assert_eq!(m.lp_rebuild.suggestions, usual.lp_rebuild.suggestions);
+    assert!(d.text.contains("Its NOCK comes from the NOCK above the 100000 floor plus the 10000 NOCK tolerated band (the usual rule)"), "{}", d.text);
+    assert!(d.text.contains("Doubled from the 3000 NOCK strictly above the 100000 floor (no tolerance band)"), "{}", d.text);
+    assert!(d.label.as_deref().unwrap().starts_with("×1: limited by"), "{:?}", d.label);
+    // An applied double never puts in more NOCK than sits above the floor.
+    let m = metrics(&raw_2026_12_06("140000", "1115.0346"), &operator_profile(Some(operator_below_bottom())));
+    let d = m.below_bottom.unwrap().double.unwrap();
+    assert_eq!(d.status, "applied");
+    assert!(leg_sum(&m.lp_rebuild.suggestions, "NOCK") <= 40000.5);
+}
+
+#[test]
+fn test_an_invalid_reserve_sizes_neither_the_double_nor_the_buy() {
+    let mut p = operator_profile(Some(operator_below_bottom()));
+    p.cash_reserve_usdc = Some(-5.0);
+    let raw = real_raw();
+    let m = metrics(&raw, &p);
+    let bb = m.below_bottom.as_ref().unwrap();
+    assert!(!bb.reserve_released);
+    let d = bb.double.as_ref().unwrap();
+    assert_eq!(d.status, "reserve_invalid");
+    assert!(d.text.contains(RESERVE_INVALID_NOTE), "{}", d.text);
+    assert!(bb.buy.is_none());
+    // The dry-powder sentence names it the same way, and nothing was doubled.
+    assert!(m.global_status.shot_advice_details.contains(RESERVE_INVALID_NOTE));
+    let mut usual_p = p.clone();
+    usual_p.below_bottom = None;
+    assert_eq!(m.lp_rebuild.suggestions, metrics(&raw, &usual_p).lp_rebuild.suggestions);
+}
+
+#[test]
+fn test_a_long_gap_while_below_neither_repeats_the_push_nor_claims_the_stretch() {
+    // The stored episode with every row from 12-05 20:00Z to 12-06 04:00Z left out: the
+    // worker read nothing for 8 h while NOCK stayed below the bottom.
+    let cycles: Vec<(DateTime<Utc>, f64)> = episode_cycles()
+        .into_iter()
+        .filter(|(t, _)| *t < at("2026-12-05T20:00:00Z") || *t >= at("2026-12-06T04:00:00Z"))
+        .filter(|(t, _)| *t < at("2026-12-06T06:00:00Z"))
+        .collect();
+    let after_gap = cycles.iter().find(|(t, _)| *t >= at("2026-12-06T04:00:00Z")).unwrap().0;
+    let (last, pushes) = run_alert(None, &cycles, 7200);
+    assert_eq!(pushes.len(), 1, "{pushes:?}");
+    assert_eq!(pushes[0].0, at("2026-12-05T18:07:54.544058Z"));
+    let a = last.unwrap().alert.unwrap();
+    assert!(a.active);
+    assert_eq!(a.episode_started_at.as_deref(), Some(at("2026-12-05T18:07:54.544058Z").to_rfc3339().as_str()));
+    // The stretch and the low restart at the first read after the gap.
+    assert_eq!(a.below_since.as_deref(), Some(after_gap.to_rfc3339().as_str()));
+    assert_eq!(a.observed_since.as_deref(), Some(after_gap.to_rfc3339().as_str()));
+    let low_after: f64 = cycles.iter().filter(|(t, _)| *t >= after_gap).map(|c| c.1).fold(f64::INFINITY, f64::min);
+    assert_eq!(a.low_usd.as_deref(), Some(format!("{:.6}", low_after).as_str()));
+    assert_ne!(a.low_usd.as_deref(), Some("0.008962"), "the pre-gap low is not stated across the gap");
+    assert!(a.text.contains("(the worker's reads had a gap before it)"), "{}", a.text);
+    // Without the gap the stretch is the whole episode.
+    let whole: Vec<(DateTime<Utc>, f64)> = episode_cycles().into_iter().filter(|(t, _)| *t < at("2026-12-06T06:00:00Z")).collect();
+    let a = run_alert(None, &whole, 7200).0.unwrap().alert.unwrap();
+    assert_eq!(a.below_since, a.episode_started_at);
+    assert!(a.text.contains("Lowest since crossing: $0.008962"), "{}", a.text);
+}
+
+fn close(h: &str, nock: f64, eth: f64) -> HourClose {
+    HourClose { hour: at(h), nock: Some(nock), eth: Some(eth) }
+}
+
+#[test]
+fn test_a_price_flat_at_its_low_dates_the_low_to_its_first_hour() {
+    // Made-up closes: NOCK falls to 0.0090 at 02Z and sits there through 09Z; ETH sits at
+    // its 1300 low from 01Z to 03Z, then rises.
+    let mut c = vec![close("2026-12-06T00:00:00Z", 0.0100, 1350.0), close("2026-12-06T01:00:00Z", 0.0095, 1300.0)];
+    for h in 2..=9 {
+        let eth = if h <= 3 { 1300.0 } else { 1300.0 + 10.0 * h as f64 };
+        c.push(close(&format!("2026-12-06T{h:02}:00:00Z"), 0.0090, eth));
+    }
+    let s = SignalSettings { lookback_hours: 72.0, knife_new_low_hours: 12.0, bottom_no_new_low_hours: 6.0, min_rebound_pct: 5.0, max_fade_pct: 3.0, nock_max_above_low_pct: 10.0 };
+    let out = signals_from_closes(&c, &s);
+    assert_eq!(out.nock_low_hour.as_deref(), Some("2026-12-06T02:00:00+00:00"));
+    assert_eq!(out.nock_hours_since_low, Some(7));
+    assert_eq!(out.eth_low_hour.as_deref(), Some("2026-12-06T01:00:00+00:00"));
+    // The flat hours are not new lows: the last new-low close is 02Z, 7 h old.
+    assert_eq!(out.nock_last_new_low_hour.as_deref(), Some("2026-12-06T02:00:00+00:00"));
+    assert!(out.falling_knife);
+    let s6 = SignalSettings { knife_new_low_hours: 6.0, ..s };
+    assert!(!signals_from_closes(&c, &s6).falling_knife, "7 h is not under 6 h");
+}
+
+#[test]
+fn test_a_new_low_is_strictly_below_every_close_of_the_lookback_before_it() {
+    let s = SignalSettings { lookback_hours: 4.0, knife_new_low_hours: 3.0, bottom_no_new_low_hours: 6.0, min_rebound_pct: 5.0, max_fade_pct: 3.0, nock_max_above_low_pct: 10.0 };
+    // 05Z is below every close of the 4 h before it (01Z..04Z), though not below 00Z's.
+    let c = vec![
+        close("2026-12-06T00:00:00Z", 0.0080, 1300.0),
+        close("2026-12-06T01:00:00Z", 0.0100, 1300.0),
+        close("2026-12-06T02:00:00Z", 0.0099, 1300.0),
+        close("2026-12-06T03:00:00Z", 0.0098, 1300.0),
+        close("2026-12-06T04:00:00Z", 0.0097, 1300.0),
+        close("2026-12-06T05:00:00Z", 0.0096, 1300.0),
+        close("2026-12-06T06:00:00Z", 0.0096, 1300.0),
+        close("2026-12-06T07:00:00Z", 0.0097, 1300.0),
+    ];
+    assert_eq!(last_new_low_hour(&c, at("2026-12-06T07:00:00Z"), &s), Some(at("2026-12-06T05:00:00Z")));
+    // 06Z equals 05Z: not strictly below, not a new low.
+    assert_eq!(last_new_low_hour(&c[..7], at("2026-12-06T06:00:00Z"), &s), Some(at("2026-12-06T05:00:00Z")));
+    // At 09Z the 05Z new low is 4 h old: outside the 3 h knife window, nothing newer.
+    let mut later = c.clone();
+    later.push(close("2026-12-06T08:00:00Z", 0.0098, 1300.0));
+    later.push(close("2026-12-06T09:00:00Z", 0.0099, 1300.0));
+    assert_eq!(last_new_low_hour(&later, at("2026-12-06T09:00:00Z"), &s), None);
+    assert!(!signals_from_closes(&later, &s).falling_knife);
+    // The first close has nothing before it: never called new.
+    assert_eq!(last_new_low_hour(&c[..1], at("2026-12-06T00:00:00Z"), &s), None);
+}
+
+#[test]
+fn test_the_knife_on_the_stored_prices() {
+    let rows = price_rows();
+    // 12-05 05Z-11Z: the "must not fire" window still has no bottom signal. The knife there
+    // follows the stored closes: the last new 72 h low close before 12-05 12Z, if any.
+    for h in 5..=11 {
+        let s = signals_at(&rows, at(&format!("2026-12-05T{h:02}:30:00Z")));
+        assert!(!s.bottom_may_be_in, "12-05 {h:02}Z: {}", s.line);
+        assert_eq!(s.falling_knife, s.nock_last_new_low_hour.is_some(), "{}", s.line);
+    }
+    // 12-05 19Z (through 18Z): 18Z's 0.008962 is a new low, this hour.
+    let s = signals_at(&rows, at("2026-12-05T19:30:00Z"));
+    assert_eq!(s.nock_last_new_low_hour.as_deref(), Some("2026-12-05T18:00:00+00:00"));
+    assert!(s.falling_knife);
+    // 12-06 07Z (through 06Z): 12 h after 18Z, the knife is off; no close since was a new low.
+    let s = signals_at(&rows, at("2026-12-06T07:30:00Z"));
+    assert_eq!(s.nock_last_new_low_hour, None);
+    assert!(!s.falling_knife);
 }

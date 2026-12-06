@@ -62,6 +62,7 @@
             "hours_below": "0.0",
             "low_at": "2026-12-06T05:50:06+00:00",
             "low_usd": "0.009598",
+            "observed_since": "2026-12-06T05:50:06+00:00",
             "rearm_hours_above": "24",
             "rearms_at": null,
             "spot_usd": "0.009598",
@@ -173,18 +174,19 @@
             "eth_low_usd": "1278.49",
             "eth_rebound_pct": "8.3",
             "falling_knife": true,
-            "line": "NOCK $0.009598: no new low for 10 h, 7.1% above it; ETH +8.3% off its 72 h low and within 0.9% of its high since (hourly closes through 2026-12-06 05:00 UTC). Observed: falling knife; a bottom may be in. Not observed: none.",
+            "line": "NOCK $0.009598: no new low for 11 h, 7.1% above it; ETH +8.3% off its 72 h low and within 0.9% of its high since (hourly closes through 2026-12-06 05:00 UTC). Observed: falling knife; a bottom may be in. Not observed: none.",
             "lookback_hours": "72",
             "nock_close_usd": "0.009598",
             "nock_closes": 72,
-            "nock_hours_since_low": 10,
-            "nock_low_hour": "2026-12-05T19:00:00+00:00",
+            "nock_hours_since_low": 11,
+            "nock_last_new_low_hour": "2026-12-05T18:00:00+00:00",
+            "nock_low_hour": "2026-12-05T18:00:00+00:00",
             "nock_low_usd": "0.008962",
             "nock_pct_above_low": "7.1",
             "not_observed": [],
             "note": "Descriptive only, on hourly closes (the last stored reading of each completed UTC hour): these signals never change an amount or the directive, and they are not a forecast.",
             "observed": [
-              "falling knife (NOCK's 72 h low is 10 h old; within 12 h)",
+              "falling knife (NOCK's last new 72 h low close was 11 h ago; within 12 h counts)",
               "a bottom may be in (NOCK no new low for 6 h or more, ETH 5% or more off its low and within 3% of its high since, NOCK at most 10% above its low)"
             ],
             "reason": null,
@@ -772,6 +774,6 @@
         }
       ]
     },
-    "text": "• Below the ladder bottom: ACTIVE. NOCK $0.009598 is below your $0.010000 ladder bottom, for 0.0 h (since 2026-12-06 05:50 UTC). Lowest since crossing: $0.009598 (2026-12-06 05:50 UTC). Standing reserve $950.00: $950.00 of it is available, released below the bottom, as set.\n  LP tranches: ×2 of the usual: $1287.22 of deposits instead of the usual $643.60, while NOCK is below the $0.010000 ladder bottom and NOCK LP holds nothing. NOCK comes only from the 87264 NOCK strictly above the 100000 floor (no tolerance band); USDC from $954.13 of wallet USDC above the liquid floor (the standing reserve may fund it below the bottom, as set). In-range USDC/NOCK LP sells its USDC for NOCK as the price keeps falling: USDC the reserve counts inside a range is spent that way automatically, without a further directive.\n  Buy with the USDC saved: Waiting for this price saved $47.52: the same deposits (same ranges, same NOCK) would need $571.61 of USDC at the $0.010000 bottom and need $524.09 at $0.009598. The rule: buy NOCK with the USDC saved, $47.52, about 4951 NOCK at spot. A statement of the rule; NockNock signs nothing.\n    v4 USDC/NOCK 3.00% #3163450: 45609 NOCK needs $232.59 USDC at the bottom, $205.86 at spot: $26.73 saved (mint_math).\n    Aero USDC/NOCK 0.30% (full range): 33902 NOCK needs $339.02 USDC at the bottom, $318.23 at spot: $20.79 saved (full_range_ratio).\n    Venue: No venue was quoted for this buy: NockNock quotes venues only for a due plan tranche.\n  Signals: NOCK $0.009598: no new low for 10 h, 7.1% above it; ETH +8.3% off its 72 h low and within 0.9% of its high since (hourly closes through 2026-12-06 05:00 UTC). Observed: falling knife; a bottom may be in. Not observed: none. Descriptive only, on hourly closes (the last stored reading of each completed UTC hour): these signals never change an amount or the directive, and they are not a forecast.\n"
+    "text": "• Below the ladder bottom: ACTIVE. NOCK $0.009598 is below your $0.010000 ladder bottom, for 0.0 h (since 2026-12-06 05:50 UTC). Lowest since crossing: $0.009598 (2026-12-06 05:50 UTC). Standing reserve $950.00: $950.00 of it is available, released below the bottom, as set.\n  LP tranches: ×2 of the usual: $1287.22 of deposits instead of the usual $643.60, while NOCK is below the $0.010000 ladder bottom and NOCK LP holds nothing. NOCK comes only from the 87264 NOCK strictly above the 100000 floor (no tolerance band); USDC from $954.13 of wallet USDC above the liquid floor (the standing reserve may fund it below the bottom, as set). In-range USDC/NOCK LP sells its USDC for NOCK as the price keeps falling: USDC the reserve counts inside a range is spent that way automatically, without a further directive.\n  Buy with the USDC saved: Waiting for this price saved $47.52: the same deposits (same ranges, same NOCK) would need $571.61 of USDC at the $0.010000 bottom and need $524.09 at $0.009598. The rule: buy NOCK with the USDC saved, $47.52, about 4951 NOCK at spot. A statement of the rule; NockNock signs nothing.\n    v4 USDC/NOCK 3.00% #3163450: 45609 NOCK needs $232.59 USDC at the bottom, $205.86 at spot: $26.73 saved (mint_math).\n    Aero USDC/NOCK 0.30% (full range): 33902 NOCK needs $339.02 USDC at the bottom, $318.23 at spot: $20.79 saved (full_range_ratio).\n    Venue: No venue was quoted for this buy: NockNock quotes venues only for a due plan tranche.\n  Signals: NOCK $0.009598: no new low for 11 h, 7.1% above it; ETH +8.3% off its 72 h low and within 0.9% of its high since (hourly closes through 2026-12-06 05:00 UTC). Observed: falling knife; a bottom may be in. Not observed: none. Descriptive only, on hourly closes (the last stored reading of each completed UTC hour): these signals never change an amount or the directive, and they are not a forecast.\n"
   }
 }

@@ -1915,7 +1915,12 @@ struct BelowBottomAlert {
     hours_below: Option<String>,
     /// The crossing that opened the episode: pushed once. Null once the alert re-armed.
     episode_started_at: Option<String>,
-    /// The lowest spot read by a cycle since that crossing, `{:.6}`, and when.
+    /// Since when the worker's reads are unbroken in this episode: the crossing, or the
+    /// first cycle after a gap it cannot vouch for. The low and the stretch below are
+    /// measured from it, never across the gap.
+    #[serde(default)]
+    observed_since: Option<String>,
+    /// The lowest spot read by a cycle since `observed_since`, `{:.6}`, and when.
     low_usd: Option<String>,
     low_at: Option<String>,
     /// While the episode is open and spot is at or above the bottom: since when, without a
@@ -2013,6 +2018,10 @@ struct BelowBottomSignals {
     nock_low_usd: Option<String>,
     nock_low_hour: Option<String>,
     nock_hours_since_low: Option<i64>,
+    /// The most recent NOCK close within `knife_new_low_hours` that was strictly below every
+    /// close of the `lookback_hours` before it; null when none was.
+    #[serde(default)]
+    nock_last_new_low_hour: Option<String>,
     nock_pct_above_low: Option<String>,
     eth_close_usd: Option<String>,
     eth_low_usd: Option<String>,

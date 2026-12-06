@@ -21,9 +21,24 @@ describe('BelowBottomCard', () => {
     expect(t).toContain('Buy NOCK with the USDC saved: $47.52, about 4951 NOCK at $0.009598.');
     expect(t).toContain('Saved by waiting: $47.52.');
     expect(t).toContain('A statement of the rule; NockNock signs nothing.');
-    expect(t).toContain('Signals: NOCK $0.009598: no new low for 10 h');
+    expect(t).toContain('Signals: NOCK $0.009598: no new low for 11 h');
     expect(t).toContain('never change an amount or the directive');
     expect(t).not.toContain('Signals: Signals:');
+  });
+
+  it('says why nothing is sized when the standing reserve is invalid', () => {
+    const invalid: BelowBottom = structuredClone(BELOW_BOTTOM_2026_12_06);
+    invalid.double = {
+      ...invalid.double!,
+      status: 'reserve_invalid',
+      label: null,
+      text: 'Not sized: operator_profile.cash_reserve_usdc must be zero or positive. The doubled LP tranches and the buy wait until the reserve is valid; an invalid reserve is never read as no reserve.',
+    };
+    invalid.buy = null;
+    const t = text(renderToStaticMarkup(<BelowBottomCard belowBottom={invalid} />));
+    expect(t).toContain('LP tranches: Not sized: operator_profile.cash_reserve_usdc must be zero or positive.');
+    expect(t).not.toContain('×2');
+    expect(t).not.toContain('Buy NOCK with the USDC saved');
   });
 
   it('renders nothing without the block, and names a missing setting', () => {

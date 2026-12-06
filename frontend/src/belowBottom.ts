@@ -26,6 +26,9 @@ export interface BelowBottomAlert {
   below_since: string | null;
   hours_below: string | null;
   episode_started_at: string | null;
+  /** Since when the worker's reads are unbroken in this episode: the low and the stretch
+   *  below are measured from it, never across a gap. */
+  observed_since?: string | null;
   low_usd: string | null;
   low_at: string | null;
   above_since: string | null;
@@ -36,7 +39,7 @@ export interface BelowBottomAlert {
 }
 
 export interface BelowBottomDouble {
-  status: 'applied' | 'usual_kept' | 'not_below' | 'lp_not_empty' | 'not_under_target' | 'no_positions' | 'nothing_eligible' | string;
+  status: 'applied' | 'usual_kept' | 'not_below' | 'lp_not_empty' | 'not_under_target' | 'no_positions' | 'nothing_eligible' | 'reserve_invalid' | string;
   multiplier: string;
   applied_multiple: string | null;
   limited_by: 'usdc' | 'nock' | 'usdc_and_nock' | string | null;
@@ -82,6 +85,9 @@ export interface BelowBottomSignals {
   computed_at: string | null;
   through_hour: string | null;
   lookback_hours: string;
+  /** The most recent NOCK close within knife_new_low_hours that was strictly below every
+   *  close of the lookback_hours before it; null when none was. */
+  nock_last_new_low_hour?: string | null;
   falling_knife: boolean;
   bottom_may_be_in: boolean;
   observed: string[];
