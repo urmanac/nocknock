@@ -369,6 +369,104 @@ paths:
         '503':
           description: NO_SNAPSHOT. No snapshot yet, so it is not known whether a tranche is due.
 
+  /exit/quotes/latest:
+    get:
+      tags: [Execution]
+      summary: The exit quotes the worker holds, from memory
+      operationId: latestExitQuotes
+      description: |
+        The exit preview's quotes (snapshot 2.13.0): what selling the wallet's NOCK for
+        USDC returns on each place at one block, as a signed-in viewer last read it. It
+        makes no RPC call and quotes nothing. The quotes live in the worker's memory only:
+        not in the database, a history row, a snapshot or the state hash, and they are
+        gone on a restart. Before any read since the worker started the answer is a 200
+        with `status: not_read`. What is held is the last read that reached a block: an
+        attempt that failed before it quoted anything does not replace it (with no such
+        read held, the failed attempt is what is held, so this answer says why there are
+        no quotes). The body states the read's age on the worker's clock (`age_seconds`).
+        Answered with `Cache-Control: no-store`.
+      responses:
+        '200':
+          description: The held read, or `not_read`
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExitQuotes'
+
+  /exit/quotes/refresh:
+    post:
+      tags: [Execution]
+      summary: Read the exit quotes at the latest block, for a signed-in viewer
+      operationId: refreshExitQuotes
+      description: |
+        Reads, at one block, what the wallet's NOCK returns in USDC on each of the nine
+        routes of the exit table (the seven buy routes reversed, the Aerodrome v2 volatile
+        USDC/NOCK pool asked with its own `getAmountOut`, and the second Uniswap v4
+        USDC/NOCK pool), and which place returns more. The places are three: Aero (the
+        four routes the Aero app's quoter answers), Uniswap (four routes), and the
+        Aerodrome v2 pool, which is its own place because the Aero app's quoter does not
+        price it. Takes no body and no parameter: the amounts are the NOCK the wallet
+        holds at that block and, while a floor is set and that amount is smaller, the NOCK
+        above the floor (the wallet's NOCK at the block plus the positions' NOCK in the
+        snapshot, less the floor, rounded down to a whole NOCK). It never signs, builds or
+        sends anything, and the answer holds no calldata, no minimum-out and no tolerance.
+        It is never part of an ingestion cycle and never called by an MCP tool.
+
+        What one read asks of the RPC endpoint. Every request is an `eth_call` pinned to
+        the one block, or the block header read. For two amounts when every request
+        answers: 1 header, 4 side reads (the wallet's balance, the reference pool's mid,
+        the NOCK supply, the v2 pool's reserves), 18 quotes (9 routes at 2 amounts) and
+        the fee reads of the routes reported: 26 in the recorded read, 29 at most. For
+        one amount: 14 and the fee reads, 18 at most. The quotes go out six at a time.
+        A side read or a quote is asked again, up to three times in all, only when the
+        node answers with an RPC error that is not a revert (as a node that has not seen
+        the block yet does); an HTTP 429, a timeout and a failed connection are asked
+        once. The header read is the tranche quotes' own and may be asked up to three
+        times; a fee read is asked once. No read can send more than 75 requests (3 for
+        the header, 12 for the side reads, 54 for the quotes, 6 fee reads). An endpoint
+        that answers the header and throttles every call gets 5 requests, and nothing is
+        quoted.
+
+        Needs a session (`Authorization: Bearer <token>` from POST /v1/session/verify),
+        like POST /v1/ingest: 401 `SIGN_IN_REQUIRED` without one. It is behind the
+        cross-site guard above. Reads are at least 60 seconds apart, on this endpoint's
+        own slot (the tranche quotes' cooldown is separate): inside that window the
+        answer is a 200 with the read already held and `cooldown: true`. The read runs in
+        its own task: a client that goes away does not cancel it, and what it reads is
+        held. A tap while it is still running, with no read held yet, is answered
+        `status: not_read`, `cooldown: true` and a `detail` saying a read is under way.
+        One read is abandoned after 30 seconds. What could not be read is said in words in
+        the body (`status: partial` or `unavailable` with `detail`); a place or a route
+        that could not be quoted is `unavailable` with its reason, and that is still a
+        200.
+
+        A read that reached no block (the header or the wallet's balance could not be
+        read, so nothing was quoted) is answered to the caller in words and does not
+        replace a held read that did reach one: `detail` then ends "The earlier read is
+        still the one held." and GET /exit/quotes/latest keeps answering that earlier
+        read. After such an attempt the next read may start 10 seconds later instead of
+        60. Answered with `Cache-Control: no-store`.
+      responses:
+        '200':
+          description: The read; inside the wait, the read already held with `cooldown` true; or what the attempt failed on, in words
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExitQuotes'
+        '401':
+          description: SIGN_IN_REQUIRED. No valid session; nothing was read.
+        '403':
+          description: CROSS_SITE_REFUSED (see the cross-site note above)
+        '409':
+          description: |
+            NO_WALLET_NOCK: the latest snapshot shows no NOCK in the wallet, so there is
+            nothing one swap could sell. WALLET_NOCK_NOT_REPORTED: the latest snapshot's
+            wallet NOCK is not a plain number, so how much the wallet holds is not known
+            from it (an unknown amount is never treated as zero). Nothing was read, and
+            no wait is started, in either case.
+        '503':
+          description: NO_SNAPSHOT. No snapshot yet, so it is not known how much NOCK the wallet holds. Nothing was read.
+
   /positions/found:
     get:
       tags: [Execution]
@@ -1036,9 +1134,10 @@ paths:
       summary: Which notification channels are configured (v0.6.0)
       operationId: getNotificationStatus
       description: |
-        States which of Telegram, Pushover and the webhook are configured, and when the
-        worker notifies. Reads config only: nothing is sent. The response never carries a
-        token, a user key or the webhook URL.
+        States which of Telegram, Pushover, the webhook and Hermes are configured, and
+        when the worker notifies. Reads config only: nothing is sent. The response never
+        carries a token, a user key, the webhook URL, the Hermes route URL or its secret.
+        `channels` always lists all four, in that order (Hermes since #192).
       responses:
         '200':
           description: Channel readiness
@@ -1241,6 +1340,169 @@ components:
           type: string
           nullable: true
           description: Cursor for next page (opaque)
+
+    ExitQuotes:
+      type: object
+      description: |
+        One read of the exit quotes (snapshot 2.13.0), or the statement that none was
+        made. NOCK in, USDC out. Every figure is a contract read at `block_number`; none
+        is an estimate of what a swap would settle at. With `status` not_read, or
+        unavailable before a block was read, `block_number`, `quoted_at`, `age_seconds`,
+        `wallet_nock_at_block`, `reference`, `supply` and `depth` are null and `sizes` is
+        empty. The worker's own answers are pinned under ingestion-worker/testdata/exit/:
+        exit_quotes_payload_block_66880123.json (a recorded read, as held),
+        exit_quotes_partial_block_66880123.json (the same answers with a place
+        unavailable and no mid) and exit_quotes_not_read.json.
+      required: [status, cooldown, sizes, holder_rank, caveat]
+      properties:
+        status:
+          type: string
+          enum: [ok, partial, unavailable, not_read]
+          description: partial when a place could not be quoted or the mid, the supply or the reserves were not read; unavailable when no place was quoted
+        detail: { type: string, nullable: true, description: 'What could not be read, in words' }
+        cooldown: { type: boolean, description: 'True only in an answer given inside the wait between reads: the answer already held (or that a read is under way), not a new read' }
+        block_number: { type: integer, format: int64, nullable: true }
+        quoted_at: { type: string, format: date-time, nullable: true, description: 'The block''s time' }
+        age_seconds:
+          type: integer
+          format: int64
+          nullable: true
+          description: |
+            How old the read is, in seconds: the worker's clock when it served this body,
+            less `quoted_at`; never negative. Null when no block was read, and null in the
+            pinned files (they are the read as held, before it is served). The dashboard
+            counts a read's age from this figure plus the time since it received the body,
+            so a device whose clock is wrong cannot make an old read look new; the MCP
+            text prints it ("read 5 minutes ago", then hours and days). Past 600 the
+            dashboard and the MCP text withhold the swap links. A read whose age is not
+            known has its links withheld as well.
+        snapshot_generated_at: { type: string, format: date-time, nullable: true, description: 'The snapshot the floor and the total came from' }
+        wallet_nock_at_block: { type: string, nullable: true, description: 'balanceOf(wallet) for NOCK at the block, exact (16 decimals)' }
+        reference:
+          type: object
+          nullable: true
+          description: The pool whose mid the quotes are measured against, the Uniswap v4 USDC/NOCK 3% price-source pool. One pool, not the market.
+          properties:
+            pool: { type: string }
+            label: { type: string }
+            mid_usd: { type: string, description: 'USD per NOCK from the pool''s getSlot0 at the block, eight decimals' }
+        sizes:
+          type: array
+          items:
+            type: object
+            required: [id, nock_in, venues, comparison]
+            properties:
+              id: { type: string, enum: [wallet, above_floor] }
+              nock_in: { type: string, description: 'The NOCK quoted. The dashboard prints the amount to enter from this; nothing is prefilled in a link.' }
+              venues:
+                type: array
+                description: |
+                  One entry per place: Aero, Uniswap, Aerodrome v2 pool, in that order.
+                  "Aero" is what the Aero app's own quoter answers (four routes). The
+                  Aerodrome v2 volatile USDC/NOCK pool is a place of its own: that quoter
+                  reverts for it, app.aero.xyz did not list it on 2026-11-14, and which
+                  app trades it was not established, so its figure is never reported
+                  under the Aero app's name or beside its link.
+                items:
+                  type: object
+                  required: [venue, status, drained, routes_tried]
+                  properties:
+                    venue: { type: string, enum: [Aero, Uniswap, Aerodrome v2 pool] }
+                    status: { type: string, enum: [ok, unavailable] }
+                    reason: { type: string, nullable: true, description: 'Why the place is unavailable, or why its reported route is marked drained' }
+                    usdc_out: { type: string, nullable: true, description: 'USDC the place''s most-USDC route returns for nock_in, exact (6 decimals)' }
+                    effective_price_usd: { type: string, nullable: true, description: 'usdc_out / nock_in, eight decimals' }
+                    vs_mid_pct:
+                      type: string
+                      nullable: true
+                      description: (effective_price_usd / reference.mid_usd - 1) x 100, two decimals, signed. Negative is under the mid. Null without a mid.
+                    drained: { type: boolean, description: 'True when the reported route is marked drained; it stays shown and labelled' }
+                    route:
+                      type: object
+                      nullable: true
+                      description: The place's route that returns the most USDC
+                      properties:
+                        id: { type: string }
+                        label: { type: string, description: 'e.g. "NOCK → WETH → USDC"' }
+                        hops:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              pool: { type: string, description: 'Pool address, or the 32-byte pool id for a Uniswap v4 pool' }
+                              kind: { type: string, enum: [Aero basic volatile, Aero concentrated, Aerodrome v2 volatile, Uniswap v3, Uniswap v4] }
+                              fee_pct: { type: string, nullable: true, description: 'Swap fee in percent; null when the fee read failed, never a default' }
+                    routes_tried:
+                      type: array
+                      description: Every route of the place that was asked, drained ones included
+                      items:
+                        type: object
+                        properties:
+                          id: { type: string }
+                          label: { type: string }
+                          status: { type: string, enum: [ok, unavailable] }
+                          reason: { type: string, nullable: true, description: 'Why it is unavailable (a partial fill, a revert, no answer), or why it is marked drained' }
+                          usdc_out: { type: string, nullable: true }
+                          drained:
+                            type: boolean
+                            description: |
+                              With two amounts the larger at least 1.9 times the smaller, the route returns
+                              less than 1.05 times the USDC for the larger; or, at any amount, its price is
+                              more than 50% under the mid.
+                    swap_url:
+                      type: string
+                      nullable: true
+                      description: |
+                        https://app.aero.xyz/swap for Aero, https://app.uniswap.org/swap
+                        for Uniswap. Null for an unavailable place, and always null for the
+                        Aerodrome v2 pool: no swap page is linked for it. No token, amount
+                        or route is prefilled.
+                    swap_url_note:
+                      type: string
+                      nullable: true
+                      description: |
+                        Set on the Aerodrome v2 pool whenever it has a figure: why no swap
+                        page is linked for it (app.aero.xyz did not list it on 2026-11-14,
+                        the Aero app's quoter reverted for it on 2026-12-06, and which app
+                        trades it was not established; the figure is the pool's own
+                        getAmountOut answer). The dashboard and the MCP text show it beside
+                        the figure, on a fresh read and on an old one. Null otherwise.
+              more_usdc_venue: { type: string, nullable: true, description: 'The place whose reported route returns more USDC; null with one place quoted, none, or a tie' }
+              more_usdc_by_usd: { type: string, nullable: true, description: 'By how many USDC against the place that returns the next most, two decimals, rounded from the exact difference' }
+              more_usdc_by_pct: { type: string, nullable: true, description: 'By how many percent of that next place''s USDC, two decimals' }
+              comparison:
+                type: string
+                description: |
+                  One sentence of fact, e.g. "Aerodrome v2 pool returns more USDC by 6.04%
+                  ($102.19) for 187,264.2333 NOCK at block 66880123: 1,793.870971 USDC
+                  against 1,691.683056 on Uniswap and 452.036896 on Aero." Each place's
+                  amount is printed exactly (six decimals, trailing zeros dropped), so
+                  the difference stated follows from the amounts stated. The NOCK is
+                  rounded half up to four decimals, as the snapshot rounds it; the exact
+                  amount is `nock_in`.
+        supply:
+          type: object
+          nullable: true
+          properties:
+            total_nock: { type: string, description: 'NOCK totalSupply on Base at the block' }
+            wallet_share_pct: { type: string, description: 'wallet_nock_at_block as a percent of it, five decimals' }
+        depth:
+          type: object
+          nullable: true
+          description: The reserves of the Aerodrome v2 volatile USDC/NOCK pool at the block
+          properties:
+            pool: { type: string }
+            label: { type: string }
+            nock_reserve: { type: string }
+            usdc_reserve: { type: string }
+            sale_share_of_nock_reserve_pct: { type: string, description: 'wallet_nock_at_block as a percent of nock_reserve, two decimals' }
+        holder_rank:
+          type: object
+          description: Never estimated. No keyless source of the NOCK holder list on Base answered on 2026-12-06, so the rank is not read and not shown.
+          properties:
+            status: { type: string, enum: [not_read] }
+            reason: { type: string }
+        caveat: { type: string, description: 'Said under every set of quotes' }
 
     ErrorResponse:
       type: object
@@ -1728,7 +1990,16 @@ components:
       properties:
         channel:
           type: string
-          enum: [telegram, pushover, webhook]
+          enum: [telegram, pushover, webhook, hermes]
+          description: |
+            hermes (#192) posts to a Hermes Agent webhook route
+            (notifications.hermes_webhook_url) as JSON {event_type "nocknock",
+            delivery_id, text, cockpit_url when set}, signed with Hermes's generic V2
+            scheme: X-Webhook-Timestamp (Unix seconds) and X-Webhook-Signature-V2, the
+            hex HMAC-SHA256 of "<timestamp>.<body>" under
+            notifications.hermes_webhook_secret. The delivery id is also sent as
+            X-Request-ID, Hermes's duplicate key. A 2xx answer whose status is ignored
+            or duplicate is reported as failed.
         status:
           type: string
           enum: [configured, incomplete, not_configured, delivered, failed]

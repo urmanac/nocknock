@@ -120,6 +120,11 @@ use bet_suggest::*;
 mod bet_suggest_text;
 mod bet_detect;
 use bet_detect::*;
+mod bet_field;
+use bet_field::*;
+mod exit_text;
+mod exit_quotes;
+use exit_quotes::*;
 
 // ============================================================
 // Configuration
@@ -203,6 +208,14 @@ pub struct NockBetsConfig {
     /// side (OPERATOR_GUIDANCE section 12, amended 2026-11-21 for bets only). 0 or more.
     #[serde(default)]
     pub gas_floor_eth: Option<f64>,
+    /// Levels of the bet field's heavy-side share, in percent (#196): an event is stated, and
+    /// pushed, when the field's NOCK or WETH share crosses one of them, either way, between
+    /// the previous snapshot and this one. Each above 50 and at most 100, ascending, no
+    /// duplicates. No default: unset or empty means no rule and no event. Read on the whole
+    /// field only, never per bet. It gates nothing; an invalid list is stated in
+    /// `derived_metrics.bet_suggestion.heavy_side`.
+    #[serde(default)]
+    pub heavy_side_levels_pct: Option<Vec<f64>>,
 }
 
 /// `operator_profile.ladder_maintenance` (#169): the restraint gates of the ladder's
@@ -1228,6 +1241,14 @@ struct DerivedMetrics {
     /// set. Left out of the state hash.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     bet_suggestion: Option<serde_json::Value>,
+    /// The exit preview (snapshot 2.13.0): where the NOCK is (the wallet, and each position
+    /// that holds NOCK with what it sits with), what would remain against the operator's
+    /// floor with the wallet's NOCK sold, and what the recorded cost covers. A measurement,
+    /// not a plan: no proceeds, no quote, no amount to sell. Built from this snapshot alone
+    /// by `exit_quotes::attach_exit_preview`, which reads nothing. The quotes themselves are
+    /// never in a snapshot (GET /v1/exit/quotes/latest). Left out of the state hash.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    exit_preview: Option<serde_json::Value>,
 }
 
 /// Fees per unit of liquidity measured on our own tracked ranges (2.10.0). One pool
@@ -2066,7 +2087,7 @@ struct LadderRungSetting {
 }
 
 /// Snapshot spec version the worker emits (specs/core/snapshot.yaml info.version).
-const SNAPSHOT_SPEC_VERSION: &str = "2.12.0";
+const SNAPSHOT_SPEC_VERSION: &str = "2.14.0";
 
 /// The gas (wallet ETH + WETH) and ETH pillar figures, each None when it cannot be
 /// measured: unread wallet balances or an unpriced ETH. Never a zero stand-in.
@@ -2223,6 +2244,9 @@ struct AppState {
     cycle_gate: CycleGate,
     /// When POST /v1/accumulation/quotes/refresh last read the chain (issue #133).
     quote_refresh_at: std::sync::Mutex<Option<std::time::Instant>>,
+    /// The exit quotes a signed-in viewer last read and that read's own cooldown slot
+    /// (exit_quotes.rs). Memory only: never stored, hashed or put in a snapshot.
+    exit: ExitState,
     /// Signed-in viewers, their heartbeat and when the last cycle started (presence.rs).
     presence: Presence,
 }
@@ -2331,6 +2355,7 @@ async fn main() -> Result<()> {
         last_ingest_error: std::sync::Mutex::new(None),
         cycle_gate: CycleGate::default(),
         quote_refresh_at: std::sync::Mutex::new(None),
+        exit: ExitState::default(),
         presence: Presence::default(),
     });
     // Sessions stored before the restart: nobody is signed out by it.
@@ -2480,6 +2505,10 @@ struct NotificationConfig {
     /// only through `notify::pushover_user_key`, where `pushover_user` wins.
     pushover_user_key: Option<String>,
     webhook_url: Option<String>,
+    /// Hermes Agent's webhook route, in full: `http://<host>:8644/webhooks/<route>` (#192).
+    hermes_webhook_url: Option<String>,
+    /// That route's HMAC secret. Signs each post; never sent, logged or returned.
+    hermes_webhook_secret: Option<String>,
     cockpit_url: Option<String>,
 }
 
@@ -2683,3 +2712,7 @@ mod tests_presence;
 mod tests_quiet;
 #[cfg(test)]
 mod tests_bets;
+#[cfg(test)]
+mod tests_bet_field;
+#[cfg(test)]
+mod tests_exit;

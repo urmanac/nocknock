@@ -1,0 +1,19 @@
+{
+  "card": "exit",
+  "deep_link": "#event-exit-preview-nock",
+  "id": "exit_preview:NOCK",
+  "kind": "exit_preview",
+  "links": [],
+  "numbers": {
+    "locked_positions": "3",
+    "total_nock": "195449",
+    "wallet_nock": "187264.2333"
+  },
+  "since": "2026-12-06T14:18:20+00:00",
+  "source": "derived_metrics.exit_preview",
+  "text": "Exit preview: 187,264.2333 NOCK in the wallet of 195,449 NOCK held, the rest in 3 positions. Quotes are read only on a signed-in viewer's tap.",
+  "tier": "quiet",
+  "title": "EXIT PREVIEW",
+  "what_changed": "Where the NOCK is, as measured this cycle.",
+  "would_sign": null
+}

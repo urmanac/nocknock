@@ -377,6 +377,21 @@ fn found_positions_event(data: &SnapshotData) -> Option<Value> {
     }))
 }
 
+/// The quiet line of a ladder with nothing left to deposit. "all N rungs deployed" is said
+/// only when every rung of the shape is deployed; otherwise (a rung withdrawn, over its
+/// target, or the cap left out by the reserve) the line is the suggestion block's own
+/// headline, which counts the rungs by status. Before 2026-12-06 a ladder whose three rungs
+/// were withdrawn read "Ladder: all 0 rungs deployed". Pure.
+pub(crate) fn ladder_deployed_line(l: &Value, deployed: u64, of: u64) -> String {
+    if of > 0 && deployed == of {
+        return format!("Ladder: all {deployed} rung{} deployed", if deployed == 1 { "" } else { "s" });
+    }
+    match l.get("headline").and_then(|h| h.as_str()).filter(|h| !h.trim().is_empty()) {
+        Some(headline) => headline.to_string(),
+        None => format!("Ladder: nothing is left to deposit ({deployed} of {of} rung{} deployed).", if of == 1 { "" } else { "s" }),
+    }
+}
+
 fn ladder_suggestion_event(data: &SnapshotData) -> Option<Value> {
     let l = data.derived_metrics.ladder_suggestion.as_ref()?;
     if l.get("status").and_then(|v| v.as_str()) == Some("ladder_deployed") {
@@ -389,7 +404,7 @@ fn ladder_suggestion_event(data: &SnapshotData) -> Option<Value> {
             "tier": "quiet",
             "title": "LADDER",
             "what_changed": "Nothing is left to deposit.",
-            "text": format!("Ladder: all {deployed} rung{} deployed", if deployed == 1 { "" } else { "s" }),
+            "text": ladder_deployed_line(l, deployed, of),
             "numbers": { "deployed": deployed.to_string(), "of": of.to_string() },
             "links": [],
             "would_sign": Value::Null,
@@ -465,6 +480,9 @@ fn bet_events(data: &SnapshotData) -> Vec<Value> {
             "source": "derived_metrics.bet_suggestion",
         }));
     }
+    if let Some(e) = bet_field_event(b) {
+        out.push(e);
+    }
     for line in b.get("bets").and_then(|v| v.as_array()).into_iter().flatten() {
         let pid = line.get("position_id").and_then(|v| v.as_str()).unwrap_or("");
         let in_range = line.get("status").and_then(|v| v.as_str()) == Some("in_range");
@@ -483,6 +501,70 @@ fn bet_events(data: &SnapshotData) -> Vec<Value> {
         }));
     }
     out
+}
+
+/// The bet field's event (#196; operator, 2026-12-06): top for the one cycle that measures a
+/// crossing of one of `operator_profile.nock_bets.heavy_side_levels_pct`, either way, with
+/// the level, the direction and the bets that hold the side named; otherwise one quiet line
+/// with the split and the next levels (or that no level is set, or that the list is
+/// invalid, or why no crossing is measured). Field level only, never per bet. `push` is the
+/// one line the cycle pushes for a crossing (notify.rs, through ingest.rs). Nothing to sign,
+/// no advice. No event without bets unless the setting is invalid. Pure.
+pub(crate) fn bet_field_event(b: &Value) -> Option<Value> {
+    let h = b.get("heavy_side").filter(|v| v.is_object())?;
+    let status = h.get("status").and_then(|v| v.as_str()).unwrap_or("not_valued");
+    if status == "no_bets" {
+        return None;
+    }
+    let get = |k: &str| h.get(k).cloned().unwrap_or(Value::Null);
+    let count = |k: &str| h.get(k).and_then(|v| v.as_u64()).map(|n| n.to_string());
+    let c = h.get("crossing").filter(|v| v.is_object());
+    let cs = |k: &str| c.and_then(|c| c.get(k)).and_then(|v| v.as_str()).map(str::to_string);
+    let numbers = json!({
+        "nock_pct": get("nock_pct"),
+        "weth_pct": get("weth_pct"),
+        "nock_usd": get("nock_usd"),
+        "weth_usd": get("weth_usd"),
+        "total_usd": get("total_usd"),
+        "block": h.get("block").and_then(|v| v.as_i64()).map(|n| n.to_string()),
+        "bets_counted": count("bets_counted"),
+        "bets_left_out": count("bets_left_out"),
+        "level_pct": cs("level_pct"),
+        "side": cs("side"),
+        "direction": cs("direction"),
+        "was_pct": cs("was_pct"),
+        "levels_crossed": c.and_then(|c| c.get("count")).and_then(|v| v.as_u64()).map(|n| n.to_string()),
+    });
+    let anchor = h.get("anchor").and_then(|v| v.as_str()).unwrap_or(BET_FIELD_ANCHOR);
+    let crossed = status == "crossed" && c.is_some();
+    let (id, tier, title, what_changed, links, push) = if crossed {
+        let (side, level, dir) = (cs("side").unwrap_or_default(), cs("level_pct").unwrap_or_default(), cs("direction").unwrap_or_default());
+        (
+            format!("bet_field:{dir}:{side}:{level}"),
+            "top",
+            "BET FIELD",
+            format!("The bet field's {side} share {} {level}% since the previous snapshot.", if dir == "rose" { "rose past" } else { "fell back below" }),
+            json!([{ "label": "Bet field", "url": anchor }]),
+            cs("push").map(Value::from).unwrap_or(Value::Null),
+        )
+    } else {
+        ("bet_field:split".to_string(), "quiet", "BET FIELD", "The bet field's split between NOCK and WETH.".to_string(), json!([]), Value::Null)
+    };
+    Some(json!({
+        "id": id,
+        "kind": "bet_field",
+        "tier": tier,
+        "title": title,
+        "what_changed": what_changed,
+        "text": get("text"),
+        "numbers": numbers,
+        "bets": get("heavy_bets"),
+        "push": push,
+        "links": links,
+        "would_sign": Value::Null,
+        "card": "bet_field",
+        "source": "derived_metrics.bet_suggestion.heavy_side",
+    }))
 }
 
 fn quiet_events(data: &SnapshotData) -> Vec<Value> {
@@ -587,6 +669,11 @@ pub(crate) fn events_block(data: &SnapshotData, prev_events: Option<&Value>, con
         all.push(e);
     }
     all.extend(bet_events(data));
+    // The exit preview: one quiet line, present only with its block. It carries no link
+    // and nothing to sign, and it never changes the directive or a push.
+    if let Some(e) = exit_preview_event(data) {
+        all.push(e);
+    }
     if let Some(rungs) = data.derived_metrics.ladder_maintenance.as_ref().and_then(|m| m.get("rungs")).and_then(|r| r.as_array()) {
         for r in rungs {
             // A rung's own event, and the event of a setting that cannot work for it.
@@ -635,6 +722,8 @@ pub(crate) fn attach_maintenance_and_events(
     };
     data.derived_metrics.ladder_maintenance = ladder_maintenance_block(data, profile.ladder_maintenance.as_ref(), &carry, now);
     data.derived_metrics.ladder_profile = ladder_profile_block(data);
+    // The bet field's heavy-side levels (#196), against the previous snapshot's bet field.
+    attach_bet_field(data, profile, prev.map(|p| &p.data));
     let prev_events = prev.and_then(|p| p.data.derived_metrics.events.as_ref());
     data.derived_metrics.events = Some(events_block(data, prev_events, continuous, now));
 }

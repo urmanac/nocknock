@@ -40,11 +40,18 @@ function EventBody({ e, compact }: { e: SnapshotEvent; compact?: boolean }) {
       ) : null}
       {e.links.length > 0 ? (
         <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 4 }}>
-          {e.links.map((l) => (
-            <a key={l.url} href={l.url} target="_blank" rel="noreferrer" style={{ color: '#38bdf8', fontSize: compact ? 12 : '0.75rem' }}>
-              {l.label}
-            </a>
-          ))}
+          {e.links.map((l) =>
+            // An in-page anchor (the bet field, #196) stays on the page.
+            l.url.startsWith('#') ? (
+              <a key={l.url} href={l.url} style={{ color: '#38bdf8', fontSize: compact ? 12 : '0.75rem' }}>
+                {l.label}
+              </a>
+            ) : (
+              <a key={l.url} href={l.url} target="_blank" rel="noreferrer" style={{ color: '#38bdf8', fontSize: compact ? 12 : '0.75rem' }}>
+                {l.label}
+              </a>
+            ),
+          )}
         </div>
       ) : null}
     </>

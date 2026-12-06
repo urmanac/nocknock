@@ -343,7 +343,7 @@ pub(crate) async fn run_ingestion_cycle(state: &Arc<AppState>) -> Result<()> {
 
     // Build snapshot data (cycle_snapshot_data). What the previous snapshot held
     // decides a closed position's first-seen time and whether its closing is pushed.
-    let (mut snapshot_data, closed_notes) = {
+    let (mut snapshot_data, mut closed_notes) = {
         let prev = state.latest_snapshot.lock().await;
         cycle_snapshot_data(raw_data, derived_metrics, prev.as_ref().map(|s| &s.data), &Utc::now().to_rfc3339())
     };
@@ -360,6 +360,11 @@ pub(crate) async fn run_ingestion_cycle(state: &Arc<AppState>) -> Result<()> {
     // The bet card (#181), on the assembled snapshot, like the ladder card: it never changes
     // the directive or a push. Left out of the state hash.
     attach_bet_suggestion(&mut snapshot_data, &profile, &bet_detection);
+    // The exit preview (2.13.0): where the NOCK is, from the snapshot assembled above. It
+    // takes no HTTP client and reads nothing; the exit quotes are read only on a signed-in
+    // viewer's tap, never here. It never changes the directive or a push. Left out of the
+    // state hash.
+    attach_exit_preview(&mut snapshot_data);
     // Ladder maintenance and the calls to action as events (#169), after everything they
     // read is attached. Their clocks come from the previous snapshot (in memory; the
     // latest stored one after a restart); a gap past the /health window restarts them.
@@ -370,6 +375,11 @@ pub(crate) async fn run_ingestion_cycle(state: &Arc<AppState>) -> Result<()> {
         let gap_limit = max_snapshot_age_seconds(false, state.idle_window_seconds(), state.config.quiet_full_read_seconds) as i64 + HEALTH_SYNC_GRACE_SECONDS;
         attach_maintenance_and_events(&mut snapshot_data, &profile, prev.as_ref(), gap_limit, Utc::now());
     }
+
+    // A crossing of one of the bet field's heavy-side levels (#196) is a fact of its own,
+    // pushed once like a position closing: it is decided against the previous snapshot, so
+    // the next cycle, compared against this one, finds no crossing and pushes nothing.
+    closed_notes.extend(bet_field_push(&snapshot_data));
 
     // Compute deterministic state hash
     let state_hash = compute_state_hash(&snapshot_data);
@@ -502,7 +512,10 @@ pub(crate) fn canonical_state_json(data: &SnapshotData) -> serde_json::Value {
 }
 
 pub(crate) fn strip_volatile_time_fields(value: &mut serde_json::Value) {
-    const VOLATILE_KEYS: [&str; 18] = [
+    const VOLATILE_KEYS: [&str; 19] = [
+        // The exit preview (2.13.0): worked out from the hashed balances, positions, floor
+        // and cost basis; it adds nothing to the wallet's state.
+        "exit_preview",
         // The bet card (#181): worked out from the hashed positions and the bet pool's
         // price, which moves with every swap; it adds nothing to the wallet's state.
         "bet_suggestion",

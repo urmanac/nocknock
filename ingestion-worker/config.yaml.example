@@ -215,7 +215,11 @@ port: 8080
 # Operator Strategic Profile
 # ============================================================
 operator_profile:
-  # Hard floor invariant: Minimum sovereign NOCK holding required before capital deployment.
+  # The operator's floor (a setting): the NOCK total this operator chose to hold at least.
+  # It is one operator's number, not a default for you. Below it the directive reads
+  # DEFENSIVE LOCK and a push is sent; nothing is locked and nothing is prevented.
+  # For no floor rule set 0 in your config.yaml: this file is the base layer, so leaving
+  # the key out there keeps the value below.
   treasury_floor_nock: 100000.0
 
   # LP floor tolerance: how far below the floor the stack may fall if every LP range
@@ -335,12 +339,24 @@ operator_profile:
   #                  would have to come out of your ETH/USDC ranges first; it never says to.
   # A bet you deposit in the Aero app is found through the pool's gauge and tracked by
   # itself when your wallet sent the deposit; anything else staked there waits for a tap.
-  # The values below are the operator's own of 2026-11-21, shown as an example only:
+  #   heavy_side_levels_pct  optional, no default (#196): levels of the bet field's
+  #                  heavy-side share, in percent, each above 50 and at most 100, in
+  #                  ascending order with no duplicates. The bet field is all your bets
+  #                  together, valued at the bet pool's price; its NOCK share is the bets'
+  #                  NOCK in USD over their NOCK and WETH in USD. When that share (or the
+  #                  WETH share) crosses a level, either way, between the previous
+  #                  snapshot and this one, the dashboard shows it for that cycle and it is
+  #                  pushed once with the other notifications. Inside a band there is only
+  #                  a quiet line with the next levels. Field level only, never per bet: an
+  #                  out-of-range bet is always 100% one side. Unset or empty: no rule.
+  # The values below are the operator's own (2026-11-21; the levels 2026-12-06), shown as
+  # an example only:
   # nock_bets:
   #   pool: "0x957256c98d61A714081DE2EE70ae3A96c9b40874"   # WETH/NOCK 0.97% CL200
   #   bet_usd: 40
   #   width_ticks: 400                                     # two 200-tick steps each side
   #   gas_floor_eth: 0.005
+  #   heavy_side_levels_pct: [60, 65, 70, 75, 80]
 
   # Target allocation weights in Portfolio Deviation Matrix (basis points, sum = 10000).
   # v2.0.0: Aerodrome tranche liquidated — the LP bucket is the aggregate across the
@@ -482,6 +498,11 @@ market_data:
 # Pushover: at pushover.net, "Your User Key" is pushover_user; "Create an
 #   Application/API Token" gives pushover_token. (pushover_user_key, this file's name
 #   for the user key until v0.5.3, is read when pushover_user is not set.)
+# Hermes: a route on a Hermes Agent's webhook adapter (signature: generic,
+#   deliver_only: true) that delivers to its Telegram. hermes_webhook_url is the full
+#   route URL; hermes_webhook_secret is that route's secret, which signs each post and is
+#   never sent. Both are needed. Bot chats are not end-to-end encrypted: nothing secret
+#   is sent.
 # Full steps: DEPLOYMENT.md section 7.
 #
 # Keep this block commented here. This file is the base layer of the worker's config, so
@@ -492,4 +513,6 @@ market_data:
 #   pushover_token: "your-application-api-token"
 #   pushover_user: "your-user-key"
 #   webhook_url: "https://hooks.example/nocknock"     # receives POST {"text": "..."}
+#   hermes_webhook_url: "http://your-hermes-host:8644/webhooks/nocknock"
+#   hermes_webhook_secret: "the-route-secret-from-hermes"
 #   cockpit_url: "http://your-host:3000/?view=lite"   # link appended to each message

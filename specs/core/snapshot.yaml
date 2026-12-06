@@ -1,9 +1,79 @@
 openapi: 3.0.3
 info:
   title: NockNock Snapshot Data Model
-  version: 2.12.0
+  version: 2.14.0
   description: |
     Canonical schemas for portfolio snapshots, derived metrics, and API envelopes. Single source of truth for backend ↔ frontend contract.
+
+    2.14.0 (the bet field, issue #196), additive. Four fields on each entry of
+    DerivedMetrics.bet_suggestion.bets[], the heavy_side block and its event; the state
+    hash does not move (the card is out of it) and no RPC request is added. The
+    heavy-side levels are folded into 2.14.0 because 2.14.0 was not released:
+    - operator_profile.nock_bets.heavy_side_levels_pct (config, no default): levels in
+      percent, each above 50 and at most 100, ascending, no duplicates. Unset or empty is
+      no rule; anything else is stated as invalid in heavy_side, never a cycle failure,
+      and gates nothing.
+    - DerivedMetrics.bet_suggestion.heavy_side (with a bet card): {setting_key,
+      levels_pct (strings, or null), invalid (string or null), status (no_bets |
+      not_valued | no_setting | invalid | previous_unknown | in_band | crossed), block
+      (the bet pool's), nock_usd, weth_usd, total_usd, nock_pct, weth_pct (null when not
+      valued), bets_counted, bets_left_out, left_out[] (position ids), previous {status
+      (known | unknown), reason, nock_pct, weth_pct, block}, crossing (null, or {side
+      (NOCK | WETH), level_pct, direction (rose | fell), now_pct, was_pct, count,
+      levels_crossed[] {side, level_pct, direction}, push}), heavy_bets[] {position_id,
+      nft_id, status, side_usd, nock_usd, weth_usd, total_usd} (the bets holding the side
+      a crossing names), anchor "#bet-field", text, field_only_note, statement}.
+      The field's NOCK share is the sum of the bets' nock_usd over the sum of nock_usd +
+      weth_usd; a bet with either unknown is left out and counted. The rule is read on
+      the whole field, never per bet: a bet out of its range holds one token only by
+      construction, so a per-bet rule would fire on every out-of-range bet. Shares are
+      stated and compared to one decimal; at or above a level is past it. A crossing is
+      measured between the previous snapshot (in memory, or the latest stored one after
+      a restart; a 2.12.0 or 2.13.0 row's legs are worked out from its own pool
+      usd_per_nock and ETH/USD) and this one, on both sides; several levels crossed in
+      one cycle are one crossing, with the count and the list; a rise names the highest
+      level crossed and a fall the lowest (the level the share now sits under).
+      When the previous share is not known (no previous snapshot, no bet card or no bets
+      in it, or its bets not valued) the status is previous_unknown and the text says why.
+    - Events: "bet_field:<rose|fell>:<side>:<level>" is top tier for the one cycle that
+      measures a crossing, with links [{label "Bet field", url "#bet-field"}], bets (the
+      heavy_bets) and push (the one line pushed); every other status with bets, or an
+      invalid list, is the quiet "bet_field:split". card "bet_field". The crossing's push
+      line joins the cycle's notification as a fact of its own (like a position closing):
+      decided against the previous snapshot and sent after this one is stored, so it is
+      pushed once and the next cycle finds no crossing. Nothing to sign; no advice.
+    - nock_per_weth_low, nock_per_weth_high: the bet's range in NOCK per WETH, worked
+      out from its ticks alone (1.0001^tick with the tokens' decimals, the same formula
+      as pool.nock_per_weth), whole NOCK.
+    - nock_usd, weth_usd: the bet's two legs in USD at the bet pool's price this cycle:
+      nock × pool.usd_per_nock and weth × the cycle's ETH/USD, to the cent. value_usd
+      values NOCK at the price source's spot instead, so nock_usd + weth_usd need not
+      equal value_usd. Both null without the pool read, without ETH/USD, or for a bet
+      that is not in the bet pool.
+
+    2.13.0 (the exit preview), additive. No other byte of the snapshot changes, and the
+    state hash does not move:
+    - DerivedMetrics.exit_preview (schema ExitPreview), attached every full cycle: where
+      the NOCK is (the wallet, and each position that holds NOCK with the token it sits
+      with), what would remain against the operator's floor with the wallet's NOCK sold,
+      what the recorded cost covers, and the amounts an exit read would quote. A
+      measurement, not a plan. It is built from this snapshot alone by a function that
+      takes no HTTP client: it makes no RPC call. It holds no proceeds, no quote and no
+      price. Left out of the state hash. When the snapshot's wallet NOCK is not a plain
+      number its status is "wallet_nock_unknown" and `wallet_nock` is null: an amount
+      that is not known is never stated as zero.
+    - The exit quotes (NOCK in, USDC out, per place at one block) are never in a
+      snapshot, a history row or the state hash. They are read only when a signed-in
+      viewer asks (POST /v1/exit/quotes/refresh), held in the worker's memory and served
+      by GET /v1/exit/quotes/latest; see api.yaml (schema ExitQuotes).
+    - Events: one quiet event, kind "exit_preview", id "exit_preview:NOCK", card "exit",
+      always tier quiet, with no link and no would_sign; present only when the block is.
+      It never changes the directive and never pushes.
+    - A wording correction in the "ladder_suggestion" event of a ladder with nothing left
+      to deposit: its text is "Ladder: all N rungs deployed" only when all N rungs are
+      deployed; otherwise it is the suggestion block's own headline (for three withdrawn
+      rungs: "Ladder: nothing is left to deposit (3 withdrawn)."). Before, such a ladder
+      read "Ladder: all 0 rungs deployed".
 
     2.12.0 (WETH/NOCK bets, issue #181), additive. With operator_profile.nock_bets unset
     and no position of `role: bet`, no byte of the snapshot changes:
@@ -24,8 +94,9 @@ info:
       {address, block, token0, token1, tick_spacing, fee_pips, fee_pct, gauge, tick,
       sqrt_price_x96, liquidity, nock_per_weth, usd_per_nock, label}: the bet pool read
       this cycle with no position needed; bets[] {position_id, source, status
-      (in_range | out_of_range: cashed out), ticks, low_usd, high_usd, weth, nock,
-      value_usd, unclaimed_aero, unclaimed_aero_usd, aero_note, fees_note, staked,
+      (in_range | out_of_range: cashed out), ticks, low_usd, high_usd,
+      nock_per_weth_low and nock_per_weth_high (2.14.0), weth, nock, value_usd, nock_usd
+      and weth_usd (2.14.0), unclaimed_aero, unclaimed_aero_usd, aero_note, fees_note, staked,
       in_bet_pool, line}; found_not_counted[] {nft_id, protocol, dismissed, ticks,
       liquidity, why_not_automatic[], choices [bet, dismiss], line}: NFTs the wallet
       staked in the bet gauge that are not counted; suggestion {tick_lower, tick_upper
@@ -1180,8 +1251,16 @@ components:
           additionalProperties: true
           description: |
             The WETH/NOCK bet card (2.12.0, issue #181); see the 2.12.0 notes at the top
-            of this file. Absent when operator_profile.nock_bets is not set. Left out of
+            of this file, and the 2.14.0 notes for the four fields each bet gained (#196). Absent when operator_profile.nock_bets is not set. Left out of
             the state hash.
+        exit_preview:
+          allOf:
+            - $ref: '#/components/schemas/ExitPreview'
+          description: |
+            The exit preview (2.13.0): where the NOCK is and what one swap could sell from
+            the wallet now. A measurement, not a plan; built from this snapshot alone, with
+            no RPC call. Absent in a snapshot stored before 2.13.0: not reported. Left out
+            of the state hash. The exit quotes are not here: GET /v1/exit/quotes/latest.
         position_detection:
           type: object
           nullable: true
@@ -1505,7 +1584,7 @@ components:
           description: Stable while the call to action stands, e.g. directive, reserve_below, harvest, ladder_near_move:<position_id>.
         kind:
           type: string
-          description: directive | reserve_below | reserve_setting | fill_offer | found_positions | ladder_suggestion | ladder_near_move | ladder_deep_pull | ladder_deep_converted | ladder_cap_sold | harvest | aero_rewards | closed_position | floor_crossing
+          description: directive | reserve_below | reserve_setting | fill_offer | found_positions | ladder_suggestion | ladder_near_move | ladder_deep_pull | ladder_deep_converted | ladder_cap_sold | harvest | aero_rewards | closed_position | floor_crossing | exit_preview (since 2.13.0, always quiet, no link, no would_sign; `numbers.wallet_nock` is null when the block's wallet NOCK is not known)
         tier:
           type: string
           enum: [top, quiet]
@@ -2023,6 +2102,104 @@ components:
             copy of this object: `GET /v1/accumulation/quotes/latest` always answers
             with the one the worker holds. A snapshot the worker read back from its
             database at start-up carries null here until the first cycle.
+
+    ExitPreview:
+      type: object
+      description: |
+        The exit preview (2.13.0). Every figure comes from this snapshot: the wallet's
+        NOCK rows, the positions' amounts, global_status.total_nock_amount and
+        nock_floor_target, and cost_basis.whole_stack. Nothing is read from the chain to
+        build it. It states measurements: it holds no proceeds in dollars, no quote, no
+        price, no amount to sell other than what the wallet holds and what is above the
+        floor, and no figure of proceeds less cost. NockNock builds, signs and sends
+        nothing.
+      required: [status, statement, wallet_nock, total_nock, locked, floor, basis, sizes]
+      properties:
+        status:
+          type: string
+          enum: [ok, no_wallet_nock, wallet_nock_unknown]
+          description: |
+            no_wallet_nock when the wallet holds no NOCK, so one swap from it would sell
+            none. wallet_nock_unknown when a NOCK row of the wallet is not a plain decimal
+            number, so how much it holds is not known from this snapshot; that is never
+            reported as zero or as "no NOCK". `sizes` is empty in both, and an exit read
+            is refused (409 NO_WALLET_NOCK or WALLET_NOCK_NOT_REPORTED, see api.yaml).
+        statement:
+          type: string
+          description: One plain sentence saying what this block is, a preview and not a plan
+        wallet_nock:
+          type: string
+          nullable: true
+          description: NOCK in the wallet, a decimal string. This is what one swap can sell now. Null only with status wallet_nock_unknown.
+        total_nock:
+          type: string
+          description: global_status.total_nock_amount as it is (a whole number of NOCK)
+        locked:
+          type: array
+          description: Each tracked position that holds NOCK now. NOCK in a position is not swappable until it is withdrawn in its venue's app (and unstaked first when staked).
+          items:
+            type: object
+            required: [position_id, label, nock, other_token, staked_in_gauge]
+            properties:
+              position_id: { type: string }
+              label: { type: string, description: 'The pair, what the position is and where, e.g. "WETH/NOCK bet #6543553 (Aero CL)"' }
+              nock: { type: string, description: 'NOCK the position holds now' }
+              other_token: { type: string, description: 'The symbol of the token the NOCK sits with' }
+              staked_in_gauge:
+                type: boolean
+                description: True when the position is staked in a gauge
+              page_url:
+                type: string
+                nullable: true
+                description: |
+                  The position's own page in its venue's app, for a Uniswap position.
+                  Null for an Aero position: the only page known for one is the pool's
+                  deposit page, which starts a new position and is not where a staked
+                  one is unstaked or withdrawn, so it is not linked here.
+        floor:
+          type: object
+          description: Numbers only. While a floor is set, a total below it brings the DEFENSIVE LOCK directive and a push; the text says so and says nothing else about what to do.
+          required: [configured, text]
+          properties:
+            configured: { type: boolean, description: 'False when nock_floor_target is 0 (no floor rule)' }
+            target_nock: { type: string, nullable: true }
+            delta_nock: { type: string, nullable: true, description: 'total_nock less the floor, signed' }
+            nock_after_wallet_sale:
+              type: string
+              nullable: true
+              description: total_nock less wallet_nock, rounded to a whole NOCK because the total is one, never below zero. Null when wallet_nock is.
+            text: { type: string }
+        basis:
+          type: object
+          description: Coverage only, from cost_basis.whole_stack when its status is ok. Never proceeds less cost.
+          required: [text]
+          properties:
+            covered_nock:
+              type: string
+              nullable: true
+              description: NOCK the recorded cost covers (whole_stack.basis_nock)
+            held_nock: { type: string, nullable: true }
+            cost_usd: { type: string, nullable: true, description: 'The recorded cost of covered_nock' }
+            text: { type: string }
+        sizes:
+          type: array
+          description: |
+            The amounts an exit read would quote: always "wallet" (wallet_nock), and
+            "above_floor" only when a floor is set and that amount is above 0 and below
+            wallet_nock. "above_floor" is worked out from the parts, not from the rounded
+            total: the wallet's NOCK plus the NOCK in the positions (their amounts and
+            their uncollected NOCK), less the floor, rounded DOWN to a whole NOCK, so
+            selling exactly that amount cannot leave the total under the floor by a
+            fraction. It can therefore be up to one NOCK under floor.delta_nock, which is
+            taken from the rounded total. Both are measurements; there are no fractions
+            and no typed amount. Empty when the wallet holds no NOCK or its NOCK is not
+            known.
+          items:
+            type: object
+            required: [id, nock]
+            properties:
+              id: { type: string, enum: [wallet, above_floor] }
+              nock: { type: string }
 
     RouteQuotes:
       type: object

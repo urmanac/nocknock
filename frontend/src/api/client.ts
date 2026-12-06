@@ -13,7 +13,7 @@ export interface SnapshotMeta {
   snapshot_id: string;
 }
 
-import type { DataProvenance, RouteQuotes } from '../types/snapshot';
+import type { DataProvenance, ExitQuotes, RouteQuotes } from '../types/snapshot';
 import { viewerAuthHeader } from '../viewerToken';
 
 export interface SnapshotEnvelope<T = unknown> {
@@ -373,6 +373,18 @@ export const api = {
   // quotes are not part of it, so a revalidated snapshot can carry older ones.
   latestRouteQuotes: () =>
     request<LatestRouteQuotesResponse>('/accumulation/quotes/latest', { cache: 'no-store' }),
+
+  // The exit preview's quotes (snapshot 2.13.0): NOCK in, USDC out, per place at one block.
+  // `exitQuotesLatest` reads what the worker holds in memory and calls nothing
+  // (status "not_read" when nothing was read since it started). `refreshExitQuotes` is
+  // the one chain read: no body and no amount, for a signed-in viewer only (401
+  // SIGN_IN_REQUIRED otherwise), on the worker's own 60 s cooldown (inside it the answer
+  // is the held read with `cooldown: true`). Nothing here builds a transaction.
+  exitQuotesLatest: () => request<ExitQuotes>('/exit/quotes/latest', { cache: 'no-store' }),
+
+  refreshExitQuotes: () =>
+    request<ExitQuotes>('/exit/quotes/refresh', { method: 'POST', headers: viewerAuthHeader() }),
+
   // Average cost vs spot (v0.6.0, #98): verified fills with running averages, and stored spot.
   costBasisSeries: (days?: number) =>
     request<import('../costBasis').CostBasisSeries>(`/cost-basis/series${days ? `?days=${days}` : ''}`),

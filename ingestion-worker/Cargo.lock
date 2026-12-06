@@ -1358,6 +1358,7 @@ dependencies = [
  "config",
  "getrandom 0.2.17",
  "hex",
+ "hmac",
  "k256",
  "once_cell",
  "reqwest",

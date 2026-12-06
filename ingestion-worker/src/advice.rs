@@ -999,6 +999,7 @@ pub(crate) fn compute_derived_metrics_with_fills(raw: &RawOnChainData, prev_hwm:
         ladder_profile: None,
         // Filled from the assembled snapshot (#181): bet_suggest::attach_bet_suggestion.
         bet_suggestion: None,
+        exit_preview: None,
         velocity_gas_sandbox: VelocityGasSandbox {
             contracts: fee_entries
                 .iter()

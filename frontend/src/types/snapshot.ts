@@ -62,6 +62,9 @@ export interface DerivedMetrics {
   /** The ladder shape (2.11.0, #169): bars whose area on a log price axis is their capital.
    *  Absent without a tracked ladder or from an older worker. */
   ladder_profile?: import('../ladderProfile').LadderProfile | null;
+  /** The exit preview (2.13.0): where the NOCK is, built from the snapshot with no chain
+   *  read. A measurement, not a plan. Absent from a worker that predates it. */
+  exit_preview?: ExitPreview | null;
 }
 
 /** Plan progress, derived from config + receipt-verified buys only (2.1.0) */
@@ -168,6 +171,143 @@ export interface RouteAttempt {
   route: string;
   nock_out?: string | null;
   reason?: string | null;
+}
+
+/**
+ * The exit preview block (2.13.0): `derived_metrics.exit_preview`. Where the NOCK is and
+ * what one swap could sell from the wallet now, from data already in the snapshot. It
+ * carries no dollar proceeds; those exist only in a read a signed-in viewer asks for
+ * (`ExitQuotes`). Left out of the state hash.
+ */
+export interface ExitPreview {
+  /** wallet_nock_unknown: the snapshot's wallet NOCK is not a plain number, so the
+   *  amount is not known (never read as zero) and no amount is quoted */
+  status: 'ok' | 'no_wallet_nock' | 'wallet_nock_unknown';
+  /** One plain sentence: a measurement, a preview, not a plan */
+  statement: string;
+  /** What one swap can sell now, as of the snapshot. Null only with status
+   *  wallet_nock_unknown */
+  wallet_nock: string | null;
+  total_nock: string;
+  /** NOCK that is not in the wallet (bets, ranges) and what it sits with */
+  locked: ExitLockedPosition[];
+  floor: {
+    configured: boolean;
+    target_nock: string | null;
+    delta_nock: string | null;
+    nock_after_wallet_sale: string | null;
+    /** Numbers only: what remains against the operator's floor */
+    text: string;
+  };
+  basis: {
+    covered_nock: string | null;
+    held_nock: string | null;
+    cost_usd: string | null;
+    /** The coverage line; never proceeds less cost */
+    text: string;
+  };
+  /** The amounts a read would quote. `above_floor` only with a floor set and
+   *  0 < the NOCK above the floor < wallet NOCK; it is worked out from the parts (the
+   *  wallet's NOCK and the positions' NOCK, less the floor) and rounded down to a
+   *  whole NOCK */
+  sizes: Array<{ id: 'wallet' | 'above_floor'; nock: string }>;
+}
+
+export interface ExitLockedPosition {
+  position_id: string;
+  label: string;
+  nock: string;
+  other_token: string;
+  staked_in_gauge: boolean;
+  /** The position's own page in its venue's app (Uniswap). Null for an Aero position:
+   *  the only page known for one is the pool's deposit page, which starts a new position */
+  page_url: string | null;
+}
+
+/**
+ * Exit quotes (2.13.0): NOCK in, USDC out, per place at one block. The body of
+ * GET /exit/quotes/latest and POST /exit/quotes/refresh. Held in the worker's memory
+ * only; read from the chain only on a signed-in viewer's tap, never in a cycle. A
+ * comparison of routes: it sizes nothing and no transaction is built from it.
+ */
+export interface ExitQuotes {
+  /** not_read: nothing was read since the worker started */
+  status: 'ok' | 'partial' | 'unavailable' | 'not_read';
+  detail: string | null;
+  /** True only in an answer given inside the refresh cooldown: the held read, not a new one */
+  cooldown: boolean;
+  block_number: number | null;
+  quoted_at: string | null;
+  /** How old the read was, in seconds on the worker's clock, when this body was served.
+   *  Null when no block was read (and in a body from a worker that does not state it) */
+  age_seconds?: number | null;
+  /** The snapshot the amounts were taken from */
+  snapshot_generated_at: string | null;
+  /** balanceOf(wallet) at the quote block: the exact amount one swap could sell */
+  wallet_nock_at_block: string | null;
+  /** The pool whose mid every figure is measured against */
+  reference: { pool: string; label: string; mid_usd: string } | null;
+  sizes: ExitQuoteSize[];
+  supply: { total_nock: string; wallet_share_pct: string } | null;
+  depth: {
+    pool: string;
+    label: string;
+    nock_reserve: string;
+    usdc_reserve: string;
+    sale_share_of_nock_reserve_pct: string;
+  } | null;
+  holder_rank: { status: 'not_read'; reason: string };
+  caveat: string;
+}
+
+export interface ExitQuoteSize {
+  id: 'wallet' | 'above_floor';
+  /** The exact NOCK amount quoted; the amount to enter in the venue's own app */
+  nock_in: string;
+  venues: ExitVenueQuote[];
+  /** Null unless two or more places were quoted and their amounts differ */
+  more_usdc_venue: string | null;
+  more_usdc_by_usd: string | null;
+  more_usdc_by_pct: string | null;
+  /** The stated-fact sentence, written by the worker */
+  comparison: string;
+}
+
+export interface ExitVenueQuote {
+  venue: string;
+  status: 'ok' | 'unavailable';
+  /** Why it is unavailable; for a drained route, what "drained" means here */
+  reason: string | null;
+  usdc_out: string | null;
+  effective_price_usd: string | null;
+  /** Signed percent against the reference mid; negative is under the mid */
+  vs_mid_pct: string | null;
+  drained: boolean;
+  /** The place's most-USDC route */
+  route: { id: string; label: string; hops: ExitRouteHop[] } | null;
+  routes_tried: ExitRouteTried[];
+  /** The place's own swap page, nothing prefilled; null for an unavailable place and
+   *  for a place no app was observed to trade (the Aerodrome v2 pool) */
+  swap_url: string | null;
+  /** Why a quoted place has no link; shown beside its figure, on a fresh read and an old one */
+  swap_url_note: string | null;
+}
+
+export interface ExitRouteHop {
+  /** Pool address, or the pool id for a Uniswap v4 pool */
+  pool: string;
+  kind: string;
+  /** Swap fee in percent; null when the fee read failed */
+  fee_pct: string | null;
+}
+
+export interface ExitRouteTried {
+  id: string;
+  label: string;
+  status: 'ok' | 'unavailable';
+  reason: string | null;
+  usdc_out: string | null;
+  drained: boolean;
 }
 
 /** One cycle's fill-detection result (v0.6.0, issue #118) */

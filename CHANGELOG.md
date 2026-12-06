@@ -7,6 +7,183 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Recorded
+
+- **Selling the whole stack is on the record as a possibility (operator, 2026-12-06).** It
+  is not a decision and not a plan. The note is
+  [`docs/lore/2026-12-06-an-exit-is-allowed-not-planned.md`](docs/lore/2026-12-06-an-exit-is-allowed-not-planned.md).
+  It also records a correction: a full sale gives exact proceeds and a clean basis going
+  forward, and it does not recover what the stack cost. On the snapshot of 2026-12-06
+  13:18 UTC the recorded cost covered 90,086.79 of 196,183 NOCK ($1,525.05, entered by the
+  operator), so proceeds less that cost would read as a gain of roughly $325 on a stack
+  whose covered part was under its cost. README, "Known flaws in the cost basis", the
+  paragraph "Not a fix: a full sale" (it is not one of the numbered fixes).
+  Not built: a ledger entry for a sale, a realized figure, a basis that restarts at zero,
+  and a floor alarm that knows an exit was deliberate.
+- **`OPERATOR_GUIDANCE.md` section 7.6 is amended for the exit preview only.** Requested
+  by the operator on 2026-12-06: quotes for selling NOCK. "NockNock quotes no other amount"
+  now has one exception: a sell-direction quote of the wallet's own NOCK. The buy quotes
+  remain tranche-only. The rules the amendment sets out (when a quote is read, what the
+  card prints and does not print, how a place is named) were drafted by the agents from
+  that request; they stand once the operator merges or confirms them, and the guidance
+  says so. The operator asked for the card to "recommend one" place; pending the
+  operator's word, the standing rule (a stated fact, never a recommendation) is kept.
+- **The floor is called what the code treats it as**: "the operator's floor (a setting)",
+  not an "invariant", in the comment above `treasury_floor_nock` in `config.yaml.example`.
+  No key and no value changes.
+
+### Added
+
+- **Hermes, a notification channel next to Telegram, Pushover and the webhook (#192).**
+  The operator already runs a Hermes Agent connected to Telegram, so NockNock pushes
+  through it rather than through a bot of its own. New keys
+  `notifications.hermes_webhook_url` (the full route URL) and
+  `notifications.hermes_webhook_secret`; both are needed, and one alone is reported as
+  `incomplete`. Each message is a `POST` of `{"event_type": "nocknock", "delivery_id",
+  "text"}` (plus `cockpit_url` when set), signed with Hermes's generic V2 scheme:
+  `X-Webhook-Timestamp` (Unix seconds) and `X-Webhook-Signature-V2`, the hex HMAC-SHA256
+  of `<timestamp>.<body>`. The delivery id is also `X-Request-ID`, the header Hermes keys
+  its duplicate cache on, and is new for every message. The secret is never sent, logged
+  or returned. Hermes is the fourth channel in `GET /v1/notifications/status` and is
+  sent by `POST /v1/notifications/test` (and the dashboard's TEST button); a failed send
+  reports Hermes's HTTP status and answer, and a 404 says it can mean an unknown route
+  or a rejected signature. A 2xx `ignored` or `duplicate` answer is reported as failed.
+  `DEPLOYMENT.md` §7.2 has the directions: the Hermes route YAML (`signature: generic`,
+  `deliver: telegram`, `deliver_only: true`, `prompt: "{text}"`, `mirror_to_session:
+  true`, the secret from Hermes's environment), the `hermes webhook subscribe`
+  alternative, the LAN-only path from the Podman host to Hermes's port 8644 in k3s (a
+  change to the Hermes HelmRelease, outside this repo), and how to test. Bot chats are not
+  end-to-end encrypted, so nothing secret is sent. New dependency `hmac` 0.12 (already in
+  the lockfile through another crate). Tested against a known HMAC vector computed with
+  Python's `hmac` and a local Hermes stand-in that checks the signature, the ±300 s
+  timestamp and the headers; no live Hermes was called, and the end-to-end test to the
+  operator's Telegram is still to be arranged.
+
+- **Exit preview: a read-only card for the possibility above.** It measures and compares.
+  It does not advise a sale, and it builds, signs and sends nothing.
+  - **In the snapshot, with no chain read**: `derived_metrics.exit_preview` (snapshot spec
+    2.12.0 to 2.13.0, additive; left out of the state hash). Built every full cycle from
+    what the snapshot already holds: the NOCK in the wallet (what one swap can sell now),
+    the total, and each position that holds NOCK outside the wallet with the token it
+    sits with and whether it is staked in a gauge; what would remain against the
+    operator's floor after the wallet's NOCK, and that the DEFENSIVE LOCK directive and a
+    push follow while the floor is set; and the cost-basis coverage (the NOCK the recorded
+    cost covers beside the NOCK held). Two amounts at most are previewed, both
+    measurements: the wallet's NOCK and, when a floor is set and that amount is the
+    smaller of the two, the NOCK above the floor.
+  - **Quotes only on a tap**: `POST /v1/exit/quotes/refresh` takes no body and needs a
+    signed-in viewer (401 `SIGN_IN_REQUIRED` without one), behind the cross-site guard,
+    with its own 60-second cooldown (inside it the held read is returned with
+    `"cooldown": true`). It refuses in words: 503 `NO_SNAPSHOT`, 409 `NO_WALLET_NOCK`,
+    and 409 `WALLET_NOCK_NOT_REPORTED` when the snapshot's wallet NOCK is not a plain
+    number (an amount that is not known is never treated as zero; the block's status is
+    then `wallet_nock_unknown`). `GET /v1/exit/quotes/latest` answers from memory with no
+    RPC call (`not_read` when nothing was read since start). The read is held in memory
+    only: not in the database, not in history, gone on restart. No cycle ever reads a
+    quote for this.
+  - **What one read costs**: 26 RPC requests in the recorded read at block 66880123 (two
+    amounts), 29 at most when every request answers, all at one block, the quotes six at
+    a time. A request is asked again (three times at most) only when the node answers
+    with an RPC error that is not a revert; an HTTP 429 and a timeout are asked once. No
+    read can send more than 75 requests, and an endpoint that throttles every call gets
+    5.
+  - **A read that was paid for is kept**: the read runs in its own task, so a phone that
+    sleeps or a page that reloads does not cancel it. An attempt that fails before it
+    quotes anything does not replace a held read; the tap is told what failed, and the
+    next read may start 10 seconds later instead of 60.
+  - **What is quoted**: the wallet's NOCK balance at the quote's block, NOCK in and USDC
+    out, on nine routes: the seven existing buy routes reversed; the large Aerodrome
+    USDC/NOCK volatile pool `0x85f1aa3a…d626` (through the pool's own `getAmountOut`; the
+    Aero Metaquoter reverts for it); and the second Uniswap v4 USDC/NOCK pool (fee 15000,
+    tick spacing 150, no hooks, id `0x42e0452e…0033`; verified live at blocks 66874651
+    and 66880123, route `uniswap-v4-direct-150`). Each place shows its USDC out, its
+    effective price and the percent under or above the mid of the Uniswap v4 USDC/NOCK 3%
+    pool at the same block. A route that cannot be quoted reads "unavailable" with the
+    reason. A drained route stays listed and says so.
+  - **Three places, named for what was asked**: Aero (the four routes the Aero app's own
+    quoter answers), Uniswap (four routes), and the Aerodrome v2 pool as a place of its
+    own. The pool is not reported under "Aero": app.aero.xyz did not list it on
+    2026-11-14 and the Aero app's quoter reverts for it, and at block 66880123 that quoter
+    returns at most 452.04 USDC for the wallet's amount against the pool's 1,793.87. No
+    swap page is linked for the pool, and the reason is printed beside its figure.
+  - **A fact, not advice**: the comparison names the place that returns more USDC, by how
+    much and at which block, with each place's exact amount. With one place quoted none
+    is named. No gain or loss, no minimum-out, no slippage tolerance, no fraction of the
+    stack, no typed amount, no buy-back line, and no reassurance and no conclusion about
+    market impact. The holder rank reads "not read" with the reason: no holder-list
+    source that works without a key answered on 2026-12-06.
+  - **Also stated with a read, as measurements at its block**: the wallet's share of the
+    NOCK supply on Base and its share of the large pool's NOCK reserve.
+  - **Links**: `app.aero.xyz/swap` (beside an Aero route's figure) and
+    `app.uniswap.org/swap` only, nothing prefilled; the amount to enter is printed beside
+    them. A read always says its age, counted from the age the worker states so a device
+    with a wrong clock cannot make an old read look new. After 10 minutes the links are
+    withheld. A staked Aero position is not linked to a page: the only page known for
+    one is the pool's deposit page, which starts a new position.
+  - **One quiet event** (`exit_preview`, card `exit`), present only when the block is. It
+    never changes the directive and never pushes.
+  - **MCP**: `get_exit_preview` on both transports returns the snapshot block's text and
+    the held quotes with their age. It never triggers a chain read.
+  - **Measured on 2026-12-06** (estimates as of then, not current): the snapshot of 13:18
+    UTC held 187,264.2333 NOCK in the wallet of 196,183 in total, 96,183 above the floor.
+    At block 66,871,162, read on a public Base node by a scout script, about 187,000 NOCK
+    quoted about 1,790.53 USDC on the large Aerodrome pool against about 1,689.33 on the
+    Uniswap v4 3% pool. At block 66,880,123, recorded by the worker's own read path (the
+    test fixture), 187,264.2333 NOCK quoted 1,793.870971 USDC on the Aerodrome v2 pool,
+    1,691.683056 on Uniswap and 452.036896 on Aero.
+  - No migration, no new setting, no new outbound host.
+- **The bet field: two graphs of the WETH/NOCK bets (#196, the operator's request of
+  2026-12-06).** A "Bet field" section under the bet card's line, measurements only.
+  - **Ranges**: one bar per bet across a NOCK-per-WETH axis, in range (green) or out of
+    range (amber), each labelled with its NFT id and value; the bet pool's price is the
+    line. Bets only: no other position and no USD axis.
+  - **Split**: each bet and the field as 100% bars of NOCK and WETH at the bet pool's
+    price, with the USD amounts in the labels, on hover and in a line per row; and the
+    field's NOCK and WETH in USD over the stored snapshots the dashboard already loads
+    for its charts (no request of its own). The phone cockpit shows the field's split
+    only, as one compact bar and its line. With no bets the section is one quiet line.
+  - **Snapshot 2.14.0**, additive: each `bet_suggestion.bets[]` entry gains
+    `nock_per_weth_low` / `nock_per_weth_high` (from its ticks, the formula of
+    `pool.nock_per_weth`) and `nock_usd` / `weth_usd` (NOCK at the pool's `usd_per_nock`,
+    WETH at the cycle's ETH/USD; null when not worked out, never zero). `value_usd` values
+    NOCK at the price source's spot, so the two legs need not add up to it, and the
+    section says so. No new RPC request; the card stays out of the state hash. A stored
+    snapshot older than 2.14.0 is drawn with the same formulas from its own ticks,
+    amounts, pool price and ETH/USD.
+  - **Heavy-side levels, tidal** (operator decision, 2026-12-06: the bet field alerts when
+    its NOCK/WETH split crosses one of a list of operator-set levels, up or down; it is
+    quiet between levels, and the alert reaches the phone). New setting
+    `operator_profile.nock_bets.heavy_side_levels_pct`, no default: levels above 50 and at
+    most 100, ascending, no duplicates; anything else is stated as invalid and gates
+    nothing. The field's NOCK share is the bets' `nock_usd` over `nock_usd + weth_usd`,
+    counting only bets whose two legs are known and saying how many were left out; field
+    level only, never per bet (an out-of-range bet is always 100% one side). A crossing,
+    either way, between the previous snapshot and this one is a top-of-page event for
+    that one cycle (`bet_field:<rose|fell>:<side>:<level>`, card `bet_field`, an in-page
+    link to the bet field and the bets holding the side) and one line in that cycle's
+    push, as a fact of its own like a position closing, so it is pushed once. Several
+    levels in one cycle are one event with the count; a rise names the highest level
+    crossed and a fall the lowest, the level the share now sits under ("fell back below
+    70% NOCK: now 69.9%", not 80%). Inside a band
+    there is a quiet line with the next levels; with the previous share unknown, the line
+    says why. The levels are drawn as faint dashed lines on the split graph. NockNock
+    states the share, the level and the direction and never says what to do. Snapshot
+    2.14.0 gains `bet_suggestion.heavy_side` (folded into the unreleased 2.14.0). The
+    previous share comes from the previous snapshot (no RPC, no query of its own). Tested
+    on the live snapshot of 2026-12-06 and the stored rows of 2026-11-29 to 2026-12-05.
+  - Not built yet (#196's second comment): the fees-against-holding measurement.
+
+### Fixed
+
+- **The quiet ladder line said "Ladder: all 0 rungs deployed" when three rungs had been
+  withdrawn** (seen on 2026-12-06, on the dashboard and in the event text). "All N rungs
+  deployed" is now said only when every rung of the shape is deployed; otherwise the line
+  carries the ladder block's own headline (that day: "Ladder: nothing is left to deposit
+  (3 withdrawn)."). Not changed: the planner still never offers a withdrawn rung again.
+  That dead end is recorded in
+  [`docs/kb/session-2026-12-06-exit-preview.md`](docs/kb/session-2026-12-06-exit-preview.md)
+  and is left for its own decision.
+
 ## [0.10.0] - 2026-12-05
 
 A minor release: the worker's schedule and `POST /v1/ingest` change behaviour, and the

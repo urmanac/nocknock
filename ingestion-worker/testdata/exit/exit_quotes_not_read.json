@@ -1,0 +1,19 @@
+{
+  "age_seconds": null,
+  "block_number": null,
+  "caveat": "Quotes are contract reads at the stated block: estimates as of that time, not a promise. A pool is shallower once your own liquidity is withdrawn from it. The wallet app's own router may route differently. This compares routes; it is not advice to sell.",
+  "cooldown": false,
+  "depth": null,
+  "detail": "No exit quotes were read since the worker started. A signed-in viewer reads them with one tap on the dashboard; nothing reads them on a schedule.",
+  "holder_rank": {
+    "reason": "no keyless source of the NOCK holder list on Base answered on 2026-12-06; rank is not shown",
+    "status": "not_read"
+  },
+  "quoted_at": null,
+  "reference": null,
+  "sizes": [],
+  "snapshot_generated_at": null,
+  "status": "not_read",
+  "supply": null,
+  "wallet_nock_at_block": null
+}

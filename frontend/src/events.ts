@@ -30,6 +30,9 @@ export interface SnapshotEvent {
   would_sign: string | null;
   card: string | null;
   source?: string;
+  /** The one line a cycle pushes for this event, when it is pushed (the bet field's
+   *  crossing, #196); the push itself is decided by the worker. */
+  push?: string | null;
 }
 
 export interface MaintenanceGate {
@@ -100,6 +103,8 @@ export const EVENT_CARDS = [
   'found_positions',
   'accumulation_plan',
   'bet_suggestion',
+  'exit',
+  'bet_field',
 ] as const;
 
 /** The element id for an event's deep link ('#event-…' → 'event-…'). */
