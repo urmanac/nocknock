@@ -31,7 +31,7 @@ The first tranche went through on November 14: $20 for 1,597.93 NOCK at $0.01251
 
 The rest of the cash stayed cash. That was deliberate.
 
-## Why the hurry
+## No hurry
 
 The Uniswap app keeps an all-time performance panel for the wallet's NOCK. On November 14 it read:
 
@@ -55,9 +55,7 @@ The obvious question is why not buy a lot more at $0.0115 and drag the average d
 | About $850 | about 74,000 | $0.015 |
 | About $4,700 | about 412,000 | within 10% of the price |
 
-Getting the average within 10% of the price takes about $4,700. That is roughly five times the whole cash position, and spending the cash position is exactly what Kingdon decided not to do. The price has also been lower: it traded at $0.00486 within the last year. Their answer, from the lore file we wrote up afterwards:
-
-> "Because I've been wrong before, and it can always go back below $0.01, so why the hurry mate."
+Getting the average within 10% of the price takes about $4,700. That is roughly five times the whole cash position, and spending the cash position is exactly what Kingdon decided not to do. The price has also been lower: it traded at $0.00486 within the last year. Their answer, recorded in the lore file we wrote up afterwards: they have misjudged the price before, it can always fall back below $0.01, and so there is no hurry.
 
 So the timer is not there to repair the cost basis. At $20 a day it can't. It keeps them buying a little while staying patient, and it leaves a record they can judge the strategy by later. If NOCK recovers, they may wish they had bought more. If it revisits half a cent, the cash they kept is the reason they can act. Both outcomes are survivable, and that is the point.
 
@@ -76,11 +74,7 @@ Kingdon pictures them as a pyramid with a triangular base: NOCK, cash and gas on
 
 The liquidity positions are not a fifth pillar. They are where the pillars work together: NOCK paired with USDC or ETH, earning fees, selling a little NOCK as the price rises and buying a little back as it falls.
 
-The pillar that needed a ruling was gas. NockNock was reading wallet ETH every cycle and then leaving it out of the total, except once it was inside a liquidity position. Moving ETH into a WETH/NOCK range therefore looked like a gain, and moving it back out looked like a loss. The ruling:
-
-> "Just because I have cash in my pocket doesn't mean I'm going to rip it out when I see a sign that says 'investment low.'"
-
-The same goes for gas and road trips. ETH has utility, so it has value, so it counts in the total. It is not cash, not part of the reserve, and never something NockNock will tell anyone to spend on NOCK. That is the design for v0.5.1, issue [#94](https://github.com/urmanac/nocknock/issues/94).
+The pillar that needed a ruling was gas. NockNock was reading wallet ETH every cycle and then leaving it out of the total, except once it was inside a liquidity position. Moving ETH into a WETH/NOCK range therefore looked like a gain, and moving it back out looked like a loss. The ruling: holding cash is no reason to spend it when the price looks low, and holding gas is no reason to burn it all at once. ETH has utility, so it has value, so it counts in the total. It is not cash, not part of the reserve, and never something NockNock will tell anyone to spend on NOCK. That is the design for v0.5.1, issue [#94](https://github.com/urmanac/nocknock/issues/94).
 
 ## The false HOLD
 

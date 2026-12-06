@@ -1049,7 +1049,7 @@ Live (chudmax, 18:11Z): wallet USDC 930.7834; LP USDC 102.92 (v4 3% 71.04 + Aero
 OPERATOR_GUIDANCE.md:113: 'The default 5% cash target is a long-run weight, not permission to spend down to it'. :110: purchases are paced by the accumulation_plan, 'never invent defaults'.
 The plan path already turned this arm off for the same reason (6071-6072: 'a completed plan must not be followed by "deploy everything that is left"').
 From zero: a new user with treasury_floor_nock 0, $500 wallet USDC and an empty Aero price-source position gets 'Deploy $475.00 of saved USDC ($500.00 available; $0.00 protected as virtual tax reserve, $25.00 kept as cash target) ... toward 120,000'. That budget comes from a 5% default the user never set.
-The operator said today that cash in pocket is not ripped out at an 'investment low' sign; the DCA timer is the mechanism. README.md:55-56 still says dry powder is 'deployed on market retractions'.
+Operator decision, 2026-11-14: available cash is not spent just because the price looks low; the DCA timer is the mechanism. README.md:55-56 still says dry powder is 'deployed on market retractions'.
 - **Impact:** Every user without a plan is told to deploy about 95% of liquid USDC at once. That includes every from-zero user, and the operator if the plan section is ever removed: $811.25 of today's $930.78, below the $950 stable reserve, which exists only inside the plan section.
 - **Proposed fix:** Delete the arm (6145-6152) and carry the facts in the HOLD dip note (63-D): 'Liquid dry powder: $X (wallet USDC $W less the larger of the $C cash target and the $T virtual tax reserve). ... NockNock does not size a lump-sum buy or an outside deposit: budget, tranches and interval are your decision, set in accumulation_plan.' HOLD is on apply_lp_rebuild_bias's idle list, so a fundable LP rebuild still leads.
 Alternative: an informational 'DIP ZONE (No Accumulation Plan)' arm placed just before HOLD, after BATCH HARVEST, and added to the idle list. This keeps a notification when spot crosses $0.020. Confirm with the operator (open question 1).
@@ -1205,7 +1205,7 @@ Wallet ETH/WETH (#94, gas) is never part of wallet_usdc, so this design keeps it
 
 ### Open questions
 
-- Part B (63-C). With no accumulation_plan, the dip arm advises spending wallet USDC down to the 5% cash target. OPERATOR_GUIDANCE §7.7 says that target is 'not permission to spend down to it', and today you said cash in pocket isn't ripped out at an 'investment low' sign. Options: retire the arm and report liquid dry powder as a fact in HOLD, which means no directive change or notification at the $0.020 crossing; or keep a non-sizing 'DIP ZONE (No Accumulation Plan)' directive just before HOLD. #63's original remediation asked for a sized 'Deploy Liquid Dry Powder' directive, which these 2026-11-14 standing orders appear to supersede. OK to supersede it?
+- Part B (63-C). With no accumulation_plan, the dip arm advises spending wallet USDC down to the 5% cash target. OPERATOR_GUIDANCE §7.7 says that target is 'not permission to spend down to it', and the operator decided today (2026-11-14) that available cash is not spent just because the price looks low. Options: retire the arm and report liquid dry powder as a fact in HOLD, which means no directive change or notification at the $0.020 crossing; or keep a non-sizing 'DIP ZONE (No Accumulation Plan)' directive just before HOLD. #63's original remediation asked for a sized 'Deploy Liquid Dry Powder' directive, which these 2026-11-14 standing orders appear to supersede. OK to supersede it?
 - Should the tax reserve stay wallet-only? plan_directive and the LP rebuild already treat it that way, and this patch makes the dip text and guardrail match. cash_reserve_usdc is different: by your 2026-11-14 decision it counts LP USDC.
 - #96 was dropped and the database is disposable. A fresh start resets cumulative_harvested_usd, so the tax reserve restarts at $0, even for harvests already realized this tax year. Is that acceptable (Koinly being the tax record), or should the reserve be rebuildable from chain?
 - 'compound buffer toward 120,000' and the $0.020 accumulation boundary are your own constants, written into advice text that a new user also sees. I propose deleting the 120,000 clause now and leaving the boundary to the deferred 'externalise the legacy advice constants' item. Agreed?
@@ -1715,7 +1715,7 @@ PHILOSOPHY ALREADY IN THE DOCS (the lore doc must stay consistent with these)
 - Zero custody: 'the schedule is a prompt, not a bot' (design note §3).
 - Mock data is a bug.
 - The operator's numbers are the operator's. Agents may improve the soundness of the strategy, not the allocation (OPERATOR_GUIDANCE §7.9).
-- Protect cash: 'There might be a dip!' The reserve is held at any price and only the operator lowers it.
+- Protect cash: it is kept in part for a possible dip. The reserve is held at any price and only the operator lowers it.
 - The LP rebuild bias is cash-neutral.
 - 'We need to trade more': the LP overlap with the floor is deliberate.
 - Do not fill out-of-range positions. Link the Aero app, never aerodrome.finance.

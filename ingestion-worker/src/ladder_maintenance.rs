@@ -1,8 +1,8 @@
 //! Ladder maintenance (issue #169): what each tracked ladder rung's rule says this cycle,
 //! gated by the operator's own restraint settings. A measurement, never a directive.
 //!
-//! The operator's words (2026-11-21): "I know how to keep it in my pants! But abstractly we
-//! need a 'keep it in your pants' model at some level." So every suggestion here is gated by
+//! Operator decision (2026-11-21): the operator exercises restraint personally, but the software
+//! needs an explicit restraint model of its own. So every suggestion here is gated by
 //! `operator_profile.ladder_maintenance`, and none of its keys has a default: a rule whose
 //! settings are not all set is off, and the block names the settings that turn it on.
 //!
@@ -21,7 +21,7 @@
 //!   recovery point, or makes a new low). A deep rung is never moved, never chased down and
 //!   never pulled before both of its settings say so.
 //! - deep, fully converted (the price at or below its bottom): reported, with no setting.
-//!   NockNock never suggests a lower ladder ("we can wait it out").
+//!   NockNock never suggests a lower ladder: the operator can wait it out.
 //! - cap: out of range above means it sold its NOCK, by design. Stated; NockNock never
 //!   suggests putting NOCK back into it (the ladder suggestion card alone offers a cap).
 //!

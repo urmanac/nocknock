@@ -562,7 +562,7 @@ fn every_audited_call_to_action_has_its_tier() {
     }
 }
 
-/// The operator's rule (2026-11-21, "Top when wallet < $950"): top whenever wallet USDC alone
+/// The operator's rule (2026-11-21, reserve $950): top whenever wallet USDC alone
 /// is below the reserve, with the split and the ETH/USDC ranges' line. Numbers recomputed
 /// independently from the live fixture (each range's liquidity on its own pool's curve).
 #[test]

@@ -7,8 +7,8 @@
  * Both render nothing when the snapshot lists no ladder, so every other snapshot looks
  * exactly as it did. Facts only, no button: a ladder is measured, never steered.
  *
- * Each rung is one compact summary row (#169, operator 2026-11-21: the rows "have too much
- * text for their width, they leak out"): its label, rung, a short badge, what it holds in
+ * Each rung is one compact summary row (#169, operator report 2026-11-21: the rows held too
+ * much text for their width and overflowed): its label, rung, a short badge, what it holds in
  * plain numbers and its range at 4 significant figures. The rest (against its top, since its
  * deposit, fees, the maintenance line) is behind a per-row <details>. Every flex row wraps,
  * every flex child may shrink (min-width: 0) and long text breaks anywhere, so nothing can

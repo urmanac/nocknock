@@ -270,9 +270,9 @@ the Aerodrome UI and pastes the transaction hash. Phase 2 removes the copy-paste
 
 ### 8.1 Operator decision: LP rebuild is a standing bias, not part of the plan
 
-Open question 5 is resolved (operator, 2026-11-14): *"rebuilding the tranches has
-basically no net cash position change so we should always act with a bias towards doing
-that."* The engine's own accounting agrees: `total_stable_usd` is wallet USDC plus USDC
+Open question 5 is resolved (operator decision, 2026-11-14): rebuilding the tranches leaves
+the net cash position essentially unchanged, so the engine acts with a standing bias
+towards doing it. The engine's own accounting agrees: `total_stable_usd` is wallet USDC plus USDC
 inside positions, so moving funds into ranges changes where the stable balance sits, not
 how large it is.
 
@@ -294,8 +294,8 @@ name the limiting guardrail if they shrink.
 
 ### 8.1a Operator decision: protect the cash position
 
-Operator, 2026-11-14: *"Let's not dilute the cash position overtly — we have lots of
-cash, we want to keep it. There might be a dip!"* The default targets (cash 5%) would
+Operator decision, 2026-11-14: do not dilute the cash position overtly; the operator holds
+plenty of cash and wants to keep it, in part for a possible dip. The default targets (cash 5%) would
 have let a plan spend about $929 of the $1,053 on hand, and the example plan ($500 over
 five daily buys) nearly half.
 
@@ -410,7 +410,7 @@ Open strategy questions this leaves, none decided:
 
 - **Dip behaviour of LP USDC.** With USDC in a range counted as reserve, a falling price
   spends the reserve automatically (the range buys NOCK). That is a price-triggered buy
-  ladder, which may be exactly what "there might be a dip" wants, or may not be.
+  ladder, which may be exactly what keeping cash for a possible dip intends, or may not be.
 - **Execution cost is unmeasured.** The first tranche paid ~1.8% over spot. The ledger
   stores the fill price but not spot at the fill's block, so cost per venue cannot yet
   be tracked over time.

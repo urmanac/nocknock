@@ -1,6 +1,6 @@
 # Four pillars, and no hurry
 
-*Lore entry, 2026-11-14. The operator's position in their own words where possible,
+*Lore entry, 2026-11-14. The operator's position, stated plainly and
 written up by Claude after a long session that re-entered the market from cash. It
 explains the reasoning behind the numbers in NockNock. It is one person's position about
 one wallet, not a recommendation to anyone.*
@@ -19,10 +19,9 @@ the record, not NockNock.
 Picture a pyramid with a triangular base. The three corners on the ground are NOCK, cash
 and gas, and the fourth corner, at the top, is AERO.
 
-> "We don't want to be in any pyramid scheme, so we neither minimize nor maximize the
-> importance of the pillars. They just are. If they grow, that's good. We try to keep
-> them in balance so that we can say we have a diversified shit-coin portfolio."
-> — the operator
+Operator decision, 2026-11-14: the pillars are neither minimized nor maximized in
+importance. They simply are, and growth in any of them is good. They are kept in balance so
+that the portfolio stays diversified.
 
 | Pillar | What it is for | How NockNock treats it |
 |---|---|---|
@@ -45,9 +44,8 @@ target" is not a signal to buy.
 
 ### Cash and gas are not road-trip money
 
-> "Just because I have cash in my pocket doesn't mean I'm going to rip it out when I see
-> a sign that says 'investment low.' Similarly, just because I have some gas in the bank
-> doesn't mean I'm going to go on a huge road trip and burn it all right away."
+Operator decision, 2026-11-14: holding cash is no reason to spend it when the price looks
+low, and holding gas is no reason to burn it all at once.
 
 A little extra gas is fine to keep around, the same as a little extra cash. It has
 utility, so it has value. It is still not investable capital: its price can fall like
@@ -107,8 +105,8 @@ pillar is exactly what we decided not to do. No purchase of that size is schedul
 
 **Second, the price has been lower.** It traded at $0.00486 within the last year.
 
-> "Because I've been wrong before, and it can always go back below $0.01, so why the
-> hurry mate."
+The operator has misjudged the price before, and it can always fall back below $0.01, so
+there is no hurry.
 
 So we accept being underwater for a while. If NOCK recovers, we may wish we had bought
 more at $0.0115. If it revisits $0.005, the cash we kept will be the reason we can act.
@@ -121,8 +119,8 @@ five $20 tranches, 24 hours apart. NockNock says when the next one is due, check
 against its on-chain receipt, and never buys anything itself. The plan holds a cash
 reserve at any price, and it pauses when the market is overextended.
 
-> "That's what the DCA strategy timer is for — to encourage a little light growth,
-> especially in a way where we're buying low and selling high."
+Operator decision, 2026-11-14: the DCA timer exists to encourage a little light growth,
+buying low and selling high.
 
 The timer is not there to repair the cost basis, and at this size it can't. It keeps us
 buying a little while staying patient, and it leaves a record we can judge the strategy
@@ -135,10 +133,9 @@ Balances, positions, fees and the receipts of buys we record are read from the c
 Price history is backfilled from public market feeds. The high-water mark and the charts
 live only in NockNock's database, which is a convenience, not the record.
 
-> "We can always do that, even when our history is wiped out and we are getting a
-> fresh, new start with an empty database and the latest release from urmanac/nocknock —
-> we just need our wallet. That's completely out of scope for nocknock to manage. It's
-> the Uniswap wallet!"
+Operator decision, 2026-11-14: a fresh start needs only the wallet, an empty database and
+the latest release from urmanac/nocknock. Keeping the record is out of scope for NockNock;
+the record is the Uniswap wallet.
 
 What that means in practice:
 
@@ -159,9 +156,9 @@ What that means in practice:
 We did not start from zero. We came to NockNock already holding NOCK, liquidated, and
 came back in. That is not the path a newcomer takes.
 
-> "It's not meant to be our focus... But we're building in public, which means we are
-> always at risk of serving as an example to someone else. And so we do always need to
-> consider them, as well."
+Operator decision, 2026-11-14: newcomers are not the focus, but NockNock is built in
+public, so it may always serve as an example to someone else, and newcomers must always be
+considered.
 
 So the rule for a newcomer is the rule for us, stated plainly: **NockNock reads your
 wallet and states facts. Every number that sizes an action is yours.** That covers the

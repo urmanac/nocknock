@@ -33,7 +33,7 @@ import { LaddersCard } from './components/Ladders';
 import { RangeSideList } from './components/PositionRangeNotes';
 
 // The real wallet on 2026-12-05 (quietPositions.fixture.ts): 10 tracked positions, 5 of
-// them emptied; 7 closed; 4 empty ladder rungs. The operator: "way too noisy".
+// them emptied; 7 closed; 4 empty ladder rungs. The operator judged this too noisy.
 const data = { positions: F.positions, closed_positions: F.closed_positions, ladders: F.ladders };
 
 describe('empty tracked positions fold into one line (v0.10.0)', () => {
