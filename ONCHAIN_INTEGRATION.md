@@ -1688,3 +1688,216 @@ still read as the bet pool: bets are found and counted, and only a new bet is no
   (`earned`, §9), not a rate.
 - **An unstaked bet** (`rewards=fees`, minted to the wallet) is not detected through the gauge;
   it would reach the wallet as a Transfer and is outside this path.
+
+---
+
+## 17. Exit Preview: Selling NOCK for USDC, Read Only (snapshot 2.13.0) — Verified Record
+
+The exit preview quotes NOCK in and USDC out, on demand, for a signed-in viewer
+(`POST /v1/exit/quotes/refresh`; `ingestion-worker/src/exit_quotes.rs`). It never builds,
+signs, simulates for sending or sends a swap, an approval, an unstake or a withdrawal: every
+request is an `eth_call` with `to` and `data` only, or the one block-header read. No calldata
+for a trade exists anywhere in it. The buy quotes of §11 are unchanged (tranche only, USDC in).
+
+Everything below was read through the keyless public RPC `https://base-rpc.publicnode.com` on
+2026-12-06 with read-only calls. Two blocks are named: **66874651** (13:55:05 UTC), where the
+facts about the pools and the Router were first read by a scratch script, and **66880123**
+(14:13:20 UTC), where one whole exit read was recorded by the worker's own read path
+(`fetch_exit_quotes_within`, through `test_record_exit_quotes_fixture`) into
+`ingestion-worker/testdata/exit/sell_quotes_block_66880123.json`: every request and the node's
+answer to each. The replay tests in `tests_exit.rs` run the same code against that file. The
+file was recorded a second time at the same block later that day, after the place naming
+below changed which fees a read asks for: it then held 26 requests instead of 24, the 24
+earlier answers came back byte for byte the same, and the two new ones are the Aero basic
+pool's fee reads (`customFee(pool)` = 0 on the fee module, `defaultFee()` = 30 on the
+factory: 0.3%). The recorder refuses any endpoint other than the keyless public one, so the
+file's `rpc` line cannot name an endpoint it was not recorded through.
+
+### The buy routes, reversed
+
+The seven routes of §11 are quoted in the other direction by a pure reversal of
+`route_table()` (`reversed`; not a second hand-written table): the same pools in the opposite
+order, NOCK as the input token. The quoters are the same contracts and selectors as §11:
+
+| Route id | Path | Asked through |
+|---|---|---|
+| `aero-basic-direct` | NOCK → USDC | Aero Metaquoter `quoteExactInput(address[],address,uint256)` `0x76278b93`, token in NOCK |
+| `aero-cl50-weth` | NOCK → WETH → USDC | Aero Metaquoter |
+| `aero-cl100-weth` | NOCK → WETH → USDC | Aero Metaquoter |
+| `aero-usdt-weth` | NOCK → WETH → USDT → USDC | Aero Metaquoter |
+| `uniswap-v4-direct` | NOCK → USDC (3% pool) | V4Quoter `quoteExactInputSingle` `0xaa9d21cb`, `zeroForOne = false` |
+| `uniswap-v3-weth` | NOCK → WETH → USDC | QuoterV2 `quoteExactInput` `0xcdca1753` |
+| `uniswap-v4-eth` | NOCK → ETH → USDC | V4Quoter `quoteExactInput` `0xca253dc9`, currency in NOCK |
+
+At block 66880123 every one of them answered for both amounts quoted (187,264.2332922150918107
+NOCK, the wallet's balance at that block, and 95,449 NOCK, the NOCK above the 100,000 floor):
+
+| Route | 187,264.23 NOCK in | 95,449 NOCK in |
+|---|---|---|
+| `aero-basic-direct` | 452.036896 USDC | 364.249885 USDC |
+| `aero-cl50-weth` | 295.447292 | 295.438223 |
+| `aero-cl100-weth` | 295.365770 | 295.356704 |
+| `aero-usdt-weth` | 295.707780 | 295.698705 |
+| `uniswap-v4-direct` | 1,691.683056 | 868.041289 |
+| `uniswap-v3-weth` | partial fill (below) | 830.422761 |
+| `uniswap-v4-eth` | 211.404980 | 211.404971 |
+| `aerodrome-v2-direct` (below) | 1,793.870971 | 916.846548 |
+| `uniswap-v4-direct-150` (below) | 1,687.028455 | 879.723192 |
+
+The mid of the price-source pool (Uniswap v4 USDC/NOCK 3%, StateView `getSlot0`) at that block
+is $0.00945088 per NOCK.
+
+**Partial fills.** For 187,264 NOCK the Uniswap v3 route's QuoterV2 call returns an amount and
+no error although a pool on it cannot take the whole input: a `sqrtPriceX96After` entry of the
+answer sits at Uniswap's price bound. `pool_exhausted` (§11) reads that, and the route is
+`unavailable` with "a pool on this route ran out of liquidity before the whole amount was
+swapped". The same check is kept on Metaquoter answers. A V4Quoter answer carries no such
+words and is not read for them (§11 records that the V4Quoter reverts instead).
+
+**Drained routes.** The Aero concentrated routes return about 295 USDC for 187,264 NOCK and for
+95,449 NOCK alike, and `uniswap-v4-eth` about 211 USDC for both: their pools have that much to
+give and no more. Such a quote is the contract's real answer and is far from a sale price, so a
+route is marked `drained` (and stays listed, with the reason) when, with two amounts at least
+1.9 times apart, the larger returns less than 1.05 times the USDC of the smaller; or when, at
+any amount, its price is more than 50% under the mid. At this block five of the nine routes are
+marked at the wallet's amount and a sixth is the partial fill above.
+
+**A gap in the rule when one amount is quoted.** With no floor set, or with the NOCK above the
+floor not smaller than the wallet's, a read quotes one amount and the pair rule cannot run:
+only the 50%-under-the-mid rule can mark a route. A route whose pool has already given what it
+has, at a price between the mid and 50% under it, is then not labelled. At block 66880123 no
+route sat in that band (the drained ones were 59% to 97% under the mid), so this was not
+observed; it follows from the rule. A second, undisplayed probe amount would close it at the
+cost of 9 more requests per read. That is not built: the contract quotes the wallet's NOCK and
+the NOCK above the floor and nothing else, and adding an amount is the operator's decision.
+
+### The Aerodrome v2 volatile USDC/NOCK pool `0x85f1aa3a70fedd1c52705c15baed143e675cd626`
+
+Read at block 66874651, and the first five again at 66880123 (in the fixture's `verification`):
+
+| Call | Selector | Answer |
+|---|---|---|
+| `pool.factory()` | `0xc45a0155` | `0x420DD381b31aEf6683db6B902084cB0FFECe40Da` (the Aerodrome v2 PoolFactory) |
+| `pool.stable()` | `0x22be3de1` | false |
+| `pool.token0()` / `token1()` | `0x0dfe1681` / `0xd21220a7` | USDC / NOCK |
+| `factory.isPool(pool)` | `0x5b16ebb7` | true |
+| `pool.symbol()` / `name()` | `0x95d89b41` / `0x06fdde03` | `vAMM-USDC/NOCK` / `Volatile AMM - USDC/NOCK` |
+| `factory.getPool(USDC, NOCK, false)` | `0x79bc57d5` | the pool |
+| `factory.getFee(pool, false)` | `0xcc56b2c5` | 30 (basis points: 0.3%) |
+| `pool.getReserves()` | `0x0902f1ac` | 321,722.947058 USDC and 33,297,567.2515 NOCK at block 66880123 |
+
+**The Aero Metaquoter does not quote it.** `quoteExactInput([pool], NOCK, amount)` reverts
+`execution reverted: IP` (at 100, 93,500 and 187,000 NOCK at block 66874651, and at the
+wallet's amount at block 66880123). The Metaquoter's `factoryRegistry()` (`0x3bf0c9fb`) is
+`0x7b2a2c12dc5ea2a31455952a05031c3e4bb28f3e`; the Aerodrome Router's is
+`0x5c3f18f06cc09ca1910767a34a20f771039e37c0`. Since the Metaquoter gives no figure for it,
+this one route asks the pool itself:
+
+- `pool.getAmountOut(uint256 amountIn, address tokenIn)`, selector `0xf140a35a`, with NOCK as
+  `tokenIn`. One word comes back: the USDC out, after the pool's fee.
+
+**The Aerodrome Router agrees with the pool.** Router
+`0xcF77a3Ba9A5CA399B7c97c74d54e5b1Beb874E43`: `defaultFactory()` (`0xd4b6846d`) is the factory
+above; `poolFor(NOCK, USDC, false, 0x0)` (`0x874029d9`) is the pool;
+`getAmountsOut(uint256,(address,address,bool,address)[])` (`0x5509a1ac`) for the one hop NOCK →
+USDC returns exactly the pool's `getAmountOut` figure: 0.963119 / 898.005419 / 1,791.011219
+USDC for 100 / 93,500 / 187,000 NOCK at block 66874651, and 1,793.870971 USDC for the wallet's
+amount at block 66880123. The worker does not call the Router; this is recorded as evidence.
+
+**How it is named: its own place, with no link.** The pool is an Aerodrome factory pool, and
+that is all that was established about where it trades. What is on record says the Aero app
+does not trade it: app.aero.xyz answered "Pool not found" for it on 2026-11-14 (§7, §11), the
+Aero app's own quoter (the Metaquoter) reverts for it at every amount tried on 2026-12-06, and
+at block 66880123 the most that quoter returns for the wallet's amount on any route is
+452.036896 USDC (`aero-basic-direct`), against the pool's 1,793.870971. Reporting the pool's
+figure under the name "Aero", beside a link to app.aero.xyz, would say the Aero app returns
+four times what its quoter answers. So:
+
+- The read reports **three places**: **Aero** (the four routes the Metaquoter answers),
+  **Uniswap** (four routes) and **Aerodrome v2 pool** (route id `aerodrome-v2-direct`, hop kind
+  "Aerodrome v2 volatile"), in that order.
+- The Aerodrome v2 pool carries **no swap link** (`swap_url` null). Beside its figure, on a
+  fresh read and on an old one, the worker says: "No swap page is linked for this pool:
+  app.aero.xyz did not list it on 2026-11-14, the Aero app's quoter reverted for it on
+  2026-12-06, and which app trades it was not established. The figure is the pool's own
+  getAmountOut answer."
+- `https://app.aero.xyz/swap` is linked only beside an Aero route's figure.
+- The comparison sentence names the place by what was asked. At block 66880123: "Aerodrome v2
+  pool returns more USDC by 6.04% ($102.19) for 187,264.2333 NOCK at block 66880123:
+  1,793.870971 USDC against 1,691.683056 on Uniswap and 452.036896 on Aero." Each amount is
+  printed exactly, so the difference follows from the amounts printed.
+
+Which app, if any, lets a wallet swap through this pool was not observed. The Aerodrome Router
+contract above quotes it; no front end was opened.
+
+### The second Uniswap v4 USDC/NOCK pool
+
+Pool key (USDC, NOCK, fee 15000, tick spacing 150, no hooks); its id is the keccak256 of that
+key, `0x42e0452e7ce8557b889af78f0fefff309f193028824910ebbce863a06c240033` (a test recomputes
+it, and the 3% pool's known id by the same arithmetic). At block 66874651 StateView `getSlot0`
+gave tick 276735 and lpFee 15000, and `getLiquidity` (`0xfa6793d5`) a nonzero value; the
+V4Quoter answered in the sell direction (`zeroForOne = false`): 0.944295 / 862.182176 /
+1,684.757379 USDC for 100 / 93,500 / 187,000 NOCK (the 3% pool: 0.915812 / 850.437662 /
+1,689.328469). It is quoted as route `uniswap-v4-direct-150` under Uniswap.
+
+### One read, counted
+
+One read at block 66880123 is 26 requests: 1 `eth_getBlockByNumber("latest")`; at that block
+`NOCK.balanceOf(wallet)` (`0x70a08231`), StateView `getSlot0` of the price-source pool
+(`0xc815641c`), `NOCK.totalSupply()` (`0x18160ddd`) and the v2 pool's `getReserves()`; 18
+quotes (nine routes at two amounts); and 3 fee reads (`factory.getFee` for the v2 pool, and
+`customFee(pool)` and `defaultFee()` for the Aero basic pool, which is Aero's reported route at
+this block; the Uniswap v4 fees are fixed by the pool key). Fees are read as §11 reads them:
+one read per concentrated hop, two for the basic pool, each pool once.
+
+| | Requests |
+|---|---|
+| Two amounts, the recorded read | 26 |
+| Two amounts, the most when every request answers (6 fee reads) | 29 |
+| One amount, every request answers | 14 and the fee reads, 18 at most |
+| An endpoint that answers the header and throttles every call (HTTP 429) | 5 |
+| The most any read can send | 75 |
+
+**What is asked again, and what is not.** A side read or a quote is asked again, up to three
+times in all (after 200 ms, then 400 ms), only when the node answers with an RPC error that is
+not a revert: that is what "header not found" is, from a node behind a load balancer that has
+not seen the block yet, and it is why the retry exists. An HTTP 429, a timeout, a failed
+connection and an answer that is not JSON are asked once: asking a throttling endpoint again
+at once only adds to what it is throttling. A revert is the contract's answer and is never
+asked again. The header read is §11's own and may be asked up to three times; a fee read is
+asked once. The ceiling of 75 is 3 for the header, 12 for the four side reads, 54 for the
+eighteen quotes and 6 fee reads; a read reaches it only if a node answers every one of those
+calls with such an error twice and then answers. The replay tests count each of these cases.
+
+**Six at a time.** The quotes are not sent all together: at most six `eth_call`s of a read's
+quotes are in flight at once (`EXIT_QUOTES_AT_ONCE`), the rest wait their turn. The tranche
+quotes of §11 send seven together. A read runs outside the cycle's gate, so it can overlap a
+cycle's own requests.
+
+Reads are at least 60 seconds apart. A read runs in its own task and is abandoned after 30
+seconds; a client that goes away does not cancel it, and what it read is held. An attempt that
+reached no block (at most the header and the four side reads were asked, and nothing was
+quoted) does not replace a held read that did reach one, and after it the next read may start
+10 seconds later instead of 60.
+
+### Not verified
+
+- **Alchemy answering these calls, and their burst.** Every read above went through the
+  public RPC. The deployed worker sends them to its Alchemy endpoint. They are standard
+  `eth_call`s at a named block and one `eth_getBlockByNumber`, like §11's, but none was sent
+  to Alchemy here: whether six calls at once beside a cycle's own requests are throttled
+  there, and how a throttled request is billed, was not measured. No signed-in read has been
+  made on the deployed box.
+- **How the venue apps route, and which app trades the v2 pool.** Whether any front end sends
+  a NOCK → USDC swap through the Aerodrome v2 pool, whether the Aero app splits an order
+  across its basic and concentrated pools, and how the Uniswap app splits between the two v4
+  pools, was not observed. No app was opened. The quotes are single-route contract reads. A
+  split across routes can return more than any one route here.
+- **Whether NOCK charges a fee on transfer.** No quoter would show one. Not read.
+- **Why the Metaquoter reverts "IP".** The two FactoryRegistry addresses differ; that the
+  Metaquoter's registry lacks the v2 factory was not read from it.
+- **What a swap settles at.** A quote is the state at one block. Nothing here estimates the
+  price a later transaction gets, and the pools are shallower once the operator's own
+  liquidity is withdrawn from them.
+- **Holder rank.** No keyless source of the NOCK holder list on Base answered on 2026-12-06,
+  so no rank is read or shown.

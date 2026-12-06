@@ -193,6 +193,19 @@ Theorized fixes (not built, not tested):
 5. State the coverage beside the average ("covers 90,087 of 187,086 NOCK") wherever the
    average is shown, so a partial basis cannot be read as the whole stack's.
 
+**Not a fix: a full sale.** This is not one of the fixes above and the project does not
+propose it. The operator put the possibility on the record on 2026-12-06; it is not a
+decision and not a plan
+([lore](docs/lore/2026-12-06-an-exit-is-allowed-not-planned.md)). What a sale of the whole
+stack would settle is narrow: with zero NOCK there is zero cost and nothing to allocate
+between sold and held units, so a later purchase would start from a clean basis. It would
+not recover what the stack cost. On the snapshot of 2026-12-06 13:18 UTC the basis
+covered 90,086.79 of 196,183 NOCK ($1,525.05, entered by the operator), so proceeds less
+that basis would read as a gain of roughly $325 (all NOCK was $1,850.49 at spot, before
+fees and price impact) while the covered part alone was $675.31 under its cost. Knowing
+the historical cost still depends on fixes 1 to 4, which are not built, and NockNock has
+no ledger entry for a sale.
+
 Where the numbers are: `derived_metrics.cost_basis` in the snapshot, the series behind
 the chart at `GET /v1/cost-basis/series` (fills with their running averages, and stored
 spot; gaps in the price history stay gaps, while consecutive backfilled candles are one
@@ -203,6 +216,33 @@ history restarts from backfilled candles, so older stretches of the spot line ar
 A backfilled candle is drawn at its open time with its open price (the price at that
 instant), and a buy is matched to the worker's own stored read when one lies within 60
 minutes of it, otherwise to the nearest backfilled point in that window.
+
+### Exit preview (built on `feat/exit-preview`, not released)
+
+On 2026-12-06 the operator put on the record that selling the whole stack is a
+possibility. It is not a decision and not a plan
+([lore](docs/lore/2026-12-06-an-exit-is-allowed-not-planned.md);
+[`OPERATOR_GUIDANCE.md`](OPERATOR_GUIDANCE.md) §7.6). The exit preview is the read-only
+card that goes with it.
+
+- **What it is.** A quiet card. From the snapshot, with no chain read, it states where
+  the NOCK is (the wallet, and what sits in bets or ranges and would have to be withdrawn
+  first), what would remain against your floor if you set one, and how much of the stack
+  has a cost on record. On a signed-in viewer's tap it reads, at one block, what the
+  wallet's NOCK returns in USDC at each place it can quote, and states which place
+  returns more and by how much, as a fact. The places are three: Aero (what the Aero
+  app's own quoter answers), Uniswap, and the Aerodrome v2 USDC/NOCK pool, which is a
+  place of its own with no swap link because that quoter does not price it and no app was
+  observed to trade it. Every figure carries its block, its time and its age. After 10
+  minutes the swap links are withheld.
+- **What it is not.** Not advice to sell, and not a recommendation of a place. It prints
+  no gain or loss, no minimum-out, no slippage tolerance, no fraction of the stack and no
+  holder rank. It takes no typed amount. It builds no transaction, never changes the
+  directive and never pushes. Quotes are never read in a cycle: only on that tap.
+
+The snapshot block and the two routes are specified in `specs/core/`; what was read on
+chain, and what was not verified, is in [`ONCHAIN_INTEGRATION.md`](ONCHAIN_INTEGRATION.md)
+§17.
 
 ---
 
@@ -415,6 +455,7 @@ To connect NockNock to Claude Desktop, Gemini Antigravity, Cursor, or Mecris, ad
 - `get_shot_advice`: The current directive, its details, uncollected LP fees, collectible AERO rewards and the total collectible as three labelled lines, and the harvest rule (which counts LP fees only).
 - `simulate_claim_fees`: Gas versus uncollected LP fees across the tracked LP positions, then collectible AERO rewards and the total collectible. A staked Aero position's row states its reward (amount, USD value, the gauge it is collected from, in the Aero app) and then why its LP fees are not LP-claimable. A gas estimate for collecting a reward is printed only for a gauge whose claim call is verified on-chain ([`ONCHAIN_INTEGRATION.md`](ONCHAIN_INTEGRATION.md) §9); otherwise the row says the gas is not estimated. These are amounts, not a suggestion to claim, and no transaction is built for a reward.
 - `get_accumulation_plan`: Your DCA plan's status, next tranche, verified buys, swaps found on-chain that await your confirmation (listed only: MCP has no write tool), the LP rebuild bias and, while a tranche is due, read-only route quotes for that amount on Aero and Uniswap (a comparison, not a recommendation).
+- `get_exit_preview` (built on `feat/exit-preview`, not released): where the NOCK is (the wallet, and each position that holds NOCK), what would remain against your floor, what the recorded cost covers, and the exit quotes the worker holds with their age: NOCK in and USDC out per place at one block, which place returns more as a stated fact, and each place's own swap page (withheld once the read is more than 10 minutes old; none for the Aerodrome v2 pool). It takes no argument and never reads the chain: quotes are read only on a signed-in viewer's tap on the dashboard. A measurement, not a plan and not advice to sell.
 
 Every answer ends with the snapshot's generation time and the worker's health.
 
