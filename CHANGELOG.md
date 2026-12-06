@@ -109,6 +109,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     test fixture), 187,264.2333 NOCK quoted 1,793.870971 USDC on the Aerodrome v2 pool,
     1,691.683056 on Uniswap and 452.036896 on Aero.
   - No migration, no new setting, no new outbound host.
+- **The bet field: two graphs of the WETH/NOCK bets (#196, the operator's request of
+  2026-12-06).** A "Bet field" section under the bet card's line, measurements only.
+  - **Ranges**: one bar per bet across a NOCK-per-WETH axis, in range (green) or out of
+    range (amber), each labelled with its NFT id and value; the bet pool's price is the
+    line. Bets only: no other position and no USD axis.
+  - **Split**: each bet and the field as 100% bars of NOCK and WETH at the bet pool's
+    price, with the USD amounts in the labels, on hover and in a line per row; and the
+    field's NOCK and WETH in USD over the stored snapshots the dashboard already loads
+    for its charts (no request of its own). The phone cockpit shows the field's split
+    only, as one compact bar and its line. With no bets the section is one quiet line.
+  - **Snapshot 2.14.0**, additive: each `bet_suggestion.bets[]` entry gains
+    `nock_per_weth_low` / `nock_per_weth_high` (from its ticks, the formula of
+    `pool.nock_per_weth`) and `nock_usd` / `weth_usd` (NOCK at the pool's `usd_per_nock`,
+    WETH at the cycle's ETH/USD; null when not worked out, never zero). `value_usd` values
+    NOCK at the price source's spot, so the two legs need not add up to it, and the
+    section says so. No new RPC request; the card stays out of the state hash. A stored
+    snapshot older than 2.14.0 is drawn with the same formulas from its own ticks,
+    amounts, pool price and ETH/USD.
+  - Not built yet (#196's second comment): the heavy-side setting, its top-tier event and
+    the fees-against-holding measurement.
 
 ### Fixed
 

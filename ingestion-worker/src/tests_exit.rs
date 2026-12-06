@@ -2477,9 +2477,11 @@ fn test_no_exit_text_tells_anyone_what_to_do() {
 
 #[test]
 fn test_the_exit_preview_is_in_2_13_0_and_in_the_specs() {
-    assert_eq!(SNAPSHOT_SPEC_VERSION, "2.13.0");
+    // The exit preview shipped in 2.13.0; the bet field (#196) moved the spec to 2.14.0.
+    assert_eq!(SNAPSHOT_SPEC_VERSION, "2.14.0");
     let snapshot_spec = include_str!("../../specs/core/snapshot.yaml");
-    assert!(snapshot_spec.contains("  version: 2.13.0"));
+    assert!(snapshot_spec.contains("  version: 2.14.0"));
+    assert!(snapshot_spec.contains("2.13.0 (the exit preview"));
     for field in [
         "exit_preview:",
         "ExitPreview:",

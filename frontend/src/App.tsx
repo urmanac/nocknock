@@ -62,6 +62,7 @@ import { foundNeedsAttention } from './foundPositions';
 import { eventsOf } from './events';
 import { ladderSuggestionOf } from './ladderSuggestion';
 import { BetQuietLine, BetSuggestionCard } from './components/BetSuggestionCard';
+import { BetFieldSection } from './components/BetFieldSection';
 import { betAtTop, betSuggestionOf } from './betSuggestion';
 import { ExitQuietLine } from './components/ExitCard';
 import { FoundPositionsCard } from './components/FoundPositions';
@@ -542,6 +543,10 @@ function Dashboard() {
         <LaddersCard data={rawData} />
         {!betTop && <EventAnchors events={pageEvents} card="bet_suggestion" />}
         <BetQuietLine bet={bet} syncStatus={freshness.syncStatus} onChanged={refetch} />
+        {/* The bet field (#196): the bets' ranges in NOCK per WETH, how each bet and the
+            field split between NOCK and WETH, and the field over the loaded history.
+            Measurements only; one quiet line with no bets. */}
+        <BetFieldSection data={rawData} history={history} generatedAt={snapshot?.meta?.generated_at} syncWindowSeconds={syncWindowSeconds} />
         {/* The exit preview (2.13.0): a measurement, not a plan, so only ever a folded
             quiet line here. Quotes are read on a signed-in viewer's tap. No input. */}
         <EventAnchors events={pageEvents} card="exit" />

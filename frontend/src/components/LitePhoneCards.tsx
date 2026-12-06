@@ -28,6 +28,7 @@ import { foundNeedsAttention } from '../foundPositions';
 import { EventAnchors } from './EventAnchors';
 import { eventsOf } from '../events';
 import { BetLiteCard } from './BetSuggestionCard';
+import { BetFieldLite } from './BetFieldSection';
 import { betSuggestionOf } from '../betSuggestion';
 import { ExitQuietLine } from './ExitCard';
 import { exitPreviewOf } from '../exit';
@@ -143,6 +144,8 @@ export function LiteStatusCard() {
       {snapshot && betSuggestionOf(snapshot.data) ? (
         <section style={{ ...card, minWidth: 0, overflowWrap: 'anywhere' }} data-testid="bet-lite-section">
           <BetLiteCard bet={betSuggestionOf(snapshot.data)} syncStatus={now?.syncStatus ?? freshness.syncStatus} onChanged={refetch} />
+          {/* The bet field (#196), compact: the field's NOCK/WETH split only. */}
+          <BetFieldLite data={snapshot.data} />
         </section>
       ) : null}
       {/* The ladder's shape and its quiet lines (#169): nothing to decide, so not at the top. */}

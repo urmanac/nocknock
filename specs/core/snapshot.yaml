@@ -1,9 +1,21 @@
 openapi: 3.0.3
 info:
   title: NockNock Snapshot Data Model
-  version: 2.13.0
+  version: 2.14.0
   description: |
     Canonical schemas for portfolio snapshots, derived metrics, and API envelopes. Single source of truth for backend ↔ frontend contract.
+
+    2.14.0 (the bet field, issue #196), additive. Four fields on each entry of
+    DerivedMetrics.bet_suggestion.bets[]; nothing else changes, the state hash does not
+    move (the card is out of it) and no RPC request is added:
+    - nock_per_weth_low, nock_per_weth_high: the bet's range in NOCK per WETH, worked
+      out from its ticks alone (1.0001^tick with the tokens' decimals, the same formula
+      as pool.nock_per_weth), whole NOCK.
+    - nock_usd, weth_usd: the bet's two legs in USD at the bet pool's price this cycle:
+      nock × pool.usd_per_nock and weth × the cycle's ETH/USD, to the cent. value_usd
+      values NOCK at the price source's spot instead, so nock_usd + weth_usd need not
+      equal value_usd. Both null without the pool read, without ETH/USD, or for a bet
+      that is not in the bet pool.
 
     2.13.0 (the exit preview), additive. No other byte of the snapshot changes, and the
     state hash does not move:
@@ -48,8 +60,9 @@ info:
       {address, block, token0, token1, tick_spacing, fee_pips, fee_pct, gauge, tick,
       sqrt_price_x96, liquidity, nock_per_weth, usd_per_nock, label}: the bet pool read
       this cycle with no position needed; bets[] {position_id, source, status
-      (in_range | out_of_range: cashed out), ticks, low_usd, high_usd, weth, nock,
-      value_usd, unclaimed_aero, unclaimed_aero_usd, aero_note, fees_note, staked,
+      (in_range | out_of_range: cashed out), ticks, low_usd, high_usd,
+      nock_per_weth_low and nock_per_weth_high (2.14.0), weth, nock, value_usd, nock_usd
+      and weth_usd (2.14.0), unclaimed_aero, unclaimed_aero_usd, aero_note, fees_note, staked,
       in_bet_pool, line}; found_not_counted[] {nft_id, protocol, dismissed, ticks,
       liquidity, why_not_automatic[], choices [bet, dismiss], line}: NFTs the wallet
       staked in the bet gauge that are not counted; suggestion {tick_lower, tick_upper
@@ -1204,7 +1217,7 @@ components:
           additionalProperties: true
           description: |
             The WETH/NOCK bet card (2.12.0, issue #181); see the 2.12.0 notes at the top
-            of this file. Absent when operator_profile.nock_bets is not set. Left out of
+            of this file, and the 2.14.0 notes for the four fields each bet gained (#196). Absent when operator_profile.nock_bets is not set. Left out of
             the state hash.
         exit_preview:
           allOf:
