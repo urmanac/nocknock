@@ -27,17 +27,17 @@ fn scenario(name: &str) -> Value {
     chain()[name].clone()
 }
 
-fn s<'a>(v: &'a Value, ptr: &str) -> &'a str {
+pub(crate) fn s<'a>(v: &'a Value, ptr: &str) -> &'a str {
     v.pointer(ptr).and_then(|x| x.as_str()).unwrap_or_else(|| panic!("{ptr} missing in {v:#}"))
 }
 
 /// The operator's decisions of 2026-11-21 as settings: $40, two 200-tick steps each side,
 /// a 0.005 ETH gas floor, the CL200 pool. Written by the operator, never defaults.
-fn operator_bets() -> NockBetsConfig {
-    NockBetsConfig { pool: Some(POOL_CONFIGURED.to_string()), bet_usd: Some(40.0), width_ticks: Some(400), width_pct: None, gas_floor_eth: Some(0.005) }
+pub(crate) fn operator_bets() -> NockBetsConfig {
+    NockBetsConfig { pool: Some(POOL_CONFIGURED.to_string()), bet_usd: Some(40.0), width_ticks: Some(400), width_pct: None, gas_floor_eth: Some(0.005), heavy_side_levels_pct: None }
 }
 
-fn profile_with(b: Option<NockBetsConfig>) -> OperatorProfile {
+pub(crate) fn profile_with(b: Option<NockBetsConfig>) -> OperatorProfile {
     OperatorProfile { treasury_floor_nock: 100_000.0, lp_floor_tolerance_bps: 1000, nock_bets: b, ..Default::default() }
 }
 
@@ -79,7 +79,7 @@ fn receipt() -> Value {
 }
 
 /// The live snapshot with today's wallet ETH and WETH and ETH/USD (read at the `live` block).
-fn live_data() -> SnapshotData {
+pub(crate) fn live_data() -> SnapshotData {
     let mut data = crate::tests_ladder_suggest::live().data;
     data.derived_metrics.global_status.eth_price_usd = Some("1683.07".to_string());
     for w in data.wallet_balances.iter_mut() {
@@ -96,7 +96,7 @@ fn detection_live() -> BetDetection {
     BetDetection { status: "ok".to_string(), block: Some(live_pool().block), pool: Some(live_pool()), staked: Some(vec![]), ..Default::default() }
 }
 
-fn card(data: &SnapshotData, profile: &OperatorProfile, det: &BetDetection) -> Value {
+pub(crate) fn card(data: &SnapshotData, profile: &OperatorProfile, det: &BetDetection) -> Value {
     bet_suggestion(data, profile, profile.nock_bets.as_ref().unwrap(), det)
 }
 
@@ -843,4 +843,179 @@ async fn test_decided_stakes_rotate_and_a_new_one_is_read_first() {
     // Next cycle: 40 of the 44, from the cursor, wrapping.
     detect(&store, &url, &[]).await;
     assert_eq!(store.scan_state(WALLET, AERO_CL_PROTOCOL, TRACKED_NETWORK_BASE).await.unwrap().refresh_cursor, (39 + 40) % 44);
+}
+
+// ------------------------------------------------------------------
+// The bet field (2.16.0, #196): each bet's range in NOCK per WETH and its two legs in USD
+// ------------------------------------------------------------------
+
+/// The deployed worker's snapshot of 2026-12-06 (four tracked bets, the CL200 pool at tick
+/// 72174, ETH/USD 1455.68), trimmed to what the bet field reads.
+pub(crate) const LIVE_BETS: &str = include_str!("../testdata/bets/live_bets_2026-12-06.json");
+
+pub(crate) fn live_bets() -> Value {
+    serde_json::from_str(LIVE_BETS).expect("testdata/bets/live_bets_2026-12-06.json parses")
+}
+
+/// The recorded pool block back as the read it was stated from.
+pub(crate) fn live_bets_pool(rec: &Value) -> BetPoolRead {
+    let p = &rec["bet_suggestion"]["pool"];
+    let st = |k: &str| p[k].as_str().unwrap_or_else(|| panic!("pool.{k}")).to_string();
+    BetPoolRead {
+        pool: st("address"),
+        configured: POOL_CONFIGURED.to_string(),
+        block: p["block"].as_i64().unwrap(),
+        token0: st("token0"),
+        token1: st("token1"),
+        tick_spacing: p["tick_spacing"].as_i64().unwrap() as i32,
+        fee_pips: p["fee_pips"].as_u64().unwrap() as u32,
+        gauge: st("gauge"),
+        sqrt_price_x96: st("sqrt_price_x96"),
+        tick: p["tick"].as_i64().unwrap() as i32,
+        liquidity: st("liquidity").parse().unwrap(),
+    }
+}
+
+/// The live card rebuilt from the recorded bets, pool and ETH/USD.
+pub(crate) fn live_bet_card() -> (Value, Value) {
+    let rec = live_bets();
+    let mut data = live_data();
+    data.derived_metrics.global_status.eth_price_usd = Some(rec["eth_price_usd"].as_str().unwrap().to_string());
+    data.positions = serde_json::from_value(rec["positions"].clone()).expect("the recorded bets are positions");
+    let pool = live_bets_pool(&rec);
+    let det = BetDetection { status: "ok".to_string(), block: Some(pool.block), pool: Some(pool), staked: Some(vec![]), ..Default::default() };
+    let c = card(&data, &profile_with(Some(operator_bets())), &det);
+    (c, rec)
+}
+
+#[test]
+fn test_the_live_card_rebuilds_from_the_recording_with_the_bet_field_added() {
+    let (c, rec) = live_bet_card();
+    // The pool block is the recorded one, byte for byte.
+    assert_eq!(c["pool"], rec["bet_suggestion"]["pool"]);
+    let bets = c["bets"].as_array().unwrap();
+    let was = rec["bet_suggestion"]["bets"].as_array().unwrap();
+    assert_eq!(bets.len(), 4);
+    for (b, w) in bets.iter().zip(was) {
+        // Every 2.13.0 field is unchanged: the four new ones are added, nothing else moves.
+        let mut old = b.clone();
+        for k in ["nock_per_weth_low", "nock_per_weth_high", "nock_usd", "weth_usd"] {
+            assert!(old.as_object_mut().unwrap().remove(k).is_some(), "{k} on {}", b["position_id"]);
+        }
+        assert_eq!(&old, w);
+    }
+}
+
+#[test]
+fn test_a_tick_in_nock_per_weth_is_the_pools_own_price() {
+    let (c, _) = live_bet_card();
+    // WETH is token0 (18 decimals), NOCK token1 (16): 1.0001^tick × 100.
+    let (weth0, d0, d1) = (true, 18, 16);
+    assert_eq!(format!("{:.0}", nock_per_weth_at(72174, weth0, d0, d1)), "136245");
+    assert_eq!(c["pool"]["nock_per_weth"], json!("136245"));
+    // With the tokens the other way round the price is the same.
+    assert_eq!(format!("{:.0}", nock_per_weth_at(-72174, false, 16, 18)), "136245");
+    let ranges: Vec<(String, String, String)> = c["bets"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|b| (s(b, "/position_id").to_string(), s(b, "/nock_per_weth_low").to_string(), s(b, "/nock_per_weth_high").to_string()))
+        .collect();
+    let want = [
+        ("aerodrome-cl:base:6543553", "145046", "157126"),
+        ("aerodrome-cl:base:6556250", "128645", "139359"),
+        ("aerodrome-cl:base:6565296", "121154", "131244"),
+        ("aerodrome-cl:base:6727969", "136600", "147976"),
+    ];
+    for ((id, lo, hi), (wid, wlo, whi)) in ranges.iter().zip(want) {
+        assert_eq!((id.as_str(), lo.as_str(), hi.as_str()), (wid, wlo, whi));
+    }
+    // Only the in-range bet's range holds the pool's price; the others are on one side.
+    for b in c["bets"].as_array().unwrap() {
+        let (lo, hi) = (s(b, "/nock_per_weth_low").parse::<f64>().unwrap(), s(b, "/nock_per_weth_high").parse::<f64>().unwrap());
+        assert_eq!(lo <= 136245.0 && 136245.0 < hi, b["status"] == json!("in_range"), "{}", b["position_id"]);
+    }
+}
+
+#[test]
+fn test_each_bets_legs_are_priced_at_the_bet_pool_and_need_not_add_to_value_usd() {
+    let (c, _) = live_bet_card();
+    let legs: Vec<(&str, &str, &str, &str)> =
+        c["bets"].as_array().unwrap().iter().map(|b| (s(b, "/position_id"), s(b, "/nock_usd"), s(b, "/weth_usd"), s(b, "/value_usd"))).collect();
+    assert_eq!(
+        legs,
+        vec![
+            ("aerodrome-cl:base:6543553", "0.00", "39.12", "39.12"),
+            ("aerodrome-cl:base:6556250", "29.72", "11.75", "40.38"),
+            // value_usd values NOCK at the price source's spot ($0.0103), the legs at the bet
+            // pool's $0.01068429: the same 3,660.2 NOCK reads $37.68 one way, $39.11 the other.
+            ("aerodrome-cl:base:6565296", "39.11", "0.00", "37.68"),
+            ("aerodrome-cl:base:6727969", "0.00", "40.98", "40.98"),
+        ]
+    );
+    // NOCK at the pool's usd_per_nock, WETH at the cycle's ETH/USD.
+    let b = &c["bets"][1];
+    let u: f64 = s(&c, "/pool/usd_per_nock").parse().unwrap();
+    assert!((s(b, "/nock").parse::<f64>().unwrap() * u - s(b, "/nock_usd").parse::<f64>().unwrap()).abs() < 0.005);
+    assert!((s(b, "/weth").parse::<f64>().unwrap() * 1455.68 - s(b, "/weth_usd").parse::<f64>().unwrap()).abs() < 0.005);
+}
+
+#[test]
+fn test_without_the_pool_or_an_eth_price_the_legs_are_null_never_zero() {
+    let rec = live_bets();
+    let mut data = live_data();
+    data.positions = serde_json::from_value(rec["positions"].clone()).unwrap();
+    let pool = live_bets_pool(&rec);
+    let profile = profile_with(Some(operator_bets()));
+    // No pool read: the range in NOCK per WETH is still known (ticks only), the legs are not.
+    let no_pool = BetDetection { status: "unavailable".to_string(), reason: Some("the pool did not answer".to_string()), ..Default::default() };
+    let c = card(&data, &profile, &no_pool);
+    for b in c["bets"].as_array().unwrap() {
+        assert!(b["nock_usd"].is_null() && b["weth_usd"].is_null(), "{b:#}");
+        assert!(b["nock_per_weth_low"].is_string());
+    }
+    // No ETH/USD this cycle.
+    data.derived_metrics.global_status.eth_price_usd = None;
+    let det = BetDetection { status: "ok".to_string(), block: Some(pool.block), pool: Some(pool.clone()), staked: Some(vec![]), ..Default::default() };
+    let c = card(&data, &profile, &det);
+    assert!(c["bets"].as_array().unwrap().iter().all(|b| b["nock_usd"].is_null() && b["weth_usd"].is_null()));
+    // A bet in another pool is not priced at the bet pool.
+    data.derived_metrics.global_status.eth_price_usd = Some("1455.68".to_string());
+    data.positions[1].pool_id = "0x0000000000000000000000000000000000000001".to_string();
+    let c = card(&data, &profile, &det);
+    assert_eq!(c["bets"][1]["in_bet_pool"], json!(false));
+    assert!(c["bets"][1]["nock_usd"].is_null() && c["bets"][1]["weth_usd"].is_null());
+    assert_eq!(c["bets"][0]["weth_usd"], json!("39.12"));
+}
+
+#[test]
+fn test_the_spec_documents_the_bet_field() {
+    let spec = include_str!("../../specs/core/snapshot.yaml");
+    assert!(spec.contains("2.16.0, the bet field (issue #196)"));
+    for f in ["nock_per_weth_low", "nock_per_weth_high", "nock_usd + weth_usd need not"] {
+        assert!(spec.contains(f), "snapshot.yaml does not mention {f}");
+    }
+}
+
+/// The live bets and pool with the bet field, as the dashboard's fixture copies them
+/// (frontend/src/betField.fixture.ts, checked against this file by betField.test.ts).
+/// Regenerate only for an intended change:
+///   NOCKNOCK_BLESS_GOLDEN=1 cargo test test_golden_bet_field
+#[test]
+fn test_golden_bet_field() {
+    let (c, rec) = live_bet_card();
+    let doc = json!({
+        "from": "testdata/bets/live_bets_2026-12-06.json, rebuilt by tests_bets.rs::live_bet_card",
+        "generated_at": rec["meta"]["generated_at"],
+        "eth_price_usd": rec["eth_price_usd"],
+        "pool": c["pool"],
+        "bets": c["bets"],
+    });
+    let actual = serde_json::to_string_pretty(&doc).unwrap() + "\n";
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/bets/golden_bet_field.json");
+    if std::env::var("NOCKNOCK_BLESS_GOLDEN").is_ok() {
+        std::fs::write(path, &actual).unwrap();
+    }
+    let expected = std::fs::read_to_string(path).expect("testdata/bets/golden_bet_field.json is checked in");
+    assert!(actual == expected, "bet field bytes changed; compare {path} with a fresh NOCKNOCK_BLESS_GOLDEN=1 run and `git diff` it");
 }

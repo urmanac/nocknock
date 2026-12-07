@@ -1830,6 +1830,7 @@ database_url: "postgresql://localhost/test"
                 events: None,
                 ladder_profile: None,
                 bet_suggestion: None,
+                exit_preview: None,
                 below_bottom: None,
                 asset_aggregation_series: AssetAggregationSeries {
                     time_points: vec!["2026-10-11T00:00:00Z".to_string()],

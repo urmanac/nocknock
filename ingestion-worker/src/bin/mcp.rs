@@ -42,6 +42,10 @@ mod bet_suggest_text;
 // Calls to action by tier and the ladder maintenance (#169): the same lines as the worker's.
 #[path = "../events_text.rs"]
 mod events_text;
+// The exit preview (snapshot 2.16.0): the tool, its wording and its text, one file for both
+// transports. Nothing in it reads the chain.
+#[path = "../exit_text.rs"]
+mod exit_text;
 // Below the ladder bottom (#198): the worker's own lines, from the same source file.
 #[path = "../below_bottom_text.rs"]
 mod below_bottom_text;
@@ -159,7 +163,8 @@ async fn main() -> Result<()> {
                                     "required": []
                                 }
                             },
-                            ladder_text::simulate_ladder_tool()
+                            ladder_text::simulate_ladder_tool(),
+                            exit_text::exit_preview_tool()
                         ]
                     }
                 });
@@ -291,6 +296,13 @@ async fn handle_tool_call(client: &Client, tool_name: &str, args: Option<&Value>
             if status.is_success() {
                 if let Some(data) = snap.get("data") {
                     let health = worker_health(client).await;
+                    // The exit preview's fallback: the snapshot's block and the quotes the
+                    // worker holds (a GET of its memory). No read of the chain is asked for.
+                    if tool_name == "get_exit_preview" {
+                        let held = held_exit_quotes(client).await;
+                        let body = exit_text::exit_preview_text(data, held.as_ref(), chrono::Utc::now());
+                        return (format!("{body}\n{}", snapshot_source_line(&snap, health.as_deref())), false);
+                    }
                     let body = match tool_name {
                         "get_portfolio_state" => format_portfolio_state(data),
                         // The ladder suggestion (#168), shown only on a fresh snapshot.
@@ -329,6 +341,20 @@ async fn handle_tool_call(client: &Client, tool_name: &str, args: Option<&Value>
     // 2. Worker unreachable: report that, and nothing NockNock has not read through it.
     (zero_db_fallback_text(tool_name, &api_base()), false)
 }
+
+/// The exit quotes the worker holds in memory (GET /v1/exit/quotes/latest), if it answers.
+/// A GET of what was already read: it never asks the worker to read the chain.
+async fn held_exit_quotes(client: &Client) -> Option<Value> {
+    let resp = client.get(format!("{}{EXIT_QUOTES_LATEST_PATH}", api_base())).timeout(Duration::from_secs(2)).send().await.ok()?;
+    if !resp.status().is_success() {
+        return None;
+    }
+    resp.json::<Value>().await.ok().filter(|v| v.is_object())
+}
+
+/// The only exit path this binary ever calls: the memory read. The refresh path, which
+/// reads the chain for a signed-in viewer, is not named anywhere in this file.
+const EXIT_QUOTES_LATEST_PATH: &str = "/v1/exit/quotes/latest";
 
 /// The worker's /health verdict ("ok", "degraded", "starting"), if it answers.
 async fn worker_health(client: &Client) -> Option<String> {
@@ -557,6 +583,7 @@ fn zero_db_fallback_text(tool_name: &str, api_base: &str) -> String {
         "simulate_claim_fees" => "⚡ Fee Claim Simulation (worker unreachable)",
         "get_accumulation_plan" => "🪜 Accumulation Plan (worker unreachable)",
         "simulate_ladder" => "🧮 Ladder Simulation (worker unreachable)",
+        "get_exit_preview" => "🚪 Exit Preview (worker unreachable)",
         _ => return format!("Unknown tool: {tool_name}"),
     };
     format!(
@@ -851,6 +878,10 @@ mod tests_events;
 #[path = "../mcp_bin_tests_bets.rs"]
 mod tests_bets;
 
+// The exit preview (2.16.0): stdio parity with the worker's text, and no chain read.
+#[cfg(test)]
+#[path = "../mcp_bin_tests_exit.rs"]
+mod tests_exit;
 // Below the ladder bottom (#198): stdio parity with the worker golden text.
 #[cfg(test)]
 #[path = "../mcp_bin_tests_below_bottom.rs"]

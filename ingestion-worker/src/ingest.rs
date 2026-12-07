@@ -360,6 +360,11 @@ pub(crate) async fn run_ingestion_cycle(state: &Arc<AppState>) -> Result<()> {
     // The bet card (#181), on the assembled snapshot, like the ladder card: it never changes
     // the directive or a push. Left out of the state hash.
     attach_bet_suggestion(&mut snapshot_data, &profile, &bet_detection);
+    // The exit preview (2.16.0): where the NOCK is, from the snapshot assembled above. It
+    // takes no HTTP client and reads nothing; the exit quotes are read only on a signed-in
+    // viewer's tap, never here. It never changes the directive or a push. Left out of the
+    // state hash.
+    attach_exit_preview(&mut snapshot_data);
     // Below the ladder bottom (#198): the descriptive signals on hourly closes of stored
     // snapshots (at most one query an hour, carried forward) and the buy's venue from the
     // plan's route quotes. Left out of the state hash; they change no amount.
@@ -386,6 +391,11 @@ pub(crate) async fn run_ingestion_cycle(state: &Arc<AppState>) -> Result<()> {
             snapshot_data.derived_metrics.below_bottom.as_ref(),
         ));
     }
+
+    // A crossing of one of the bet field's heavy-side levels (#196) is a fact of its own,
+    // pushed once like a position closing: it is decided against the previous snapshot, so
+    // the next cycle, compared against this one, finds no crossing and pushes nothing.
+    closed_notes.extend(bet_field_push(&snapshot_data));
 
     // Compute deterministic state hash
     let state_hash = compute_state_hash(&snapshot_data);
@@ -518,7 +528,10 @@ pub(crate) fn canonical_state_json(data: &SnapshotData) -> serde_json::Value {
 }
 
 pub(crate) fn strip_volatile_time_fields(value: &mut serde_json::Value) {
-    const VOLATILE_KEYS: [&str; 19] = [
+    const VOLATILE_KEYS: [&str; 20] = [
+        // The exit preview (2.16.0): worked out from the hashed balances, positions, floor
+        // and cost basis; it adds nothing to the wallet's state.
+        "exit_preview",
         // Below the ladder bottom (#198): the alert's clocks, the signals on stored hourly
         // closes and the buy, worked out from the hashed state and the history. The doubled
         // deposits themselves are in lp_rebuild, which is hashed.

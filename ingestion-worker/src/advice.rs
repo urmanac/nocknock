@@ -1033,6 +1033,7 @@ pub(crate) fn compute_derived_metrics_with_fills(raw: &RawOnChainData, prev_hwm:
         ladder_profile: None,
         // Filled from the assembled snapshot (#181): bet_suggest::attach_bet_suggestion.
         bet_suggestion: None,
+        exit_preview: None,
         // #198: the rules, the double and the buy here; the alert and the signals by the cycle.
         below_bottom,
         velocity_gas_sandbox: VelocityGasSandbox {

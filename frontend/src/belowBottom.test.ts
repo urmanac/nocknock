@@ -5,11 +5,13 @@ import {
   buyLine,
   doubleLabel,
   limitedByText,
+  roomFigures,
+  roomRows,
   rulesOff,
   savedLine,
   type BelowBottom,
 } from './belowBottom';
-import { BELOW_BOTTOM_2026_12_06, BELOW_BOTTOM_EVENTS_2026_12_06 } from './belowBottom.fixture';
+import { BELOW_BOTTOM_2026_12_06, BELOW_BOTTOM_EVENTS_2026_12_06, BELOW_BOTTOM_REANCHORED_0006 } from './belowBottom.fixture';
 import { stripRenders, tierTone } from './events';
 
 const real = BELOW_BOTTOM_2026_12_06;
@@ -51,7 +53,11 @@ describe('below the ladder bottom (#198)', () => {
 
   it('shows nothing above the bottom with every rule on and no episode open', () => {
     expect(belowBottomVisible(real)).toBe(true);
-    const quiet = copy({ below: false, alert: { ...real.alert!, active: false, armed: true, episode_started_at: null } });
+    // The recorded block leaves the reanchor rule off (min_room_below_pct unset): that alone
+    // keeps the card up, naming the setting.
+    const waiting = copy({ below: false, alert: { ...real.alert!, active: false, armed: true, episode_started_at: null } });
+    expect(belowBottomVisible(waiting)).toBe(true);
+    const quiet = { ...waiting, rules: waiting.rules.map((r) => ({ ...r, status: 'on', missing: [] })) };
     expect(belowBottomVisible(quiet)).toBe(false);
     expect(belowBottomVisible(null)).toBe(false);
   });
@@ -68,9 +74,12 @@ describe('below the ladder bottom (#198)', () => {
           }
         : r,
     );
-    expect(rulesOff(off).map((r) => r.missing)).toEqual([['operator_profile.below_bottom.lookback_hours']]);
+    expect(rulesOff(off).map((r) => r.missing)).toEqual([
+      ['operator_profile.below_bottom.min_room_below_pct'],
+      ['operator_profile.below_bottom.lookback_hours'],
+    ]);
     expect(belowBottomVisible({ ...off, below: false, alert: { ...real.alert!, armed: true } })).toBe(true);
-    expect(rulesOff(real)).toEqual([]);
+    expect(rulesOff(real).map((r) => [r.rule, r.missing])).toEqual([['reanchor', ['operator_profile.below_bottom.min_room_below_pct']]]);
   });
 
   it('puts the alert at the top of the page, on the accumulation plan card', () => {
@@ -80,5 +89,23 @@ describe('below the ladder bottom (#198)', () => {
     expect(stripRenders(e)).toBe(true);
     expect(tierTone(e)).toBe('maintenance');
     expect(e.text).toContain('LP tranches: ×2 of the usual');
+  });
+
+  it('reads each range’s room below spot from the worker, only while the double sized the deposits', () => {
+    expect(roomRows(real).map((r) => [r.room_below_pct, r.usdc_share_pct, r.status])).toEqual([['42.7', '32.0', 'kept']]);
+    expect(roomFigures(roomRows(real)[0])).toBe('room below spot 42.7% · USDC 32.0% at spot');
+    const re = roomRows(BELOW_BOTTOM_REANCHORED_0006)[0];
+    expect(re.status).toBe('reanchored');
+    expect([re.reanchor?.tick_lower, re.reanchor?.tick_upper, re.reanchor?.lower_multiple, re.reanchor?.upper_multiple]).toEqual([
+      267300, 287700, '0.550148', '4.105518',
+    ]);
+    expect(BELOW_BOTTOM_REANCHORED_0006.double?.min_room_below_pct).toBe('20');
+    expect(roomFigures({ ...re, in_range: false, room_below_pct: '0.0', usdc_share_pct: null })).toBe(
+      'room below spot 0.0% · USDC share not priced · out of range',
+    );
+    const above = copy();
+    above.double = { ...above.double!, status: 'not_below' };
+    expect(roomRows(above)).toEqual([]);
+    expect(roomRows(null)).toEqual([]);
   });
 });

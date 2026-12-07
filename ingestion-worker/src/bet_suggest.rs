@@ -252,6 +252,13 @@ pub(crate) fn usd_per_nock_at(tick: f64, weth0: bool, d0: i32, d1: i32, eth_usd:
     }
 }
 
+/// NOCK per WETH at a pool tick (2.16.0, #196): the price the bet chart draws on, with no
+/// USD in it. `pool_json` states the pool's own with the same formula. Pure.
+pub(crate) fn nock_per_weth_at(tick: i32, weth0: bool, d0: i32, d1: i32) -> f64 {
+    let raw = 1.0001f64.powi(tick) * 10f64.powi(d0 - d1); // token1 per token0, human units
+    if weth0 { raw } else { 1.0 / raw }
+}
+
 /// Size a bet of `bet_usd` on the range at the pool's price, exactly. None when the pool's
 /// tokens are not WETH and NOCK or the amounts buy no liquidity. Pure.
 pub(crate) fn size_bet(pool: &BetPoolRead, eth_usd: f64, bet_usd: f64, tick_lower: i32, tick_upper: i32) -> Option<BetSize> {
@@ -405,6 +412,28 @@ fn bet_line(p: &Position, pool: Option<&BetPoolRead>, eth_usd: Option<f64>) -> V
     };
     let range_text = range_usd.map(|(lo, hi)| format!("${}–${} per NOCK", price4(lo), price4(hi))).unwrap_or_else(|| format!("ticks {}..{}", p.lower_tick, p.upper_tick));
     let in_bet_pool = pool.is_none_or(|b| lc(&p.pool_id) == b.pool);
+    // The range in NOCK per WETH (2.16.0, #196): from the ticks alone, no price read.
+    let (npw_low, npw_high) = {
+        let (a, b) = (nock_per_weth_at(p.lower_tick, weth0, d0, d1), nock_per_weth_at(p.upper_tick, weth0, d0, d1));
+        (a.min(b), a.max(b))
+    };
+    // Each leg in USD at the bet pool's price this cycle (2.16.0, #196): NOCK at the pool's
+    // usd_per_nock, WETH at the cycle's ETH/USD. value_usd values NOCK at the price
+    // source's spot instead, so the two legs need not add up to it. Null without the pool,
+    // without ETH/USD, or for a bet outside the bet pool.
+    let legs = match (pool, eth_usd) {
+        (Some(b), Some(e)) if in_bet_pool => match (leg(&b.token0), leg(&b.token1)) {
+            (Some((bd0, bw0)), Some((bd1, _))) => {
+                let u = usd_per_nock_at(b.tick as f64, bw0, bd0, bd1, e);
+                match (num(&nock), num(&weth)) {
+                    (Some(n), Some(w)) if u.is_finite() => Some((n * u, w * e)),
+                    _ => None,
+                }
+            }
+            _ => None,
+        },
+        _ => None,
+    };
     json!({
         "position_id": p.position_id,
         "source": p.source,
@@ -413,9 +442,13 @@ fn bet_line(p: &Position, pool: Option<&BetPoolRead>, eth_usd: Option<f64>) -> V
         "tick_upper": p.upper_tick,
         "low_usd": range_usd.map(|r| fx(r.0, 8)),
         "high_usd": range_usd.map(|r| fx(r.1, 8)),
+        "nock_per_weth_low": fx(npw_low, 0),
+        "nock_per_weth_high": fx(npw_high, 0),
         "weth": weth,
         "nock": nock,
         "value_usd": p.amount_usd,
+        "nock_usd": legs.map(|l| fx(l.0, 2)),
+        "weth_usd": legs.map(|l| fx(l.1, 2)),
         "unclaimed_aero": p.unclaimed_aero,
         "unclaimed_aero_usd": p.unclaimed_aero_usd,
         "aero_note": p.unclaimed_aero_note,
@@ -435,10 +468,7 @@ fn pool_json(p: &BetPoolRead, eth_usd: Option<f64>) -> Value {
     let (d0, weth0) = leg(&p.token0).unwrap_or((18, true));
     let d1 = leg(&p.token1).map(|l| l.0).unwrap_or(16);
     let usd = eth_usd.map(|e| usd_per_nock_at(p.tick as f64, weth0, d0, d1, e));
-    let nock_per_weth = {
-        let raw = 1.0001f64.powi(p.tick) * 10f64.powi(d0 - d1);
-        if weth0 { raw } else { 1.0 / raw }
-    };
+    let nock_per_weth = nock_per_weth_at(p.tick, weth0, d0, d1);
     json!({
         "address": p.pool,
         "block": p.block,
@@ -573,6 +603,7 @@ pub(crate) fn bet_suggestion(data: &SnapshotData, profile: &OperatorProfile, cfg
             "width_pct": cfg.width_pct.map(|v| format!("{v}")),
             "width_ticks_used": settings.params.as_ref().map(|p| p.width_ticks),
             "gas_floor_eth": cfg.gas_floor_eth.map(|v| format!("{v}")),
+            "heavy_side_levels_pct": cfg.heavy_side_levels_pct.as_ref().map(|l| l.iter().map(|v| format!("{v}")).collect::<Vec<_>>()),
         },
         "pool": pool.map(|p| pool_json(p, eth_usd)),
         "bets": [],
@@ -605,6 +636,8 @@ pub(crate) fn bet_suggestion(data: &SnapshotData, profile: &OperatorProfile, cfg
     // The bets the cycle counts, and what the gauge holds for the wallet that is not counted.
     let bets: Vec<&Position> = data.positions.iter().filter(|p| p.role.as_deref() == Some(BET_ROLE)).collect();
     out["bets"] = Value::Array(bets.iter().map(|p| bet_line(p, pool, eth_usd)).collect());
+    // The field's split and its heavy-side levels (#196) are `heavy_side`, attached with the
+    // events (attach_bet_field), because a crossing is measured against the previous snapshot.
     let offers: Vec<&FoundBet> = detection.found.iter().filter(|f| !f.dismissed).collect();
     out["found_not_counted"] = Value::Array(
         detection

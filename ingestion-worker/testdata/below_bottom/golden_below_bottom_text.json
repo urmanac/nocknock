@@ -110,9 +110,26 @@
             "doubled_add_usd": "1287.22",
             "label": "×2 of the usual",
             "limited_by": null,
+            "min_room_below_pct": null,
             "multiplier": "2",
             "nock_above_floor": "87264",
             "nock_in_tranches": "79511",
+            "ranges": [
+              {
+                "in_range": true,
+                "label": "v4 USDC/NOCK 3.00% #3163450",
+                "nft_id": 3163450,
+                "position_id": "uniswap-v4:base:3163450",
+                "range_lower_usd": "0.00550148",
+                "range_upper_usd": "0.04105518",
+                "reanchor": null,
+                "room_below_pct": "42.7",
+                "spot_usd": "0.009598",
+                "status": "kept",
+                "text": "v4 USDC/NOCK 3.00% #3163450: range $0.00550148 to $0.04105518; at $0.009598 it has 42.7% room below spot (1 − bottom/spot) and a deposit at spot is 32.0% USDC. operator_profile.below_bottom.min_room_below_pct is not set, so no range is re-anchored; the deposit goes into this position.",
+                "usdc_share_pct": "32.0"
+              }
+            ],
             "status": "applied",
             "text": "×2 of the usual: $1287.22 of deposits instead of the usual $643.60, while NOCK is below the $0.010000 ladder bottom and NOCK LP holds nothing. NOCK comes only from the 87264 NOCK strictly above the 100000 floor (no tolerance band); USDC from $954.13 of wallet USDC above the liquid floor (the standing reserve may fund it below the bottom, as set). In-range USDC/NOCK LP sells its USDC for NOCK as the price keeps falling: USDC the reserve counts inside a range is spent that way automatically, without a further directive.",
             "usdc_available": "954.13",
@@ -138,6 +155,15 @@
             },
             {
               "invalid": [],
+              "missing": [
+                "operator_profile.below_bottom.min_room_below_pct"
+              ],
+              "rule": "reanchor",
+              "status": "off",
+              "text": "The reanchor rule is off until set: operator_profile.below_bottom.min_room_below_pct."
+            },
+            {
+              "invalid": [],
               "missing": [],
               "rule": "buy",
               "status": "on",
@@ -159,6 +185,7 @@
             "operator_profile.below_bottom.knife_new_low_hours": "12",
             "operator_profile.below_bottom.lookback_hours": "72",
             "operator_profile.below_bottom.lp_multiplier": "2",
+            "operator_profile.below_bottom.min_room_below_pct": null,
             "operator_profile.below_bottom.rearm_hours_above": "24",
             "operator_profile.below_bottom.reserve_funds_below_bottom": "true",
             "operator_profile.ladder_bottom_usd": "0.01"
@@ -216,7 +243,7 @@
             },
             "since": "2026-12-06T05:50:06+00:00",
             "source": "derived_metrics.below_bottom",
-            "text": "NOCK $0.009598 is below your $0.010000 ladder bottom, for 0.0 h (since 2026-12-06 05:50 UTC). Lowest since crossing: $0.009598 (2026-12-06 05:50 UTC). Standing reserve $950.00: $950.00 of it is available, released below the bottom, as set. LP tranches: ×2 of the usual: $1287.22 of deposits instead of the usual $643.60, while NOCK is below the $0.010000 ladder bottom and NOCK LP holds nothing. NOCK comes only from the 87264 NOCK strictly above the 100000 floor (no tolerance band); USDC from $954.13 of wallet USDC above the liquid floor (the standing reserve may fund it below the bottom, as set). In-range USDC/NOCK LP sells its USDC for NOCK as the price keeps falling: USDC the reserve counts inside a range is spent that way automatically, without a further directive. Buy: Waiting for this price saved $47.52: the same deposits (same ranges, same NOCK) would need $571.61 of USDC at the $0.010000 bottom and need $524.09 at $0.009598. The rule: buy NOCK with the USDC saved, $47.52, about 4951 NOCK at spot. A statement of the rule; NockNock signs nothing.",
+            "text": "NOCK $0.009598 is below your $0.010000 ladder bottom, for 0.0 h (since 2026-12-06 05:50 UTC). Lowest since crossing: $0.009598 (2026-12-06 05:50 UTC). Standing reserve $950.00: $950.00 of it is available, released below the bottom, as set. LP tranches: ×2 of the usual: $1287.22 of deposits instead of the usual $643.60, while NOCK is below the $0.010000 ladder bottom and NOCK LP holds nothing. NOCK comes only from the 87264 NOCK strictly above the 100000 floor (no tolerance band); USDC from $954.13 of wallet USDC above the liquid floor (the standing reserve may fund it below the bottom, as set). In-range USDC/NOCK LP sells its USDC for NOCK as the price keeps falling: USDC the reserve counts inside a range is spent that way automatically, without a further directive. v4 USDC/NOCK 3.00% #3163450: range $0.00550148 to $0.04105518; at $0.009598 it has 42.7% room below spot (1 − bottom/spot) and a deposit at spot is 32.0% USDC. operator_profile.below_bottom.min_room_below_pct is not set, so no range is re-anchored; the deposit goes into this position. Buy: Waiting for this price saved $47.52: the same deposits (same ranges, same NOCK) would need $571.61 of USDC at the $0.010000 bottom and need $524.09 at $0.009598. The rule: buy NOCK with the USDC saved, $47.52, about 4951 NOCK at spot. A statement of the rule; NockNock signs nothing.",
             "tier": "top",
             "title": "NOCK BELOW THE LADDER BOTTOM",
             "what_changed": "NOCK is below your $0.010000 ladder bottom.",
@@ -235,6 +262,21 @@
             "tier": "quiet",
             "title": "REBUILD LP TRANCHES (No Net Cash Change) · DIP ZONE (No Buy Plan Configured)",
             "what_changed": "The directive is REBUILD LP TRANCHES (No Net Cash Change) · DIP ZONE (No Buy Plan Configured).",
+            "would_sign": null
+          },
+          {
+            "card": "accumulation_plan",
+            "deep_link": "#event-below-bottom-setting",
+            "id": "below_bottom_setting",
+            "kind": "below_bottom_setting",
+            "links": [],
+            "numbers": {},
+            "since": "2026-12-06T05:50:06+00:00",
+            "source": "derived_metrics.below_bottom.rules",
+            "text": "The reanchor rule is off until set: operator_profile.below_bottom.min_room_below_pct.",
+            "tier": "quiet",
+            "title": "BELOW-BOTTOM RULES NOT ALL ON",
+            "what_changed": "A below-bottom rule is off until its settings are set.",
             "would_sign": null
           }
         ],
@@ -774,6 +816,802 @@
         }
       ]
     },
-    "text": "• Below the ladder bottom: ACTIVE. NOCK $0.009598 is below your $0.010000 ladder bottom, for 0.0 h (since 2026-12-06 05:50 UTC). Lowest since crossing: $0.009598 (2026-12-06 05:50 UTC). Standing reserve $950.00: $950.00 of it is available, released below the bottom, as set.\n  LP tranches: ×2 of the usual: $1287.22 of deposits instead of the usual $643.60, while NOCK is below the $0.010000 ladder bottom and NOCK LP holds nothing. NOCK comes only from the 87264 NOCK strictly above the 100000 floor (no tolerance band); USDC from $954.13 of wallet USDC above the liquid floor (the standing reserve may fund it below the bottom, as set). In-range USDC/NOCK LP sells its USDC for NOCK as the price keeps falling: USDC the reserve counts inside a range is spent that way automatically, without a further directive.\n  Buy with the USDC saved: Waiting for this price saved $47.52: the same deposits (same ranges, same NOCK) would need $571.61 of USDC at the $0.010000 bottom and need $524.09 at $0.009598. The rule: buy NOCK with the USDC saved, $47.52, about 4951 NOCK at spot. A statement of the rule; NockNock signs nothing.\n    v4 USDC/NOCK 3.00% #3163450: 45609 NOCK needs $232.59 USDC at the bottom, $205.86 at spot: $26.73 saved (mint_math).\n    Aero USDC/NOCK 0.30% (full range): 33902 NOCK needs $339.02 USDC at the bottom, $318.23 at spot: $20.79 saved (full_range_ratio).\n    Venue: No venue was quoted for this buy: NockNock quotes venues only for a due plan tranche.\n  Signals: NOCK $0.009598: no new 72 h low for 11 h, 7.1% above its 72 h low; ETH +8.3% off its 72 h low and within 0.9% of its high since (hourly closes through 2026-12-06 05:00 UTC). Observed: falling knife; a bottom may be in. Not observed: none. Descriptive only, on hourly closes (the last stored reading of each completed UTC hour): these signals never change an amount or the directive, and they are not a forecast.\n"
+    "text": "• Below the ladder bottom: ACTIVE. NOCK $0.009598 is below your $0.010000 ladder bottom, for 0.0 h (since 2026-12-06 05:50 UTC). Lowest since crossing: $0.009598 (2026-12-06 05:50 UTC). Standing reserve $950.00: $950.00 of it is available, released below the bottom, as set.\n  LP tranches: ×2 of the usual: $1287.22 of deposits instead of the usual $643.60, while NOCK is below the $0.010000 ladder bottom and NOCK LP holds nothing. NOCK comes only from the 87264 NOCK strictly above the 100000 floor (no tolerance band); USDC from $954.13 of wallet USDC above the liquid floor (the standing reserve may fund it below the bottom, as set). In-range USDC/NOCK LP sells its USDC for NOCK as the price keeps falling: USDC the reserve counts inside a range is spent that way automatically, without a further directive.\n    v4 USDC/NOCK 3.00% #3163450: range $0.00550148 to $0.04105518; at $0.009598 it has 42.7% room below spot (1 − bottom/spot) and a deposit at spot is 32.0% USDC. operator_profile.below_bottom.min_room_below_pct is not set, so no range is re-anchored; the deposit goes into this position.\n  Buy with the USDC saved: Waiting for this price saved $47.52: the same deposits (same ranges, same NOCK) would need $571.61 of USDC at the $0.010000 bottom and need $524.09 at $0.009598. The rule: buy NOCK with the USDC saved, $47.52, about 4951 NOCK at spot. A statement of the rule; NockNock signs nothing.\n    v4 USDC/NOCK 3.00% #3163450: 45609 NOCK needs $232.59 USDC at the bottom, $205.86 at spot: $26.73 saved (mint_math).\n    Aero USDC/NOCK 0.30% (full range): 33902 NOCK needs $339.02 USDC at the bottom, $318.23 at spot: $20.79 saved (full_range_ratio).\n    Venue: No venue was quoted for this buy: NockNock quotes venues only for a due plan tranche.\n  Signals: NOCK $0.009598: no new 72 h low for 11 h, 7.1% above its 72 h low; ETH +8.3% off its 72 h low and within 0.9% of its high since (hourly closes through 2026-12-06 05:00 UTC). Observed: falling knife; a bottom may be in. Not observed: none. Descriptive only, on hourly closes (the last stored reading of each completed UTC hour): these signals never change an amount or the directive, and they are not a forecast.\n  The reanchor rule is off until set: operator_profile.below_bottom.min_room_below_pct.\n"
+  },
+  "reanchored_at_0006_min_room_20": {
+    "data": {
+      "concentrated_liquidity": [],
+      "contract_fees": [],
+      "derived_metrics": {
+        "accumulation_plan": null,
+        "asset_aggregation_series": {
+          "active_protocol_series": [
+            "80.04"
+          ],
+          "positions_nock": [
+            {
+              "position_id": "uniswap-v4:base:3163450",
+              "series": [
+                "0.00"
+              ]
+            },
+            {
+              "position_id": "aerodrome:base:0x770fe8fc9248c6382950a86e39a9391b41d59e0a",
+              "series": [
+                "0.00"
+              ]
+            },
+            {
+              "position_id": "aerodrome-cl:base:6543553",
+              "series": [
+                "716.55"
+              ]
+            },
+            {
+              "position_id": "aerodrome-cl:base:6556250",
+              "series": [
+                "3893.36"
+              ]
+            },
+            {
+              "position_id": "aerodrome-cl:base:6565296",
+              "series": [
+                "3660.20"
+              ]
+            }
+          ],
+          "safe_haven_series": [
+            "1123.59"
+          ],
+          "time_points": [
+            "2026-12-06T05:50:06+00:00"
+          ],
+          "wallet_nock_series": [
+            "187264.2333"
+          ]
+        },
+        "below_bottom": {
+          "alert": {
+            "above_since": null,
+            "active": true,
+            "armed": false,
+            "below_since": "2026-12-06T05:50:06+00:00",
+            "bottom_usd": "0.010000",
+            "episode_started_at": "2026-12-06T05:50:06+00:00",
+            "hours_below": "0.0",
+            "low_at": "2026-12-06T05:50:06+00:00",
+            "low_usd": "0.006000",
+            "observed_since": "2026-12-06T05:50:06+00:00",
+            "rearm_hours_above": "24",
+            "rearms_at": null,
+            "spot_usd": "0.006000",
+            "text": "NOCK $0.006000 is below your $0.010000 ladder bottom, for 0.0 h (since 2026-12-06 05:50 UTC). Lowest since crossing: $0.006000 (2026-12-06 05:50 UTC). Standing reserve $950.00: $950.00 of it is available, released below the bottom, as set."
+          },
+          "below": true,
+          "bottom_usd": "0.010000",
+          "buy": {
+            "bottom_usd": "0.010000",
+            "buy_usdc": "584.34",
+            "limited_by": null,
+            "nock_at_spot": "97390",
+            "ranges": [
+              {
+                "label": "new v4 USDC/NOCK 3.00% position, ticks 267300 to 287700 (re-anchored from #3163450)",
+                "method": "mint_math_reanchored",
+                "nock": "49428",
+                "note": null,
+                "position_id": "uniswap-v4:base:3163450",
+                "saved_usdc": "433.00",
+                "usdc_at_bottom": "590.46",
+                "usdc_at_spot": "157.46"
+              },
+              {
+                "label": "Aero USDC/NOCK 0.30% (full range)",
+                "method": "full_range_ratio",
+                "nock": "37836",
+                "note": null,
+                "position_id": "aerodrome:base:0x770fe8fc9248c6382950a86e39a9391b41d59e0a",
+                "saved_usdc": "151.34",
+                "usdc_at_bottom": "378.36",
+                "usdc_at_spot": "227.02"
+              }
+            ],
+            "saved_usdc": "584.34",
+            "spot_usd": "0.006000",
+            "status": "stated",
+            "text": "Waiting for this price saved $584.34: the same deposits (same ranges, same NOCK) would need $968.82 of USDC at the $0.010000 bottom and need $384.48 at $0.006000. The rule: buy NOCK with the USDC saved, $584.34, about 97390 NOCK at spot. A statement of the rule; NockNock signs nothing.",
+            "usdc_left_after_tranches": "604.85",
+            "venue": null,
+            "venue_note": "No venue was quoted for this buy: NockNock quotes venues only for a due plan tranche."
+          },
+          "double": {
+            "applied_multiple": "1.81",
+            "doubled_add_usd": "908.05",
+            "label": "×1.8: limited by NOCK above the floor",
+            "limited_by": "nock",
+            "min_room_below_pct": "20",
+            "multiplier": "2",
+            "nock_above_floor": "87264",
+            "nock_in_tranches": "87264",
+            "ranges": [
+              {
+                "in_range": true,
+                "label": "v4 USDC/NOCK 3.00% #3163450",
+                "nft_id": 3163450,
+                "position_id": "uniswap-v4:base:3163450",
+                "range_lower_usd": "0.00550148",
+                "range_upper_usd": "0.04105518",
+                "reanchor": {
+                  "add_usd": "454.02",
+                  "limited_by": "only 87264 NOCK sits above the hard floor (a range can sell its NOCK as price rises, so floor NOCK is never placed in LP)",
+                  "liquidity_raw": "755651419028757",
+                  "lower_multiple": "0.550148",
+                  "lower_usd": "0.00320607",
+                  "nock": "49428",
+                  "nock_raw": "494284792180583863030",
+                  "room_below_pct": "46.6",
+                  "tick_lower": 267300,
+                  "tick_spacing": 300,
+                  "tick_upper": 287700,
+                  "upper_multiple": "4.105518",
+                  "upper_usd": "0.02465409",
+                  "url": "https://app.uniswap.org/positions/add/new?chain=base&protocolVersion=v4&currencyA=0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913&currencyB=0x9B5E262cF9bb04869ab40b19AF91D2dc85761722&fee=%7B%22feeAmount%22%3A30000%2C%22isDynamic%22%3Afalse%2C%22tickSpacing%22%3A300%7D&priceRangeState=%7B%22fullRange%22%3Afalse%2C%22maxTick%22%3A287700%2C%22minTick%22%3A267300%2C%22priceInverted%22%3Afalse%7D&step=1",
+                  "url_note": null,
+                  "usdc": "157.45",
+                  "usdc_raw": "157459123",
+                  "usdc_share_pct": "34.7"
+                },
+                "room_below_pct": "8.3",
+                "spot_usd": "0.006000",
+                "status": "reanchored",
+                "text": "v4 USDC/NOCK 3.00% #3163450: range $0.00550148 to $0.04105518; at $0.006000 it has 8.3% room below spot (1 − bottom/spot) and a deposit at spot is 6.4% USDC. 8.3% room below spot is less than the 20% operator_profile.below_bottom.min_room_below_pct, so the doubled deposit for it opens a new position instead: ticks 267300 to 287700 (tick spacing 300), $0.00320607 to $0.02465409, which is 0.550148× to 4.105518× spot, the range's own edges over the $0.010000 ladder bottom, rounded outward to the tick spacing; 46.6% room below spot, 34.7% USDC at spot. Deposit 157.45 USDC + 49428 NOCK ($454.02), limited: only 87264 NOCK sits above the hard floor (a range can sell its NOCK as price rises, so floor NOCK is never placed in LP). It opens a new position (a new NFT); NockNock signs nothing and picks the new position up from the chain afterwards.",
+                "usdc_share_pct": "6.4"
+              }
+            ],
+            "status": "applied",
+            "text": "×1.8: limited by NOCK above the floor: $908.05 of deposits instead of the usual $502.90, while NOCK is below the $0.010000 ladder bottom and NOCK LP holds nothing. NOCK comes only from the 87264 NOCK strictly above the 100000 floor (no tolerance band); USDC from $989.31 of wallet USDC above the liquid floor (the standing reserve may fund it below the bottom, as set). In-range USDC/NOCK LP sells its USDC for NOCK as the price keeps falling: USDC the reserve counts inside a range is spent that way automatically, without a further directive.",
+            "usdc_available": "989.31",
+            "usdc_in_tranches": "384.46",
+            "usual_add_usd": "502.90"
+          },
+          "reserve_available_usdc": "950.00",
+          "reserve_released": true,
+          "rules": [
+            {
+              "invalid": [],
+              "missing": [],
+              "rule": "alert",
+              "status": "on",
+              "text": "The alert rule is on."
+            },
+            {
+              "invalid": [],
+              "missing": [],
+              "rule": "double",
+              "status": "on",
+              "text": "The double rule is on."
+            },
+            {
+              "invalid": [],
+              "missing": [],
+              "rule": "reanchor",
+              "status": "on",
+              "text": "The reanchor rule is on."
+            },
+            {
+              "invalid": [],
+              "missing": [],
+              "rule": "buy",
+              "status": "on",
+              "text": "The buy rule is on."
+            },
+            {
+              "invalid": [],
+              "missing": [],
+              "rule": "signals",
+              "status": "on",
+              "text": "The signals rule is on."
+            }
+          ],
+          "settings": {
+            "operator_profile.below_bottom.bottom_market_max_fade_pct": "3",
+            "operator_profile.below_bottom.bottom_market_min_rebound_pct": "5",
+            "operator_profile.below_bottom.bottom_no_new_low_hours": "6",
+            "operator_profile.below_bottom.bottom_nock_max_above_low_pct": "10",
+            "operator_profile.below_bottom.knife_new_low_hours": "12",
+            "operator_profile.below_bottom.lookback_hours": "72",
+            "operator_profile.below_bottom.lp_multiplier": "2",
+            "operator_profile.below_bottom.min_room_below_pct": "20",
+            "operator_profile.below_bottom.rearm_hours_above": "24",
+            "operator_profile.below_bottom.reserve_funds_below_bottom": "true",
+            "operator_profile.ladder_bottom_usd": "0.01"
+          },
+          "signals": null,
+          "spot_usd": "0.006000",
+          "statement": "Below the ladder bottom (#198): the alert, the doubled LP tranches and the buy follow your below_bottom settings; the market signals are descriptive only and change no amount."
+        },
+        "cost_basis": null,
+        "events": [
+          {
+            "card": "accumulation_plan",
+            "deep_link": "#event-below-bottom",
+            "id": "below_bottom",
+            "kind": "below_bottom",
+            "links": [],
+            "numbers": {
+              "bottom_usd": "0.010000",
+              "buy_usdc": "584.34",
+              "hours_below": "0.0",
+              "low_usd": "0.006000",
+              "lp_multiple": "1.81",
+              "reserve_available_usdc": "950.00",
+              "saved_usdc": "584.34",
+              "spot_usd": "0.006000"
+            },
+            "since": "2026-12-06T05:50:06+00:00",
+            "source": "derived_metrics.below_bottom",
+            "text": "NOCK $0.006000 is below your $0.010000 ladder bottom, for 0.0 h (since 2026-12-06 05:50 UTC). Lowest since crossing: $0.006000 (2026-12-06 05:50 UTC). Standing reserve $950.00: $950.00 of it is available, released below the bottom, as set. LP tranches: ×1.8: limited by NOCK above the floor: $908.05 of deposits instead of the usual $502.90, while NOCK is below the $0.010000 ladder bottom and NOCK LP holds nothing. NOCK comes only from the 87264 NOCK strictly above the 100000 floor (no tolerance band); USDC from $989.31 of wallet USDC above the liquid floor (the standing reserve may fund it below the bottom, as set). In-range USDC/NOCK LP sells its USDC for NOCK as the price keeps falling: USDC the reserve counts inside a range is spent that way automatically, without a further directive. v4 USDC/NOCK 3.00% #3163450: range $0.00550148 to $0.04105518; at $0.006000 it has 8.3% room below spot (1 − bottom/spot) and a deposit at spot is 6.4% USDC. 8.3% room below spot is less than the 20% operator_profile.below_bottom.min_room_below_pct, so the doubled deposit for it opens a new position instead: ticks 267300 to 287700 (tick spacing 300), $0.00320607 to $0.02465409, which is 0.550148× to 4.105518× spot, the range's own edges over the $0.010000 ladder bottom, rounded outward to the tick spacing; 46.6% room below spot, 34.7% USDC at spot. Deposit 157.45 USDC + 49428 NOCK ($454.02), limited: only 87264 NOCK sits above the hard floor (a range can sell its NOCK as price rises, so floor NOCK is never placed in LP). It opens a new position (a new NFT); NockNock signs nothing and picks the new position up from the chain afterwards. Buy: Waiting for this price saved $584.34: the same deposits (same ranges, same NOCK) would need $968.82 of USDC at the $0.010000 bottom and need $384.48 at $0.006000. The rule: buy NOCK with the USDC saved, $584.34, about 97390 NOCK at spot. A statement of the rule; NockNock signs nothing.",
+            "tier": "top",
+            "title": "NOCK BELOW THE LADDER BOTTOM",
+            "what_changed": "NOCK is below your $0.010000 ladder bottom.",
+            "would_sign": null
+          },
+          {
+            "card": "directive",
+            "deep_link": "#event-directive",
+            "id": "directive",
+            "kind": "directive",
+            "links": [],
+            "numbers": {},
+            "since": "2026-12-06T05:50:06+00:00",
+            "source": "derived_metrics.global_status.shot_advice_action",
+            "text": "NOCK LP holds $0.00 against a $502.91 target (20% of portfolio), $502.91 short. Re-establishing ranges from NOCK and USDC already held is a reposition, not a purchase: the stable total is unchanged, only its location moves. Suggested: add 157.45 USDC + 49428 NOCK ($454.02) to new v4 USDC/NOCK 3.00% position, ticks 267300 to 287700 (re-anchored from #3163450) (sells all its NOCK by a 4.11x rise); add 227.01 USDC + 37836 NOCK ($454.03) to Aero USDC/NOCK 0.30% (full range). If every range sold out, 100000 NOCK would remain. Meanwhile: DIP ZONE (No Buy Plan Configured) — Spot $0.00600 is below your $0.0100 ladder bottom and the wallet holds $1115.03 of liquid USDC. Liquid dry powder: $165.03 (wallet USDC $1115.03 less the larger of the $125.73 cash target and the $12.16 virtual tax reserve, and no more than the $165.03 the stable balance holds above the reserve). The $950.00 protected cash reserve is measured on wallet USDC plus the $0.00 of USDC in NOCK LP: $1115.03, $165.03 above it. NockNock does not size buys outside a plan: add an accumulation_plan with your own budget_usdc, tranches and interval_hours and it will pace them.",
+            "tier": "quiet",
+            "title": "REBUILD LP TRANCHES (No Net Cash Change) · DIP ZONE (No Buy Plan Configured)",
+            "what_changed": "The directive is REBUILD LP TRANCHES (No Net Cash Change) · DIP ZONE (No Buy Plan Configured).",
+            "would_sign": null
+          }
+        ],
+        "floor_breach": {
+          "assumption": "Each pool is moved by the same multiple from its own current price. WETH/NOCK ranges hold ETH/USD constant (a NOCK/USD multiple is the same NOCK/ETH multiple). Full-range pools follow x*y=k on the wallet's share and never sell out. Uncollected NOCK fees count as held. Gas-side ranges with no NOCK leg hold no NOCK.",
+          "crossing": {
+            "level_nock": "100000",
+            "multiple": null,
+            "pct_above_spot": null,
+            "price_usd": null,
+            "status": "never"
+          },
+          "fees_nock": "0",
+          "first_to_sell_out": "Aero CL WETH/NOCK 0.97% #6543553",
+          "floor_nock": "100000",
+          "largest_seller": null,
+          "nock_if_all_sold": "187264",
+          "nock_now": "195534",
+          "positions": [
+            {
+              "full_range": false,
+              "label": "v4 USDC/NOCK 3.00% #3163450",
+              "nock_at_crossing": null,
+              "nock_now": "0",
+              "note": "empty",
+              "position_id": "uniswap-v4:base:3163450",
+              "sold_out_at_multiple": null,
+              "sold_out_at_price_usd": null
+            },
+            {
+              "full_range": true,
+              "label": "Aero USDC/NOCK 0.30% (full range)",
+              "nock_at_crossing": null,
+              "nock_now": "0",
+              "note": "full range: sells gradually as price rises and never empties",
+              "position_id": "aerodrome:base:0x770fe8fc9248c6382950a86e39a9391b41d59e0a",
+              "sold_out_at_multiple": null,
+              "sold_out_at_price_usd": null
+            },
+            {
+              "full_range": false,
+              "label": "Aero CL WETH/NOCK 0.97% #6543553",
+              "nock_at_crossing": null,
+              "nock_now": "717",
+              "note": null,
+              "position_id": "aerodrome-cl:base:6543553",
+              "sold_out_at_multiple": "1.0144",
+              "sold_out_at_price_usd": "0.006086"
+            },
+            {
+              "full_range": false,
+              "label": "Aero CL WETH/NOCK 0.97% #6556250",
+              "nock_at_crossing": null,
+              "nock_now": "3893",
+              "note": null,
+              "position_id": "aerodrome-cl:base:6556250",
+              "sold_out_at_multiple": "1.1437",
+              "sold_out_at_price_usd": "0.006862"
+            },
+            {
+              "full_range": false,
+              "label": "Aero CL WETH/NOCK 0.97% #6565296",
+              "nock_at_crossing": null,
+              "nock_now": "3660",
+              "note": null,
+              "position_id": "aerodrome-cl:base:6565296",
+              "sold_out_at_multiple": "1.2144",
+              "sold_out_at_price_usd": "0.007287"
+            }
+          ],
+          "reason": null,
+          "spot_price_usd": "0.006000",
+          "status": "never",
+          "tolerated": {
+            "level_nock": "90000",
+            "multiple": null,
+            "pct_above_spot": null,
+            "price_usd": null,
+            "status": "never"
+          },
+          "wallet_nock": "187264"
+        },
+        "global_status": {
+          "aero_note": null,
+          "aero_price_usd": null,
+          "cash_reserve_usdc": "950.00",
+          "collectible_rewards_note": null,
+          "collectible_rewards_usd": null,
+          "dry_powder_usdc": "165.03",
+          "eth_price_usd": "1384.55",
+          "gas_to_fee_delta_usd": "-0.01",
+          "high_water_mark_date": "2026-12-06T05:50:06+00:00",
+          "high_water_mark_usd": "2514.55",
+          "ladder_bottom_usd": "0.01000000",
+          "lp_floor_tolerance_bps": 1000,
+          "lp_nock_budget": "97264.2333",
+          "nock_floor_delta": "95534",
+          "nock_floor_target": "100000",
+          "regime": "unknown",
+          "reserve_headroom_usdc": "165.03",
+          "reserve_stable_usdc": "1115.03",
+          "rsi_14": null,
+          "rsi_14_1d": null,
+          "shot_advice_action": "REBUILD LP TRANCHES (No Net Cash Change) · DIP ZONE (No Buy Plan Configured)",
+          "shot_advice_details": "NOCK LP holds $0.00 against a $502.91 target (20% of portfolio), $502.91 short. Re-establishing ranges from NOCK and USDC already held is a reposition, not a purchase: the stable total is unchanged, only its location moves. Suggested: add 157.45 USDC + 49428 NOCK ($454.02) to new v4 USDC/NOCK 3.00% position, ticks 267300 to 287700 (re-anchored from #3163450) (sells all its NOCK by a 4.11x rise); add 227.01 USDC + 37836 NOCK ($454.03) to Aero USDC/NOCK 0.30% (full range). If every range sold out, 100000 NOCK would remain. Meanwhile: DIP ZONE (No Buy Plan Configured) — Spot $0.00600 is below your $0.0100 ladder bottom and the wallet holds $1115.03 of liquid USDC. Liquid dry powder: $165.03 (wallet USDC $1115.03 less the larger of the $125.73 cash target and the $12.16 virtual tax reserve, and no more than the $165.03 the stable balance holds above the reserve). The $950.00 protected cash reserve is measured on wallet USDC plus the $0.00 of USDC in NOCK LP: $1115.03, $165.03 above it. NockNock does not size buys outside a plan: add an accumulation_plan with your own budget_usdc, tranches and interval_hours and it will pace them.",
+          "total_collectible_usd": null,
+          "total_eth_amount": "0.163451",
+          "total_eth_usd": "226.31",
+          "total_fees_accrued_usd": "0.00",
+          "total_fees_claimable_usd": "0.00",
+          "total_native_usd": "1173.21",
+          "total_nock_amount": "195534",
+          "total_portfolio_usd": "2514.55",
+          "total_stable_usd": "1115.03",
+          "total_usdc_amount": "1115.03",
+          "unclaimed_aero_amount": null,
+          "unclaimed_aero_usd": null,
+          "wallet_aero_amount": null,
+          "wallet_aero_usd": null,
+          "wallet_gas_eth": "0.141483",
+          "wallet_gas_usd": "195.89"
+        },
+        "lp_rebuild": {
+          "actual_usd": "0.00",
+          "excluded": [],
+          "floor_tolerance_nock": "10000",
+          "gap_usd": "502.91",
+          "status": "under_target",
+          "suggestions": [
+            {
+              "add_usd": "454.02",
+              "amount0": "157.45",
+              "amount1": "49428",
+              "current_usd": "0.00",
+              "label": "new v4 USDC/NOCK 3.00% position, ticks 267300 to 287700 (re-anchored from #3163450)",
+              "limited_by": "only 87264 NOCK sits above the hard floor (a range can sell its NOCK as price rises, so floor NOCK is never placed in LP)",
+              "new_position": true,
+              "nft_id": 0,
+              "nock_sold_out_at_multiple": "4.11",
+              "position_id": "uniswap-v4:base:3163450",
+              "protocol": "uniswap-v4",
+              "target_usd": "502.91",
+              "token0_symbol": "USDC",
+              "token1_symbol": "NOCK",
+              "url": "https://app.uniswap.org/positions/add/new?chain=base&protocolVersion=v4&currencyA=0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913&currencyB=0x9B5E262cF9bb04869ab40b19AF91D2dc85761722&fee=%7B%22feeAmount%22%3A30000%2C%22isDynamic%22%3Afalse%2C%22tickSpacing%22%3A300%7D&priceRangeState=%7B%22fullRange%22%3Afalse%2C%22maxTick%22%3A287700%2C%22minTick%22%3A267300%2C%22priceInverted%22%3Afalse%7D&step=1"
+            },
+            {
+              "add_usd": "454.03",
+              "amount0": "227.01",
+              "amount1": "37836",
+              "current_usd": "0.00",
+              "label": "Aero USDC/NOCK 0.30% (full range)",
+              "limited_by": "only 87264 NOCK sits above the hard floor (a range can sell its NOCK as price rises, so floor NOCK is never placed in LP)",
+              "nft_id": 0,
+              "nock_sold_out_at_multiple": null,
+              "position_id": "aerodrome:base:0x770fe8fc9248c6382950a86e39a9391b41d59e0a",
+              "protocol": "aerodrome",
+              "target_usd": "502.91",
+              "token0_symbol": "USDC",
+              "token1_symbol": "NOCK",
+              "url": "https://app.aero.xyz/deposit/8453-0x770fe8fc9248c6382950a86e39a9391b41d59e0a"
+            }
+          ],
+          "target_usd": "502.91",
+          "target_weight_bps": 2000,
+          "worst_case_nock": "100000"
+        },
+        "portfolio_deviation_matrix": {
+          "allocations": [
+            {
+              "actual_weight_bps": 4468,
+              "bucket_name": "Sovereign Treasury",
+              "deviation_bps": -3032,
+              "status": "under_funded",
+              "target_weight_bps": 7500
+            },
+            {
+              "actual_weight_bps": 0,
+              "bucket_name": "NOCK LP (NOCK-pair positions)",
+              "deviation_bps": -2000,
+              "status": "under_funded",
+              "target_weight_bps": 2000
+            },
+            {
+              "actual_weight_bps": 4434,
+              "bucket_name": "Liquid USDC (Escrow/Vault)",
+              "deviation_bps": 3934,
+              "status": "over_funded",
+              "target_weight_bps": 500
+            },
+            {
+              "actual_weight_bps": 779,
+              "bucket_name": "Gas (wallet ETH+WETH)",
+              "deviation_bps": 779,
+              "status": "no_target",
+              "target_weight_bps": 0
+            },
+            {
+              "actual_weight_bps": 0,
+              "bucket_name": "AERO (wallet)",
+              "deviation_bps": 0,
+              "status": "no_target",
+              "target_weight_bps": 0
+            },
+            {
+              "actual_weight_bps": 318,
+              "bucket_name": "NOCK bets (measured)",
+              "deviation_bps": 318,
+              "status": "no_target",
+              "target_weight_bps": 0
+            }
+          ]
+        },
+        "sovereign_ledger": {
+          "cumulative_harvested_usd": "30.40",
+          "growth_dry_powder_usd": "18.24",
+          "harvest_count": 13,
+          "last_harvest_at": null,
+          "tax_reserve_ratio": "0.40",
+          "tax_reserve_usd": "12.16",
+          "unpriced_count": 0
+        },
+        "strategy_counterfactual": {
+          "active_portfolio_series": [
+            "2514.55"
+          ],
+          "passive_baseline_series": [
+            "1173.21"
+          ],
+          "time_points": [
+            "2026-12-06T05:50:06+00:00"
+          ]
+        },
+        "structural_channels": {
+          "channels": []
+        },
+        "tick_bracket_hypervisor": {
+          "brackets": [
+            {
+              "distance_bps": -831,
+              "full_range": false,
+              "in_range": true,
+              "liquidity_usd": "0.00",
+              "lower_price": "0.00550148",
+              "position_id": "uniswap-v4:base:3163450",
+              "upper_price": "0.04106"
+            },
+            {
+              "distance_bps": null,
+              "full_range": true,
+              "in_range": true,
+              "liquidity_usd": "0.00",
+              "lower_price": "0",
+              "position_id": "aerodrome:base:0x770fe8fc9248c6382950a86e39a9391b41d59e0a",
+              "upper_price": "0"
+            },
+            {
+              "distance_bps": null,
+              "full_range": false,
+              "in_range": true,
+              "liquidity_usd": "34.72",
+              "lower_price": "0.00000636433",
+              "position_id": "aerodrome-cl:base:6543553",
+              "upper_price": "0.00000689436"
+            },
+            {
+              "distance_bps": null,
+              "full_range": false,
+              "in_range": false,
+              "liquidity_usd": "23.36",
+              "lower_price": "0.00000717571",
+              "position_id": "aerodrome-cl:base:6556250",
+              "upper_price": "0.00000777333"
+            },
+            {
+              "distance_bps": null,
+              "full_range": false,
+              "in_range": false,
+              "liquidity_usd": "21.96",
+              "lower_price": "0.00000761941",
+              "position_id": "aerodrome-cl:base:6565296",
+              "upper_price": "0.00000825398"
+            }
+          ],
+          "current_price": "0.00600"
+        },
+        "total_value_vs_baseline": {
+          "high_water_mark_series": [
+            "2514.55"
+          ],
+          "portfolio_value_series": [
+            "2514.55"
+          ],
+          "time_points": [
+            "2026-12-06T05:50:06+00:00"
+          ],
+          "token_price_series": [
+            "0.00600"
+          ]
+        },
+        "velocity_gas_sandbox": {
+          "contracts": [
+            {
+              "claimable_usd": "0.00",
+              "contract_address": "0x7c5f5a4bbd8fd63184577525326123b519429bdc",
+              "contract_name": "Uniswap V4 (USDC/NOCK 3.00%, #3163450)",
+              "efficiency_ratio": 0.0,
+              "gas_break_even_usd": "0.0040",
+              "recommended_action": "accumulate"
+            },
+            {
+              "claimable_usd": "0.00",
+              "contract_address": "0x770fe8fc9248c6382950a86e39a9391b41d59e0a",
+              "contract_name": "Aero USDC/NOCK 0.30% (full range)",
+              "efficiency_ratio": 0.0,
+              "gas_break_even_usd": "0.0040",
+              "recommended_action": "accumulate"
+            },
+            {
+              "claimable_usd": "0.00",
+              "contract_address": "0x957256c98d61a714081de2ee70ae3a96c9b40874",
+              "contract_name": "Aero CL WETH/NOCK 0.97% #6543553",
+              "efficiency_ratio": 0.0,
+              "gas_break_even_usd": "0.0040",
+              "recommended_action": "accumulate"
+            },
+            {
+              "claimable_usd": "0.00",
+              "contract_address": "0x957256c98d61a714081de2ee70ae3a96c9b40874",
+              "contract_name": "Aero CL WETH/NOCK 0.97% #6556250",
+              "efficiency_ratio": 0.0,
+              "gas_break_even_usd": "0.0040",
+              "recommended_action": "accumulate"
+            },
+            {
+              "claimable_usd": "0.00",
+              "contract_address": "0x957256c98d61a714081de2ee70ae3a96c9b40874",
+              "contract_name": "Aero CL WETH/NOCK 0.97% #6565296",
+              "efficiency_ratio": 0.0,
+              "gas_break_even_usd": "0.0040",
+              "recommended_action": "accumulate"
+            }
+          ]
+        }
+      },
+      "pool_mechanics": [],
+      "positions": [
+        {
+          "amount0": "0.000000",
+          "amount1": "0.000000",
+          "amount_usd": "0.00",
+          "fee_raw": 30000,
+          "fee_tier_bps": 300,
+          "fees_usd": "0.000000",
+          "full_range": false,
+          "hooks": "0x0000000000000000000000000000000000000000",
+          "in_range": true,
+          "is_price_source": true,
+          "liquidity_amount": "0",
+          "lower_price": "0.00550148",
+          "lower_tick": 262200,
+          "network": "base",
+          "nft_id": 3163450,
+          "pool_active": true,
+          "pool_id": "0x064a5df2ecfcb7c05779b147aa38e4b0e91c966267fbdbc8cf16addd83636b13",
+          "position_id": "uniswap-v4:base:3163450",
+          "protocol": "uniswap-v4",
+          "tick_spacing": 300,
+          "token0": {
+            "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+            "decimals": 6,
+            "symbol": "USDC"
+          },
+          "token1": {
+            "address": "0x9B5E262cF9bb04869ab40b19AF91D2dc85761722",
+            "decimals": 16,
+            "symbol": "NOCK"
+          },
+          "tokens_owed_0": "0.000000",
+          "tokens_owed_1": "0.000000",
+          "upper_price": "0.04106",
+          "upper_tick": 282300,
+          "wallet": "0xee114cc97ec5adeb34ba5645e315b497d8487a45"
+        },
+        {
+          "amount0": "0.000000",
+          "amount1": "0.000000",
+          "amount_usd": "0.00",
+          "fee_tier_bps": 30,
+          "fees_usd": "0.000000",
+          "full_range": true,
+          "in_range": true,
+          "is_price_source": false,
+          "liquidity_amount": "0",
+          "lower_price": "0",
+          "lower_tick": -887272,
+          "network": "base",
+          "nft_id": 0,
+          "pool_active": true,
+          "pool_id": "0x770fe8fc9248c6382950a86e39a9391b41d59e0a",
+          "position_id": "aerodrome:base:0x770fe8fc9248c6382950a86e39a9391b41d59e0a",
+          "protocol": "aerodrome",
+          "token0": {
+            "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+            "decimals": 6,
+            "symbol": "USDC"
+          },
+          "token1": {
+            "address": "0x9B5E262cF9bb04869ab40b19AF91D2dc85761722",
+            "decimals": 16,
+            "symbol": "NOCK"
+          },
+          "tokens_owed_0": "0.000000",
+          "tokens_owed_1": "0.000000",
+          "upper_price": "0",
+          "upper_tick": 887272,
+          "wallet": "0xee114cc97ec5adeb34ba5645e315b497d8487a45"
+        },
+        {
+          "amount0": "0.021968",
+          "amount1": "716.550062",
+          "amount_usd": "34.72",
+          "fee_tier_bps": 97,
+          "fees_usd": "0.000000",
+          "full_range": false,
+          "in_range": true,
+          "is_price_source": false,
+          "liquidity_amount": "26102710080293564378",
+          "lower_price": "0.00000636433",
+          "lower_tick": 72800,
+          "network": "base",
+          "nft_id": 6543553,
+          "pool_active": true,
+          "pool_id": "0x957256c98d61a714081de2ee70ae3a96c9b40874",
+          "position_id": "aerodrome-cl:base:6543553",
+          "protocol": "aerodrome-cl",
+          "role": "bet",
+          "token0": {
+            "address": "0x4200000000000000000000000000000000000006",
+            "decimals": 18,
+            "symbol": "WETH"
+          },
+          "token1": {
+            "address": "0x9B5E262cF9bb04869ab40b19AF91D2dc85761722",
+            "decimals": 16,
+            "symbol": "NOCK"
+          },
+          "tokens_owed_0": "0.000000",
+          "tokens_owed_1": "0.000000",
+          "upper_price": "0.00000689436",
+          "upper_tick": 73600,
+          "wallet": "0xee114cc97ec5adeb34ba5645e315b497d8487a45"
+        },
+        {
+          "amount0": "0.000000",
+          "amount1": "3893.355112",
+          "amount_usd": "23.36",
+          "fee_tier_bps": 97,
+          "fees_usd": "0.000000",
+          "full_range": false,
+          "in_range": false,
+          "is_price_source": false,
+          "liquidity_amount": "26599582686539369864",
+          "lower_price": "0.00000717571",
+          "lower_tick": 71600,
+          "network": "base",
+          "nft_id": 6556250,
+          "pool_active": true,
+          "pool_id": "0x957256c98d61a714081de2ee70ae3a96c9b40874",
+          "position_id": "aerodrome-cl:base:6556250",
+          "protocol": "aerodrome-cl",
+          "role": "bet",
+          "token0": {
+            "address": "0x4200000000000000000000000000000000000006",
+            "decimals": 18,
+            "symbol": "WETH"
+          },
+          "token1": {
+            "address": "0x9B5E262cF9bb04869ab40b19AF91D2dc85761722",
+            "decimals": 16,
+            "symbol": "NOCK"
+          },
+          "tokens_owed_0": "0.000000",
+          "tokens_owed_1": "0.000000",
+          "upper_price": "0.00000777333",
+          "upper_tick": 72400,
+          "wallet": "0xee114cc97ec5adeb34ba5645e315b497d8487a45"
+        },
+        {
+          "amount0": "0.000000",
+          "amount1": "3660.201785",
+          "amount_usd": "21.96",
+          "fee_tier_bps": 97,
+          "fees_usd": "0.000000",
+          "full_range": false,
+          "in_range": false,
+          "is_price_source": false,
+          "liquidity_amount": "25768196123404702127",
+          "lower_price": "0.00000761941",
+          "lower_tick": 71000,
+          "network": "base",
+          "nft_id": 6565296,
+          "pool_active": true,
+          "pool_id": "0x957256c98d61a714081de2ee70ae3a96c9b40874",
+          "position_id": "aerodrome-cl:base:6565296",
+          "protocol": "aerodrome-cl",
+          "role": "bet",
+          "token0": {
+            "address": "0x4200000000000000000000000000000000000006",
+            "decimals": 18,
+            "symbol": "WETH"
+          },
+          "token1": {
+            "address": "0x9B5E262cF9bb04869ab40b19AF91D2dc85761722",
+            "decimals": 16,
+            "symbol": "NOCK"
+          },
+          "tokens_owed_0": "0.000000",
+          "tokens_owed_1": "0.000000",
+          "upper_price": "0.00000825398",
+          "upper_tick": 71800,
+          "wallet": "0xee114cc97ec5adeb34ba5645e315b497d8487a45"
+        }
+      ],
+      "wallet_balances": [
+        {
+          "amount": "187264.2333",
+          "amount_usd": "0",
+          "token_address": "0x9B5E262cF9bb04869ab40b19AF91D2dc85761722",
+          "token_symbol": "NOCK",
+          "updated_at": "2026-12-06T05:50:06Z",
+          "wallet_address": "0xee114cc97ec5adeb34ba5645e315b497d8487a45"
+        },
+        {
+          "amount": "1115.0346",
+          "amount_usd": "0",
+          "token_address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+          "token_symbol": "USDC",
+          "updated_at": "2026-12-06T05:50:06Z",
+          "wallet_address": "0xee114cc97ec5adeb34ba5645e315b497d8487a45"
+        }
+      ]
+    },
+    "text": "• Below the ladder bottom: ACTIVE. NOCK $0.006000 is below your $0.010000 ladder bottom, for 0.0 h (since 2026-12-06 05:50 UTC). Lowest since crossing: $0.006000 (2026-12-06 05:50 UTC). Standing reserve $950.00: $950.00 of it is available, released below the bottom, as set.\n  LP tranches: ×1.8: limited by NOCK above the floor: $908.05 of deposits instead of the usual $502.90, while NOCK is below the $0.010000 ladder bottom and NOCK LP holds nothing. NOCK comes only from the 87264 NOCK strictly above the 100000 floor (no tolerance band); USDC from $989.31 of wallet USDC above the liquid floor (the standing reserve may fund it below the bottom, as set). In-range USDC/NOCK LP sells its USDC for NOCK as the price keeps falling: USDC the reserve counts inside a range is spent that way automatically, without a further directive.\n    v4 USDC/NOCK 3.00% #3163450: range $0.00550148 to $0.04105518; at $0.006000 it has 8.3% room below spot (1 − bottom/spot) and a deposit at spot is 6.4% USDC. 8.3% room below spot is less than the 20% operator_profile.below_bottom.min_room_below_pct, so the doubled deposit for it opens a new position instead: ticks 267300 to 287700 (tick spacing 300), $0.00320607 to $0.02465409, which is 0.550148× to 4.105518× spot, the range's own edges over the $0.010000 ladder bottom, rounded outward to the tick spacing; 46.6% room below spot, 34.7% USDC at spot. Deposit 157.45 USDC + 49428 NOCK ($454.02), limited: only 87264 NOCK sits above the hard floor (a range can sell its NOCK as price rises, so floor NOCK is never placed in LP). It opens a new position (a new NFT); NockNock signs nothing and picks the new position up from the chain afterwards.\n      New position: https://app.uniswap.org/positions/add/new?chain=base&protocolVersion=v4&currencyA=0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913&currencyB=0x9B5E262cF9bb04869ab40b19AF91D2dc85761722&fee=%7B%22feeAmount%22%3A30000%2C%22isDynamic%22%3Afalse%2C%22tickSpacing%22%3A300%7D&priceRangeState=%7B%22fullRange%22%3Afalse%2C%22maxTick%22%3A287700%2C%22minTick%22%3A267300%2C%22priceInverted%22%3Afalse%7D&step=1\n  Buy with the USDC saved: Waiting for this price saved $584.34: the same deposits (same ranges, same NOCK) would need $968.82 of USDC at the $0.010000 bottom and need $384.48 at $0.006000. The rule: buy NOCK with the USDC saved, $584.34, about 97390 NOCK at spot. A statement of the rule; NockNock signs nothing.\n    new v4 USDC/NOCK 3.00% position, ticks 267300 to 287700 (re-anchored from #3163450): 49428 NOCK needs $590.46 USDC at the bottom, $157.46 at spot: $433.00 saved (mint_math_reanchored).\n    Aero USDC/NOCK 0.30% (full range): 37836 NOCK needs $378.36 USDC at the bottom, $227.02 at spot: $151.34 saved (full_range_ratio).\n    Venue: No venue was quoted for this buy: NockNock quotes venues only for a due plan tranche.\n"
   }
 }

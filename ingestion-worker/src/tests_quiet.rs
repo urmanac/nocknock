@@ -184,6 +184,7 @@ async fn test_a_refused_operator_write_keeps_the_baseline_and_the_middleware_see
         last_ingest_error: std::sync::Mutex::new(None),
         cycle_gate: CycleGate::default(),
         quote_refresh_at: std::sync::Mutex::new(None),
+        exit: ExitState::default(),
         presence: Presence::default(),
     });
     state.presence.set_baseline(Some(BASE));

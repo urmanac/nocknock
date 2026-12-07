@@ -28,7 +28,10 @@ import { foundNeedsAttention } from '../foundPositions';
 import { EventAnchors } from './EventAnchors';
 import { eventsOf } from '../events';
 import { BetLiteCard } from './BetSuggestionCard';
+import { BetFieldLite } from './BetFieldSection';
 import { betSuggestionOf } from '../betSuggestion';
+import { ExitQuietLine } from './ExitCard';
+import { exitPreviewOf } from '../exit';
 
 const card: React.CSSProperties = {
   background: '#161b22',
@@ -141,6 +144,8 @@ export function LiteStatusCard() {
       {snapshot && betSuggestionOf(snapshot.data) ? (
         <section style={{ ...card, minWidth: 0, overflowWrap: 'anywhere' }} data-testid="bet-lite-section">
           <BetLiteCard bet={betSuggestionOf(snapshot.data)} syncStatus={now?.syncStatus ?? freshness.syncStatus} onChanged={refetch} />
+          {/* The bet field (#196), compact: the field's NOCK/WETH split only. */}
+          <BetFieldLite data={snapshot.data} />
         </section>
       ) : null}
       {/* The ladder's shape and its quiet lines (#169): nothing to decide, so not at the top. */}
@@ -149,6 +154,13 @@ export function LiteStatusCard() {
           <LadderShapeChart data={snapshot.data} width={340} compact />
           <LadderDeployedLine suggestion={ladderSuggestionOf(snapshot.data)} syncStatus={now?.syncStatus ?? freshness.syncStatus} compact />
           <FoundQuietLine detection={positionDetectionOf(snapshot.data)} onChanged={refetch} compact />
+        </section>
+      ) : null}
+      {/* The exit preview (2.16.0): a measurement, not a plan, so one folded quiet line
+          under the other quiet lines. Quotes are read on a signed-in viewer's tap. */}
+      {snapshot && exitPreviewOf(snapshot.data) ? (
+        <section style={{ ...card, minWidth: 0, overflowWrap: 'anywhere' }} data-testid="exit-lite-section">
+          <ExitQuietLine data={snapshot.data} syncStatus={now?.syncStatus ?? freshness.syncStatus} compact />
         </section>
       ) : null}
       {snapshot && metrics?.accumulation_plan ? (

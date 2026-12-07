@@ -130,7 +130,10 @@ pub(crate) async fn mcp_http_handler(
                     },
                     // The first tool that takes arguments (#166); one definition for both
                     // transports, in ladder_text.rs.
-                    ladder_text::simulate_ladder_tool()
+                    ladder_text::simulate_ladder_tool(),
+                    // The exit preview (2.16.0); one definition for both transports, in
+                    // exit_text.rs. It never reads the chain.
+                    exit_text::exit_preview_tool()
                 ]
             }
         }),
@@ -202,6 +205,10 @@ pub(crate) async fn mcp_http_handler(
                         claim_simulation_text(&data_val, &gas)
                     }
                     "get_accumulation_plan" => format_accumulation_plan_text(&data_val),
+                    // The exit preview (2.16.0): the snapshot's block and whatever exit quotes
+                    // the worker holds in memory, with their age. No client is handed over
+                    // and nothing is read: a read happens only on a signed-in viewer's tap.
+                    "get_exit_preview" => exit_preview_mcp_text(&data_val, state.exit.held(), now),
                     _ => format!("Unknown tool: {tool_name}"),
                 };
                 format!("{body}\n{}", snapshot_source_line(env.meta.generated_at, now, health))

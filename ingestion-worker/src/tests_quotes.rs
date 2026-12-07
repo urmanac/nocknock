@@ -662,6 +662,7 @@ async fn test_no_call_is_made_without_a_due_tranche_or_an_rpc_key() {
             last_ingest_error: std::sync::Mutex::new(None),
         cycle_gate: CycleGate::default(),
         quote_refresh_at: std::sync::Mutex::new(None),
+        exit: ExitState::default(),
         presence: Presence::default(),
         })
     };
@@ -732,6 +733,7 @@ async fn test_refresh_quotes_the_snapshots_tranche_and_attaches_the_answer() {
         last_ingest_error: std::sync::Mutex::new(None),
         cycle_gate: CycleGate::default(),
         quote_refresh_at: std::sync::Mutex::new(None),
+        exit: ExitState::default(),
         presence: Presence::default(),
     });
 
@@ -1396,6 +1398,7 @@ fn keyless_state(snapshot: Option<SnapshotEnvelope>) -> Arc<AppState> {
         last_ingest_error: std::sync::Mutex::new(None),
         cycle_gate: CycleGate::default(),
         quote_refresh_at: std::sync::Mutex::new(None),
+        exit: ExitState::default(),
         presence: Presence::default(),
     })
 }

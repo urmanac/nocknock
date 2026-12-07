@@ -336,6 +336,112 @@ notifications:
 
 **Webhook**: `webhook_url: "https://…"` receives `POST {"text": "…"}`.
 
+**Hermes** (#192)
+
+If a Hermes Agent already runs with Telegram connected, NockNock can push through it
+instead of through a bot of its own. NockNock posts each message to one route on Hermes's
+webhook adapter; the route delivers the text to Telegram as it is, with no model run.
+Both keys are needed; with one of them set the channel reports `incomplete`.
+
+```yaml
+notifications:
+  hermes_webhook_url: "http://<host>:<port>/webhooks/nocknock"   # the full route URL
+  hermes_webhook_secret: "<the route's secret>"
+  cockpit_url: "http://<host>:3000/?view=lite"
+```
+
+What NockNock sends, per message:
+
+- `POST <hermes_webhook_url>` with the JSON body
+  `{"event_type": "nocknock", "delivery_id": "nocknock-<uuid v7>", "text": "…"}`, plus
+  `"cockpit_url": "…"` when `cockpit_url` is set. `text` is the same message the other
+  channels get; it already ends with the cockpit link (`→ …`) when `cockpit_url` is set.
+- `X-Webhook-Timestamp`: Unix seconds from the worker's clock.
+- `X-Webhook-Signature-V2`: the lowercase hex HMAC-SHA256 of `<timestamp>.<raw body>`
+  under `hermes_webhook_secret` (Hermes's generic V2 scheme). The body-only V1 header is
+  never sent; Hermes rejects it.
+- `X-Request-ID`: the `delivery_id` again. Hermes keys its one-hour duplicate cache on
+  this header, so every message gets its own.
+
+The secret signs the post and is never sent, logged or returned.
+
+*On Hermes: the adapter and the route.* Hermes's own docs (`hermes-agent`,
+`website/docs/user-guide/messaging/webhooks.md`) are the reference. Enable the adapter in
+Hermes's environment (`~/.hermes/.env`, or the pod's env from a Kubernetes Secret):
+
+```bash
+WEBHOOK_ENABLED=true
+WEBHOOK_PORT=8644                 # the default
+WEBHOOK_SECRET=<openssl rand -hex 32>
+```
+
+Then add the route to Hermes's `config.yaml`. It sets no `secret` of its own, so it uses
+the adapter's `WEBHOOK_SECRET` from the environment, and no secret is written into a
+config file that may be committed. (If other routes also fall back to `WEBHOOK_SECRET`,
+they share it; give NockNock its own with the dynamic route below instead.)
+
+```yaml
+platforms:
+  webhook:
+    enabled: true
+    extra:
+      port: 8644
+      routes:
+        nocknock:
+          signature: generic        # only X-Webhook-Signature-V2 + X-Webhook-Timestamp
+          events: ["nocknock"]      # NockNock's event_type
+          deliver: telegram         # Hermes's Telegram home channel, unless deliver_extra.chat_id is set
+          deliver_only: true        # the rendered prompt is the message: no agent run, no cost
+          prompt: "{text}"          # NockNock's text, cockpit link included
+          mirror_to_session: true   # a reply in Telegram has the alert in context
+```
+
+Keep the prompt `"{text}"`. Hermes leaves a template key that is missing from the payload
+as the literal `{key}`, so `"{text}\n{cockpit_url}"` would print `{cockpit_url}` whenever
+`cockpit_url` is not set; the link is in `text` already.
+
+Or create the route at runtime, with no Hermes restart and a secret of its own:
+
+```bash
+hermes webhook subscribe nocknock \
+  --signature generic \
+  --events "nocknock" \
+  --deliver telegram \
+  --deliver-only \
+  --prompt "{text}" \
+  --mirror-to-session \
+  --description "NockNock alerts"
+```
+
+It prints the route URL and a masked secret; the full secret is stored in Hermes's
+`~/.hermes/webhook_subscriptions.json` (pass `--secret` to choose it). Either way, copy
+the secret into NockNock's `config.yaml` only, never into git.
+
+*The network path (outside this repo).* The worker runs in rootless Podman on the host,
+and Hermes runs in k3s on the same host. The worker needs a LAN-only path to Hermes's
+port 8644: for example a NodePort Service for the webhook port, kept off the internet by
+the host firewall, or an internal Gateway route. That change belongs in the Hermes
+HelmRelease, not in NockNock. The adapter must listen on an address the Service reaches
+(`host` in its settings; in a pod that is `0.0.0.0`, which is allowed because the route
+has a secret). `hermes_webhook_url` is then that path plus `/webhooks/nocknock`. From
+inside the worker container, check it answers before configuring NockNock:
+`curl -s http://<host>:<port>/health` should print `{"status": "ok", "platform": "webhook"}`.
+On Hermes's side, `hermes webhook test nocknock --payload '{"event_type": "nocknock", "text": "route test"}'`
+checks the route and the Telegram delivery without NockNock.
+
+*Reading the outcome.* The test route reports `Hermes: accepted` when Hermes answered
+2xx with `"status": "delivered"`. `HTTP 404` means an unknown route or a signature Hermes
+rejected (Hermes answers both the same way): check the route name in the URL, the secret,
+`signature: generic`, and that the two clocks agree within 300 s. `HTTP 502` means Hermes
+could not deliver to Telegram; `HTTP 429` is Hermes's per-route rate limit (30 a minute by
+default). A 2xx answer of `ignored` (a route filter) or `duplicate` is reported as failed.
+
+*What goes through.* The same pushes as every other channel: directive changes, a plan
+completing, a range exit, a tracked position closing, and the bet field's level crossings
+(#196). Telegram bot chats are not end-to-end encrypted, and with `mirror_to_session` the
+text also enters Hermes's chat history, so nothing secret is ever sent: no key, no seed,
+no token, only what the dashboard already shows.
+
 Then deploy (`deploy/podman/deploy.sh <host>`) and test:
 
 ```bash

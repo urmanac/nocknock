@@ -77,6 +77,10 @@ pub fn bet_suggestion_lines(data: &Value, health: Option<&str>) -> String {
             out.push_str(&format!("  [{mark}] {t}\n"));
         }
     }
+    // The bet field's split and its heavy-side levels (#196): one line, the worker's own.
+    if let Some(t) = s(b, "/heavy_side/text") {
+        out.push_str(&format!("  {t}\n"));
+    }
     if let Some(t) = s(b, "/floor_crossing/text") {
         out.push_str(&format!("  Floor-crossing: {t}\n"));
     }

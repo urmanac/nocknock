@@ -51,6 +51,7 @@ This document benchmarks all runtime targets, WASM toolchains, Rust crates, and 
 | [`tracing-subscriber`](https://crates.io/crates/tracing-subscriber) | `0.3` | `0.3.23` | **Safe** | Managed via Cargo lockfile. | [crates.io/crates/tracing-subscriber](https://crates.io/crates/tracing-subscriber) |
 | [`anyhow`](https://crates.io/crates/anyhow) | `1.0` | `1.0.104` | **Safe** | Managed via Cargo lockfile. | [crates.io/crates/anyhow](https://crates.io/crates/anyhow) |
 | [`hex`](https://crates.io/crates/hex) | `0.4` | `0.4.3` | **Safe** | Stable. | [crates.io/crates/hex](https://crates.io/crates/hex) |
+| [`hmac`](https://crates.io/crates/hmac) | `0.12` | not checked | **Aligned** | Signs the Hermes webhook channel's posts (#192). Hold at `0.12` with `sha2` `0.10` (both on `digest` 0.10); already locked at `0.12.1` through another crate. | [crates.io/crates/hmac](https://crates.io/crates/hmac) |
 
 ---
 

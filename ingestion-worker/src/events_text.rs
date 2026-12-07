@@ -46,7 +46,8 @@ pub fn events_lines(data: &Value, health: Option<&str>) -> String {
             }
             if let Some(links) = e.get("links").and_then(|l| l.as_array()) {
                 for l in links {
-                    if let (Some(label), Some(url)) = (st(l, "/label"), st(l, "/url")) {
+                    // An in-page anchor (#bet-field) means nothing outside the dashboard.
+                    if let (Some(label), Some(url)) = (st(l, "/label"), st(l, "/url").filter(|u| !u.starts_with('#'))) {
                         out.push_str(&format!("    {label}: {url}\n"));
                     }
                 }

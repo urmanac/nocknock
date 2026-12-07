@@ -524,6 +524,8 @@ fn cfg(telegram: Option<(&str, &str)>, pushover: Option<(&str, &str)>, webhook: 
         pushover_user: pushover.map(|x| x.1.to_string()),
         pushover_user_key: None,
         webhook_url: webhook.map(str::to_string),
+        hermes_webhook_url: None,
+        hermes_webhook_secret: None,
         cockpit_url: None,
     }
 }
@@ -535,10 +537,13 @@ fn status_of<'a>(reports: &'a [ChannelReport], channel: &str) -> &'a ChannelRepo
 #[test]
 fn test_channel_readiness_names_what_is_missing() {
     let none = channel_readiness(&NotificationConfig::default());
-    assert_eq!(none.iter().map(|r| r.channel.as_str()).collect::<Vec<_>>(), vec!["telegram", "pushover", "webhook"]);
+    assert_eq!(none.iter().map(|r| r.channel.as_str()).collect::<Vec<_>>(), vec!["telegram", "pushover", "webhook", "hermes"]);
     assert!(none.iter().all(|r| r.status == "not_configured"));
 
-    let all = channel_readiness(&cfg(Some(("tok", "42")), Some(("app", "user")), Some("http://h/hook")));
+    let mut every = cfg(Some(("tok", "42")), Some(("app", "user")), Some("http://h/hook"));
+    every.hermes_webhook_url = Some("http://hermes:8644/webhooks/nocknock".to_string());
+    every.hermes_webhook_secret = Some("route-secret".to_string());
+    let all = channel_readiness(&every);
     assert!(all.iter().all(|r| r.status == "configured"));
 
     // Half a pair is not a channel, and the missing key is named.
@@ -671,7 +676,7 @@ fn test_example_notifications_block_uses_keys_the_worker_reads() {
         .collect();
     assert_eq!(
         keys,
-        vec!["telegram_bot_token", "telegram_chat_id", "pushover_token", "pushover_user", "webhook_url", "cockpit_url"]
+        vec!["telegram_bot_token", "telegram_chat_id", "pushover_token", "pushover_user", "webhook_url", "hermes_webhook_url", "hermes_webhook_secret", "cockpit_url"]
     );
     let path = write_temp_config("config.yaml", &format!("{MINIMAL_CONFIG}{block}"));
     let absent = path.with_file_name("absent.yaml.example");
@@ -776,7 +781,7 @@ async fn test_a_long_directive_reaches_pushover_within_its_limit() {
     assert!(text.chars().count() > PUSHOVER_MESSAGE_LIMIT);
     let c = cfg(Some(("good", "42")), Some(("good", "user-key")), None);
     let reports = deliver_notifications(&Client::new(), &c, &endpoints(&base), &text).await;
-    assert!(reports.iter().filter(|r| r.channel != "webhook").all(|r| r.status == "delivered"), "{reports:?}");
+    assert!(reports.iter().filter(|r| r.channel == "telegram" || r.channel == "pushover").all(|r| r.status == "delivered"), "{reports:?}");
     let seen = seen.lock().unwrap();
     let got = |who: &str| seen.iter().find(|(w, _)| w == who).map(|(_, b)| b.clone()).unwrap();
     let pushover = got("pushover")["message"].as_str().unwrap().to_string();
@@ -867,7 +872,9 @@ async fn test_test_send_reaches_every_configured_channel_and_reports_each() {
     assert_eq!(status_of(&channels, "telegram").detail, "accepted by Telegram (HTTP 200)");
     assert_eq!(status_of(&channels, "pushover").detail, "accepted by Pushover (HTTP 200)");
     assert_eq!(status_of(&channels, "webhook").detail, "accepted by the webhook (HTTP 204)");
-    assert!(channels.iter().all(|r| r.status == "delivered"));
+    assert!(channels.iter().filter(|r| r.channel != "hermes").all(|r| r.status == "delivered"));
+    // Hermes is not set here; its own stand-in is below (#192).
+    assert_eq!(status_of(&channels, "hermes").status, "not_configured");
 
     // Each provider received the labelled test text in the field it reads.
     let text = body["text"].as_str().unwrap();
@@ -893,7 +900,7 @@ async fn test_test_send_reports_a_bad_credential_per_channel_without_leaking_it(
     assert_eq!(body["sent"], json!(true));
     assert!(body["message"].as_str().unwrap().starts_with("0 of 3 configured channel(s) accepted the test."));
     let channels: Vec<ChannelReport> = serde_json::from_value(body["channels"].clone()).unwrap();
-    assert!(channels.iter().all(|r| r.status == "failed"), "{channels:?}");
+    assert!(channels.iter().filter(|r| r.channel != "hermes").all(|r| r.status == "failed"), "{channels:?}");
     assert_eq!(status_of(&channels, "telegram").detail, "HTTP 401: Unauthorized");
     assert_eq!(status_of(&channels, "pushover").detail, "HTTP 400: application token is invalid");
     assert_eq!(status_of(&channels, "webhook").detail, "HTTP 500");
@@ -966,6 +973,217 @@ async fn test_a_real_directive_message_goes_out_through_the_same_path() {
     assert!(seen[0].1["text"].as_str().unwrap().starts_with("🛡️ NockNock directive change: DCA TRANCHE DUE (2 of 5)"));
 }
 
+// ---------------- #192: the Hermes channel ----------------
+
+const HERMES_SECRET: &str = "nocknock-route-secret";
+
+#[test]
+fn test_hermes_signature_matches_a_known_vector() {
+    // The expected value was computed outside this crate, with Python's hmac module, on
+    // the exact body below:
+    //   hmac.new(b"nocknock-route-secret", b"1765036800." + body, hashlib.sha256).hexdigest()
+    let body = hermes_body("hello from NockNock", "nocknock-0193a6f0-0000-7000-8000-000000000001", Some(" http://chudmax:3000/?view=lite "));
+    assert_eq!(
+        String::from_utf8(body.clone()).unwrap(),
+        r#"{"cockpit_url":"http://chudmax:3000/?view=lite","delivery_id":"nocknock-0193a6f0-0000-7000-8000-000000000001","event_type":"nocknock","text":"hello from NockNock"}"#
+    );
+    assert_eq!(hermes_signature(HERMES_SECRET, 1765036800, &body), "19bfd0aff024d3acb2d118605df225d882bfe940e88b7952e17a58b98425387a");
+    // The timestamp is part of what is signed: a second later is another signature.
+    assert_ne!(hermes_signature(HERMES_SECRET, 1765036801, &body), hermes_signature(HERMES_SECRET, 1765036800, &body));
+    // Lowercase hex, 64 characters.
+    let sig = hermes_signature("key", 0, b"");
+    assert_eq!(sig.len(), 64);
+    assert!(sig.chars().all(|c| c.is_ascii_digit() || ('a'..='f').contains(&c)), "{sig}");
+    // No cockpit_url, no key: Hermes leaves a missing {cockpit_url} in a template as is.
+    let bare: serde_json::Value = serde_json::from_slice(&hermes_body("hi", "id-1", Some("  "))).unwrap();
+    assert_eq!(bare, json!({ "event_type": "nocknock", "delivery_id": "id-1", "text": "hi" }));
+}
+
+/// What a Hermes stand-in saw: the headers it reads and the raw body.
+type HermesSeen = Arc<std::sync::Mutex<Vec<(axum::http::HeaderMap, Vec<u8>)>>>;
+
+/// A local server that checks a post the way Hermes's generic V2 route does: the
+/// timestamp within 300 s of its own clock and the HMAC of "<timestamp>.<body>" under
+/// the route secret, worked out here with the hmac crate on the joined bytes. Anything
+/// else gets Hermes's 404 "Unknown route"; a good post gets the direct-delivery answer.
+async fn hermes_stand_in() -> (String, HermesSeen) {
+    use axum::routing::post;
+    use hmac::{Hmac, Mac};
+    let seen: HermesSeen = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let s = seen.clone();
+    let app = axum::Router::new().route(
+        "/webhooks/nocknock",
+        post(move |headers: axum::http::HeaderMap, body: axum::body::Bytes| async move {
+            s.lock().unwrap().push((headers.clone(), body.to_vec()));
+            let h = |k: &str| headers.get(k).and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
+            let ts = h("x-webhook-timestamp");
+            let fresh = ts.parse::<i64>().map(|t| (Utc::now().timestamp() - t).abs() <= 300).unwrap_or(false);
+            let mut joined = ts.clone().into_bytes();
+            joined.push(b'.');
+            joined.extend_from_slice(&body);
+            let mut mac = <Hmac<Sha256> as Mac>::new_from_slice(HERMES_SECRET.as_bytes()).unwrap();
+            mac.update(&joined);
+            let signed = hex::decode(h("x-webhook-signature-v2")).map(|sig| mac.verify_slice(&sig).is_ok()).unwrap_or(false);
+            if !(fresh && signed) {
+                return (StatusCode::NOT_FOUND, "Unknown route".to_string()).into_response();
+            }
+            let v: serde_json::Value = serde_json::from_slice(&body).unwrap();
+            if v["text"] == json!("drop me") {
+                return Json(json!({ "status": "ignored", "reason": "filter" })).into_response();
+            }
+            Json(json!({ "status": "delivered", "route": "nocknock", "target": "telegram", "delivery_id": h("x-request-id") })).into_response()
+        }),
+    );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move {
+        let _ = axum::serve(listener, app).await;
+    });
+    (base, seen)
+}
+
+fn hermes_cfg(url: Option<&str>, secret: Option<&str>) -> NotificationConfig {
+    let mut c = cfg(None, None, None);
+    c.hermes_webhook_url = url.map(str::to_string);
+    c.hermes_webhook_secret = secret.map(str::to_string);
+    c
+}
+
+#[tokio::test]
+async fn test_hermes_post_is_signed_v2_with_a_fresh_timestamp_and_its_own_delivery_id() {
+    let (base, seen) = hermes_stand_in().await;
+    let url = format!("{base}/webhooks/nocknock");
+    let mut c = hermes_cfg(Some(&url), Some(HERMES_SECRET));
+    c.cockpit_url = Some("http://chudmax:3000/?view=lite".to_string());
+    let body = run_notification_test(&Client::new(), &c, &endpoints(&base), t("2026-12-06T18:00:00Z")).await;
+
+    let channels: Vec<ChannelReport> = serde_json::from_value(body["channels"].clone()).unwrap();
+    let hermes = status_of(&channels, "hermes");
+    assert_eq!(hermes.status, "delivered", "{hermes:?}");
+    assert_eq!(hermes.detail, "accepted by Hermes (HTTP 200, delivered)");
+    assert!(body["message"].as_str().unwrap().starts_with("1 of 1 configured channel(s) accepted the test."));
+
+    let (headers, raw) = seen.lock().unwrap()[0].clone();
+    let h = |k: &str| headers.get(k).and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
+    // The timestamp is Unix seconds from this machine's clock, well inside Hermes's 300 s.
+    let ts: i64 = h("x-webhook-timestamp").parse().unwrap();
+    assert!((Utc::now().timestamp() - ts).abs() <= 5, "{ts}");
+    // V2 only: the body-only V1 header Hermes rejects is never sent.
+    assert!(headers.get("x-webhook-signature").is_none());
+    assert_eq!(h("x-webhook-signature-v2"), hermes_signature(HERMES_SECRET, ts, &raw));
+    assert_eq!(h("content-type"), "application/json");
+    // The body: the test text, the delivery id (also the idempotency header) and the link.
+    let sent: serde_json::Value = serde_json::from_slice(&raw).unwrap();
+    assert_eq!(sent["event_type"], json!("nocknock"));
+    assert_eq!(sent["text"], body["text"]);
+    assert_eq!(sent["cockpit_url"], json!("http://chudmax:3000/?view=lite"));
+    let id = sent["delivery_id"].as_str().unwrap();
+    assert!(id.starts_with("nocknock-"), "{id}");
+    assert_eq!(h("x-request-id"), id);
+    assert_eq!(sent.as_object().unwrap().len(), 4);
+    // The secret is in no header, no body and no report.
+    assert!(!String::from_utf8_lossy(&raw).contains(HERMES_SECRET));
+    assert!(headers.values().all(|v| !v.to_str().unwrap_or("").contains(HERMES_SECRET)));
+    assert!(!body.to_string().contains(HERMES_SECRET));
+
+    // A second message is a new delivery: Hermes would drop a repeated id for an hour.
+    let reports = deliver_notifications(&Client::new(), &c, &endpoints(&base), "second").await;
+    assert_eq!(status_of(&reports, "hermes").status, "delivered");
+    let seen = seen.lock().unwrap();
+    let second: serde_json::Value = serde_json::from_slice(&seen[1].1).unwrap();
+    assert_ne!(second["delivery_id"], sent["delivery_id"]);
+}
+
+#[tokio::test]
+async fn test_a_stale_timestamp_or_a_wrong_secret_is_refused_and_reported_without_the_secret() {
+    let (base, seen) = hermes_stand_in().await;
+    let url = format!("{base}/webhooks/nocknock");
+    // A post signed with a timestamp 301 s old is refused by the stand-in, as Hermes would.
+    let body = hermes_body("late", "id-late", None);
+    let stale = Utc::now().timestamp() - 301;
+    let resp = Client::new()
+        .post(&url)
+        .header("X-Webhook-Timestamp", stale.to_string())
+        .header("X-Webhook-Signature-V2", hermes_signature(HERMES_SECRET, stale, &body))
+        .body(body)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(resp.status().as_u16(), 404);
+
+    // The wrong secret: Hermes's 404, with what it can mean and no secret in it.
+    let c = hermes_cfg(Some(&url), Some("WRONG-route-secret"));
+    let reports = deliver_notifications(&Client::new(), &c, &endpoints(&base), "hello").await;
+    let hermes = status_of(&reports, "hermes");
+    assert_eq!(hermes.status, "failed");
+    assert!(hermes.detail.starts_with("HTTP 404: Unknown route (Hermes gives this for an unknown route and for a signature it rejects"), "{}", hermes.detail);
+    assert!(!hermes.detail.contains("WRONG") && !hermes.detail.contains(&url), "{}", hermes.detail);
+    assert_eq!(seen.lock().unwrap().len(), 2);
+
+    // A route filter that drops the post is not a delivery.
+    let c = hermes_cfg(Some(&url), Some(HERMES_SECRET));
+    let reports = deliver_notifications(&Client::new(), &c, &endpoints(&base), "drop me").await;
+    assert_eq!(status_of(&reports, "hermes").status, "failed");
+    assert!(status_of(&reports, "hermes").detail.contains("Hermes ignored it"), "{}", status_of(&reports, "hermes").detail);
+}
+
+#[tokio::test]
+async fn test_half_a_hermes_channel_is_incomplete_and_sends_nothing() {
+    let (base, seen) = hermes_stand_in().await;
+    let url = format!("{base}/webhooks/nocknock");
+    for (c, missing) in [
+        (hermes_cfg(Some(&url), None), "notifications.hermes_webhook_secret is not"),
+        (hermes_cfg(None, Some(HERMES_SECRET)), "notifications.hermes_webhook_url is not"),
+        (hermes_cfg(Some(&url), Some("   ")), "notifications.hermes_webhook_secret is not"),
+    ] {
+        let r = channel_readiness(&c);
+        assert_eq!(status_of(&r, "hermes").status, "incomplete");
+        assert!(status_of(&r, "hermes").detail.contains(missing), "{}", status_of(&r, "hermes").detail);
+        let body = run_notification_test(&Client::new(), &c, &endpoints(&base), t("2026-12-06T18:00:00Z")).await;
+        assert_eq!(body["sent"], json!(false));
+        // The status route names the keys, never their values.
+        let status = notification_status_body(&c).to_string();
+        assert!(!status.contains(HERMES_SECRET) && !status.contains(&url), "{status}");
+    }
+    assert!(seen.lock().unwrap().is_empty());
+}
+
+#[test]
+fn test_hermes_answers_are_read_for_what_they_mean() {
+    assert_eq!(hermes_accepted(200, r#"{"status":"delivered","route":"nocknock","target":"telegram","delivery_id":"x"}"#).0, "delivered");
+    assert_eq!(hermes_accepted(200, "").1, "accepted by Hermes (HTTP 200)");
+    assert_eq!(hermes_accepted(200, r#"{"status":"ignored","reason":"filter"}"#).0, "failed");
+    assert_eq!(hermes_accepted(200, r#"{"status":"duplicate"}"#).0, "failed");
+    assert_eq!(provider_error_detail("hermes", 502, "Delivery failed"), "HTTP 502: Delivery failed");
+    assert_eq!(provider_error_detail("hermes", 429, r#"{"error":"rate limited"}"#), "HTTP 429: rate limited");
+    assert_eq!(provider_error_detail("hermes", 413, ""), "HTTP 413");
+    // Secrets are listed for redaction.
+    let c = hermes_cfg(Some("http://hermes:8644/webhooks/nocknock"), Some(HERMES_SECRET));
+    let secrets = notification_secrets(&c);
+    assert!(secrets.contains(&HERMES_SECRET.to_string()) && secrets.contains(&"http://hermes:8644/webhooks/nocknock".to_string()));
+}
+
+#[test]
+fn test_the_hermes_directions_match_what_the_worker_sends() {
+    let deploy = include_str!("../../DEPLOYMENT.md");
+    for f in [
+        "hermes_webhook_url",
+        "hermes_webhook_secret",
+        "signature: generic",
+        "deliver: telegram",
+        "deliver_only: true",
+        "prompt: \"{text}\"",
+        "mirror_to_session: true",
+        "X-Webhook-Signature-V2",
+        "X-Request-ID",
+        "WEBHOOK_ENABLED=true",
+        "not end-to-end encrypted",
+    ] {
+        assert!(deploy.contains(f), "DEPLOYMENT.md does not mention {f}");
+    }
+    assert!(deploy.contains(&format!("events: [\"{HERMES_EVENT_TYPE}\"]")));
+}
+
 // ---------------- The routes themselves ----------------
 
 /// Worker state built from the shipped example config. The pool is lazy and never
@@ -982,6 +1200,7 @@ fn state_from_example_config() -> Arc<AppState> {
         last_ingest_error: std::sync::Mutex::new(None),
         cycle_gate: CycleGate::default(),
         quote_refresh_at: std::sync::Mutex::new(None),
+        exit: ExitState::default(),
         presence: Presence::default(),
     })
 }
@@ -998,7 +1217,9 @@ async fn test_routes_on_an_unconfigured_worker_say_nothing_is_configured() {
     let (code, status) = json_of(notification_status_handler(Extension(state.clone())).await.into_response()).await;
     assert_eq!(code, StatusCode::OK);
     assert_eq!(status["any_configured"], json!(false));
-    assert_eq!(status["channels"].as_array().unwrap().len(), 3);
+    assert_eq!(status["channels"].as_array().unwrap().len(), 4);
+    assert_eq!(status["channels"][3]["channel"], json!("hermes"));
+    assert_eq!(status["channels"][3]["status"], json!("not_configured"));
     assert_eq!(status["test_cooldown_seconds"], json!(TEST_SEND_COOLDOWN_SECONDS));
 
     // The test route answers 200 with sent=false, twice in a row: with nothing to send

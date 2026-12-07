@@ -32,3 +32,16 @@ fn test_stdio_without_the_block_prints_nothing_more() {
     let advice = format_shot_advice(&data);
     assert_eq!(below_bottom_text::with_below_bottom(&advice, &data), advice);
 }
+
+#[test]
+fn test_stdio_prints_each_range_room_and_the_reanchored_position() {
+    // The worker's golden re-anchor case: the pools at $0.006 and min_room_below_pct 20.
+    let g = golden();
+    let text = g["reanchored_at_0006_min_room_20"]["text"].as_str().unwrap();
+    assert!(text.contains("    v4 USDC/NOCK 3.00% #3163450: range $0.00550148 to $0.04105518; at $0.006000 it has 8.3% room below spot"), "{text}");
+    assert!(text.contains("It opens a new position (a new NFT); NockNock signs nothing and picks the new position up from the chain afterwards."), "{text}");
+    assert!(text.contains("      New position: https://app.uniswap.org/positions/add/new?"), "{text}");
+    assert!(text.contains("(mint_math_reanchored)"), "{text}");
+    let active = g["active_2026_12_06_0550"]["text"].as_str().unwrap();
+    assert!(active.contains("operator_profile.below_bottom.min_room_below_pct is not set, so no range is re-anchored"), "{active}");
+}

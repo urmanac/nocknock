@@ -1,0 +1,341 @@
+{
+  "age_seconds": null,
+  "block_number": 66880123,
+  "caveat": "Quotes are contract reads at the stated block: estimates as of that time, not a promise. A pool is shallower once your own liquidity is withdrawn from it. The wallet app's own router may route differently. This compares routes; it is not advice to sell.",
+  "cooldown": false,
+  "depth": {
+    "label": "Aerodrome v2 volatile USDC/NOCK pool",
+    "nock_reserve": "33297567.2515376574089942",
+    "pool": "0x85f1aa3a70fedd1c52705c15baed143e675cd626",
+    "sale_share_of_nock_reserve_pct": "0.56",
+    "usdc_reserve": "321722.947058"
+  },
+  "detail": null,
+  "holder_rank": {
+    "reason": "no keyless source of the NOCK holder list on Base answered on 2026-12-06; rank is not shown",
+    "status": "not_read"
+  },
+  "quoted_at": "2026-12-06T14:13:20+00:00",
+  "reference": {
+    "label": "Uniswap v4 USDC/NOCK 3% pool (the price source)",
+    "mid_usd": "0.00945088",
+    "pool": "0x064a5df2ecfcb7c05779b147aa38e4b0e91c966267fbdbc8cf16addd83636b13"
+  },
+  "sizes": [
+    {
+      "comparison": "Aerodrome v2 pool returns more USDC by 6.04% ($102.19) for 187,264.2333 NOCK at block 66880123: 1,793.870971 USDC against 1,691.683056 on Uniswap and 452.036896 on Aero.",
+      "id": "wallet",
+      "more_usdc_by_pct": "6.04",
+      "more_usdc_by_usd": "102.19",
+      "more_usdc_venue": "Aerodrome v2 pool",
+      "nock_in": "187264.2332922150918107",
+      "venues": [
+        {
+          "drained": true,
+          "effective_price_usd": "0.00241390",
+          "reason": "drained: the price for this amount is more than 50% under the mid",
+          "route": {
+            "hops": [
+              {
+                "fee_pct": "0.3",
+                "kind": "Aero basic volatile",
+                "pool": "0x770fe8fc9248c6382950a86e39a9391b41d59e0a"
+              }
+            ],
+            "id": "aero-basic-direct",
+            "label": "NOCK → USDC"
+          },
+          "routes_tried": [
+            {
+              "drained": true,
+              "id": "aero-basic-direct",
+              "label": "NOCK → USDC",
+              "reason": "drained: the price for this amount is more than 50% under the mid",
+              "status": "ok",
+              "usdc_out": "452.036896"
+            },
+            {
+              "drained": true,
+              "id": "aero-cl50-weth",
+              "label": "NOCK → WETH → USDC",
+              "reason": "drained: the larger amount returns almost the same USDC as the smaller one, so the pool has little left to give",
+              "status": "ok",
+              "usdc_out": "295.447292"
+            },
+            {
+              "drained": true,
+              "id": "aero-cl100-weth",
+              "label": "NOCK → WETH → USDC",
+              "reason": "drained: the larger amount returns almost the same USDC as the smaller one, so the pool has little left to give",
+              "status": "ok",
+              "usdc_out": "295.36577"
+            },
+            {
+              "drained": true,
+              "id": "aero-usdt-weth",
+              "label": "NOCK → WETH → USDT → USDC",
+              "reason": "drained: the larger amount returns almost the same USDC as the smaller one, so the pool has little left to give",
+              "status": "ok",
+              "usdc_out": "295.70778"
+            }
+          ],
+          "status": "ok",
+          "swap_url": "https://app.aero.xyz/swap",
+          "swap_url_note": null,
+          "usdc_out": "452.036896",
+          "venue": "Aero",
+          "vs_mid_pct": "-74.46"
+        },
+        {
+          "drained": false,
+          "effective_price_usd": "0.00903367",
+          "reason": null,
+          "route": {
+            "hops": [
+              {
+                "fee_pct": "3",
+                "kind": "Uniswap v4",
+                "pool": "0x064a5df2ecfcb7c05779b147aa38e4b0e91c966267fbdbc8cf16addd83636b13"
+              }
+            ],
+            "id": "uniswap-v4-direct",
+            "label": "NOCK → USDC"
+          },
+          "routes_tried": [
+            {
+              "drained": false,
+              "id": "uniswap-v4-direct",
+              "label": "NOCK → USDC",
+              "reason": null,
+              "status": "ok",
+              "usdc_out": "1691.683056"
+            },
+            {
+              "drained": false,
+              "id": "uniswap-v3-weth",
+              "label": "NOCK → WETH → USDC",
+              "reason": "a pool on this route ran out of liquidity before the whole amount was swapped",
+              "status": "unavailable",
+              "usdc_out": null
+            },
+            {
+              "drained": true,
+              "id": "uniswap-v4-eth",
+              "label": "NOCK → ETH → USDC",
+              "reason": "drained: the larger amount returns almost the same USDC as the smaller one, so the pool has little left to give",
+              "status": "ok",
+              "usdc_out": "211.40498"
+            },
+            {
+              "drained": false,
+              "id": "uniswap-v4-direct-150",
+              "label": "NOCK → USDC",
+              "reason": null,
+              "status": "ok",
+              "usdc_out": "1687.028455"
+            }
+          ],
+          "status": "ok",
+          "swap_url": "https://app.uniswap.org/swap",
+          "swap_url_note": null,
+          "usdc_out": "1691.683056",
+          "venue": "Uniswap",
+          "vs_mid_pct": "-4.41"
+        },
+        {
+          "drained": false,
+          "effective_price_usd": "0.00957936",
+          "reason": null,
+          "route": {
+            "hops": [
+              {
+                "fee_pct": "0.3",
+                "kind": "Aerodrome v2 volatile",
+                "pool": "0x85f1aa3a70fedd1c52705c15baed143e675cd626"
+              }
+            ],
+            "id": "aerodrome-v2-direct",
+            "label": "NOCK → USDC"
+          },
+          "routes_tried": [
+            {
+              "drained": false,
+              "id": "aerodrome-v2-direct",
+              "label": "NOCK → USDC",
+              "reason": null,
+              "status": "ok",
+              "usdc_out": "1793.870971"
+            }
+          ],
+          "status": "ok",
+          "swap_url": null,
+          "swap_url_note": "No swap page is linked for this pool: app.aero.xyz did not list it on 2026-11-14, the Aero app's quoter reverted for it on 2026-12-06, and which app trades it was not established. The figure is the pool's own getAmountOut answer.",
+          "usdc_out": "1793.870971",
+          "venue": "Aerodrome v2 pool",
+          "vs_mid_pct": "1.36"
+        }
+      ]
+    },
+    {
+      "comparison": "Aerodrome v2 pool returns more USDC by 4.22% ($37.12) for 95,449 NOCK at block 66880123: 916.846548 USDC against 879.723192 on Uniswap and 364.249885 on Aero.",
+      "id": "above_floor",
+      "more_usdc_by_pct": "4.22",
+      "more_usdc_by_usd": "37.12",
+      "more_usdc_venue": "Aerodrome v2 pool",
+      "nock_in": "95449",
+      "venues": [
+        {
+          "drained": true,
+          "effective_price_usd": "0.00381617",
+          "reason": "drained: the price for this amount is more than 50% under the mid",
+          "route": {
+            "hops": [
+              {
+                "fee_pct": "0.3",
+                "kind": "Aero basic volatile",
+                "pool": "0x770fe8fc9248c6382950a86e39a9391b41d59e0a"
+              }
+            ],
+            "id": "aero-basic-direct",
+            "label": "NOCK → USDC"
+          },
+          "routes_tried": [
+            {
+              "drained": true,
+              "id": "aero-basic-direct",
+              "label": "NOCK → USDC",
+              "reason": "drained: the price for this amount is more than 50% under the mid",
+              "status": "ok",
+              "usdc_out": "364.249885"
+            },
+            {
+              "drained": true,
+              "id": "aero-cl50-weth",
+              "label": "NOCK → WETH → USDC",
+              "reason": "drained: the price for this amount is more than 50% under the mid",
+              "status": "ok",
+              "usdc_out": "295.438223"
+            },
+            {
+              "drained": true,
+              "id": "aero-cl100-weth",
+              "label": "NOCK → WETH → USDC",
+              "reason": "drained: the price for this amount is more than 50% under the mid",
+              "status": "ok",
+              "usdc_out": "295.356704"
+            },
+            {
+              "drained": true,
+              "id": "aero-usdt-weth",
+              "label": "NOCK → WETH → USDT → USDC",
+              "reason": "drained: the price for this amount is more than 50% under the mid",
+              "status": "ok",
+              "usdc_out": "295.698705"
+            }
+          ],
+          "status": "ok",
+          "swap_url": "https://app.aero.xyz/swap",
+          "swap_url_note": null,
+          "usdc_out": "364.249885",
+          "venue": "Aero",
+          "vs_mid_pct": "-59.62"
+        },
+        {
+          "drained": false,
+          "effective_price_usd": "0.00921668",
+          "reason": null,
+          "route": {
+            "hops": [
+              {
+                "fee_pct": "1.5",
+                "kind": "Uniswap v4",
+                "pool": "0x42e0452e7ce8557b889af78f0fefff309f193028824910ebbce863a06c240033"
+              }
+            ],
+            "id": "uniswap-v4-direct-150",
+            "label": "NOCK → USDC"
+          },
+          "routes_tried": [
+            {
+              "drained": false,
+              "id": "uniswap-v4-direct",
+              "label": "NOCK → USDC",
+              "reason": null,
+              "status": "ok",
+              "usdc_out": "868.041289"
+            },
+            {
+              "drained": false,
+              "id": "uniswap-v3-weth",
+              "label": "NOCK → WETH → USDC",
+              "reason": null,
+              "status": "ok",
+              "usdc_out": "830.422761"
+            },
+            {
+              "drained": true,
+              "id": "uniswap-v4-eth",
+              "label": "NOCK → ETH → USDC",
+              "reason": "drained: the price for this amount is more than 50% under the mid",
+              "status": "ok",
+              "usdc_out": "211.404971"
+            },
+            {
+              "drained": false,
+              "id": "uniswap-v4-direct-150",
+              "label": "NOCK → USDC",
+              "reason": null,
+              "status": "ok",
+              "usdc_out": "879.723192"
+            }
+          ],
+          "status": "ok",
+          "swap_url": "https://app.uniswap.org/swap",
+          "swap_url_note": null,
+          "usdc_out": "879.723192",
+          "venue": "Uniswap",
+          "vs_mid_pct": "-2.48"
+        },
+        {
+          "drained": false,
+          "effective_price_usd": "0.00960562",
+          "reason": null,
+          "route": {
+            "hops": [
+              {
+                "fee_pct": "0.3",
+                "kind": "Aerodrome v2 volatile",
+                "pool": "0x85f1aa3a70fedd1c52705c15baed143e675cd626"
+              }
+            ],
+            "id": "aerodrome-v2-direct",
+            "label": "NOCK → USDC"
+          },
+          "routes_tried": [
+            {
+              "drained": false,
+              "id": "aerodrome-v2-direct",
+              "label": "NOCK → USDC",
+              "reason": null,
+              "status": "ok",
+              "usdc_out": "916.846548"
+            }
+          ],
+          "status": "ok",
+          "swap_url": null,
+          "swap_url_note": "No swap page is linked for this pool: app.aero.xyz did not list it on 2026-11-14, the Aero app's quoter reverted for it on 2026-12-06, and which app trades it was not established. The figure is the pool's own getAmountOut answer.",
+          "usdc_out": "916.846548",
+          "venue": "Aerodrome v2 pool",
+          "vs_mid_pct": "1.64"
+        }
+      ]
+    }
+  ],
+  "snapshot_generated_at": "2026-12-06T13:48:27.711350542+00:00",
+  "status": "ok",
+  "supply": {
+    "total_nock": "1597440086.02886962890625",
+    "wallet_share_pct": "0.01172"
+  },
+  "wallet_nock_at_block": "187264.2332922150918107"
+}

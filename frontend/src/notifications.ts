@@ -5,7 +5,7 @@
  * message, and an unreachable worker is shown as unreachable, never as "not configured".
  */
 
-export type ChannelName = 'telegram' | 'pushover' | 'webhook';
+export type ChannelName = 'telegram' | 'pushover' | 'webhook' | 'hermes';
 export type ChannelStatus = 'configured' | 'incomplete' | 'not_configured' | 'delivered' | 'failed';
 
 export interface ChannelReport {
@@ -45,6 +45,7 @@ const CHANNEL_LABEL: Record<string, string> = {
   telegram: 'Telegram',
   pushover: 'Pushover',
   webhook: 'Webhook',
+  hermes: 'Hermes',
 };
 
 export function channelLabel(channel: string): string {

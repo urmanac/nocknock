@@ -120,6 +120,11 @@ use bet_suggest::*;
 mod bet_suggest_text;
 mod bet_detect;
 use bet_detect::*;
+mod bet_field;
+use bet_field::*;
+mod exit_text;
+mod exit_quotes;
+use exit_quotes::*;
 mod below_bottom;
 use below_bottom::*;
 mod below_bottom_text;
@@ -229,6 +234,13 @@ pub struct BelowBottomConfig {
     /// 0 or more.
     #[serde(default)]
     pub bottom_nock_max_above_low_pct: Option<f64>,
+    /// re-anchor (2.16.0): the least room below spot, in percent of spot, a concentrated
+    /// USDC/NOCK range must keep for the double to deposit into it. Room below spot is
+    /// 1 − range bottom / spot; a range out of range below its bottom has none. Under it,
+    /// the doubled deposit for that range opens a new position placed at the range's own
+    /// ratio to `ladder_bottom_usd`, moved to spot. 0 or more and under 100.
+    #[serde(default)]
+    pub min_room_below_pct: Option<f64>,
 }
 
 /// `operator_profile.nock_bets` (#181). No key has a default: NockNock never fills one in.
@@ -254,6 +266,14 @@ pub struct NockBetsConfig {
     /// side (OPERATOR_GUIDANCE section 12, amended 2026-11-21 for bets only). 0 or more.
     #[serde(default)]
     pub gas_floor_eth: Option<f64>,
+    /// Levels of the bet field's heavy-side share, in percent (#196): an event is stated, and
+    /// pushed, when the field's NOCK or WETH share crosses one of them, either way, between
+    /// the previous snapshot and this one. Each above 50 and at most 100, ascending, no
+    /// duplicates. No default: unset or empty means no rule and no event. Read on the whole
+    /// field only, never per bet. It gates nothing; an invalid list is stated in
+    /// `derived_metrics.bet_suggestion.heavy_side`.
+    #[serde(default)]
+    pub heavy_side_levels_pct: Option<Vec<f64>>,
 }
 
 /// `operator_profile.ladder_maintenance` (#169): the restraint gates of the ladder's
@@ -831,7 +851,7 @@ struct ClosedEvidence {
 
 /// One cycle's live reads. Built only by fetch_raw_data (and test fixtures); it is never
 /// deserialized, so no field carries a serde default that could stand in for a live read.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone)]
 struct RawOnChainData {
     wallet_balances: Vec<WalletBalance>,
     pool_mechanics: Vec<PoolMechanic>,
@@ -1280,6 +1300,14 @@ struct DerivedMetrics {
     /// set. Left out of the state hash.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     bet_suggestion: Option<serde_json::Value>,
+    /// The exit preview (snapshot 2.16.0): where the NOCK is (the wallet, and each position
+    /// that holds NOCK with what it sits with), what would remain against the operator's
+    /// floor with the wallet's NOCK sold, and what the recorded cost covers. A measurement,
+    /// not a plan: no proceeds, no quote, no amount to sell. Built from this snapshot alone
+    /// by `exit_quotes::attach_exit_preview`, which reads nothing. The quotes themselves are
+    /// never in a snapshot (GET /v1/exit/quotes/latest). Left out of the state hash.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    exit_preview: Option<serde_json::Value>,
     /// Below the ladder bottom (snapshot 2.15.0, issue #198): the alert with the clocks it
     /// carries from the previous snapshot, the doubled LP tranche rebuild, the buy with the
     /// USDC saved by waiting and the descriptive market signals, with every rule's missing
@@ -1843,8 +1871,14 @@ struct LpSuggestion {
     /// the way there. Null when the range holds no NOCK at the current price.
     #[serde(default)]
     nock_sold_out_at_multiple: Option<String>,
-    /// Where to act: the position's page in the Uniswap app.
+    /// Where to act: the position's page in the Uniswap app, or for a new position the
+    /// app's new-position page with the range filled in (empty when no link is known).
     url: String,
+    /// 2.16.0 (#198, re-anchoring): true when this deposit opens a NEW position (a new
+    /// NFT) at a re-anchored range instead of adding to `position_id`, the tracked range
+    /// it re-anchors; `nft_id` is then 0. Absent (false) otherwise.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    new_position: bool,
 }
 
 #[derive(Serialize, Deserialize, Debug, Default, Clone, PartialEq)]
@@ -1960,6 +1994,71 @@ struct BelowBottomDouble {
     usdc_in_tranches: Option<String>,
     nock_in_tranches: Option<String>,
     text: String,
+    /// 2.16.0: `min_room_below_pct` as set; null when unset or invalid (the reanchor rule
+    /// is then off and says which setting it needs).
+    #[serde(default)]
+    min_room_below_pct: Option<String>,
+    /// 2.16.0: one entry per concentrated USDC/NOCK range the double considered, with its
+    /// room below spot, its USDC share at spot and, when re-anchored, the new range.
+    #[serde(default)]
+    ranges: Vec<BelowBottomRoom>,
+}
+
+/// One concentrated USDC/NOCK range of the double (2.16.0, #198 re-anchoring). Pure figures
+/// from this cycle's pool read.
+#[derive(Serialize, Deserialize, Debug, Default, Clone, PartialEq)]
+struct BelowBottomRoom {
+    position_id: String,
+    nft_id: u64,
+    label: String,
+    /// The range's edges in USD per NOCK, `{:.8}`.
+    range_lower_usd: String,
+    range_upper_usd: String,
+    /// The pool's own NOCK/USD price, `{:.6}`.
+    spot_usd: String,
+    /// Spot between the range's edges.
+    in_range: bool,
+    /// (1 − range_lower_usd / spot) × 100, `{:.1}`; 0 when spot is below the range bottom.
+    room_below_pct: String,
+    /// The USDC part of a deposit's value at spot, percent, `{:.1}`; null when not priced.
+    usdc_share_pct: Option<String>,
+    /// kept (the deposit goes into this range) | reanchored (a new position instead) |
+    /// out_of_range (below its bottom, no deposit, not re-anchored) | usual_kept (a
+    /// re-anchor was due, but the usual suggestion stands) | reanchor_unavailable (a
+    /// re-anchor was due and cannot be placed; the reason is in `text`)
+    status: String,
+    #[serde(default)]
+    reanchor: Option<BelowBottomReanchor>,
+    text: String,
+}
+
+/// A re-anchored range: where the new position goes and what it takes (2.16.0).
+#[derive(Serialize, Deserialize, Debug, Default, Clone, PartialEq)]
+struct BelowBottomReanchor {
+    /// The tracked range's edges over `ladder_bottom_usd`: the new edges are spot times these.
+    lower_multiple: String,
+    upper_multiple: String,
+    /// Pool ticks, snapped to `tick_spacing` outward (never narrower).
+    tick_lower: i32,
+    tick_upper: i32,
+    tick_spacing: i32,
+    /// The snapped edges in USD per NOCK, `{:.8}`.
+    lower_usd: String,
+    upper_usd: String,
+    room_below_pct: String,
+    usdc_share_pct: Option<String>,
+    /// The deposit, by mint_math's exact amounts at the pool's tick and sqrt price.
+    add_usd: String,
+    usdc: String,
+    nock: String,
+    usdc_raw: String,
+    nock_raw: String,
+    liquidity_raw: String,
+    limited_by: Option<String>,
+    /// The Uniswap new-position page with the range filled in; null with the reason in
+    /// `url_note` when none can be built.
+    url: Option<String>,
+    url_note: Option<String>,
 }
 
 /// What one doubled deposit needs at the bottom and at spot, same range, same NOCK (#198).
@@ -1972,7 +2071,8 @@ struct BelowBottomSaved {
     usdc_at_spot: Option<String>,
     saved_usdc: Option<String>,
     /// mint_math (exact integer amounts for the range) | full_range_ratio (an x*y=k pool:
-    /// USDC = NOCK × the pool price)
+    /// USDC = NOCK × the pool price) | mint_math_reanchored (2.16.0: mint_math on the
+    /// re-anchored range the double suggests, not the tracked one) | none
     method: String,
     note: Option<String>,
 }
@@ -2309,7 +2409,7 @@ struct LadderRungSetting {
 }
 
 /// Snapshot spec version the worker emits (specs/core/snapshot.yaml info.version).
-const SNAPSHOT_SPEC_VERSION: &str = "2.15.0";
+const SNAPSHOT_SPEC_VERSION: &str = "2.16.0";
 
 /// The gas (wallet ETH + WETH) and ETH pillar figures, each None when it cannot be
 /// measured: unread wallet balances or an unpriced ETH. Never a zero stand-in.
@@ -2466,6 +2566,9 @@ struct AppState {
     cycle_gate: CycleGate,
     /// When POST /v1/accumulation/quotes/refresh last read the chain (issue #133).
     quote_refresh_at: std::sync::Mutex<Option<std::time::Instant>>,
+    /// The exit quotes a signed-in viewer last read and that read's own cooldown slot
+    /// (exit_quotes.rs). Memory only: never stored, hashed or put in a snapshot.
+    exit: ExitState,
     /// Signed-in viewers, their heartbeat and when the last cycle started (presence.rs).
     presence: Presence,
 }
@@ -2574,6 +2677,7 @@ async fn main() -> Result<()> {
         last_ingest_error: std::sync::Mutex::new(None),
         cycle_gate: CycleGate::default(),
         quote_refresh_at: std::sync::Mutex::new(None),
+        exit: ExitState::default(),
         presence: Presence::default(),
     });
     // Sessions stored before the restart: nobody is signed out by it.
@@ -2723,6 +2827,10 @@ struct NotificationConfig {
     /// only through `notify::pushover_user_key`, where `pushover_user` wins.
     pushover_user_key: Option<String>,
     webhook_url: Option<String>,
+    /// Hermes Agent's webhook route, in full: `http://<host>:8644/webhooks/<route>` (#192).
+    hermes_webhook_url: Option<String>,
+    /// That route's HMAC secret. Signs each post; never sent, logged or returned.
+    hermes_webhook_secret: Option<String>,
     cockpit_url: Option<String>,
 }
 
@@ -2926,5 +3034,9 @@ mod tests_presence;
 mod tests_quiet;
 #[cfg(test)]
 mod tests_bets;
+#[cfg(test)]
+mod tests_bet_field;
+#[cfg(test)]
+mod tests_exit;
 #[cfg(test)]
 mod tests_below_bottom;

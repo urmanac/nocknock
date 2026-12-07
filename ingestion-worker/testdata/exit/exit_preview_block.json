@@ -1,0 +1,55 @@
+{
+  "basis": {
+    "cost_usd": "1525.05",
+    "covered_nock": "90086.7900",
+    "held_nock": "195449",
+    "text": "Recorded cost covers 90,086.79 of the 195,449 NOCK held: $1,525.05. No cost is recorded for the other 105,362.21 NOCK."
+  },
+  "floor": {
+    "configured": true,
+    "delta_nock": "95449",
+    "nock_after_wallet_sale": "8185",
+    "target_nock": "100000",
+    "text": "Your floor is 100,000 NOCK and you hold 195,449 NOCK, 95,449 above it. With the wallet's 187,264.2333 NOCK sold, 8,185 NOCK would remain, 91,815 below the floor. While the floor is set, a total below it brings the DEFENSIVE LOCK directive and a push."
+  },
+  "locked": [
+    {
+      "label": "WETH/NOCK bet #6543553 (Aero CL)",
+      "nock": "631.623137",
+      "other_token": "WETH",
+      "page_url": null,
+      "position_id": "aerodrome-cl:base:6543553",
+      "staked_in_gauge": true
+    },
+    {
+      "label": "WETH/NOCK bet #6556250 (Aero CL)",
+      "nock": "3893.355112",
+      "other_token": "WETH",
+      "page_url": null,
+      "position_id": "aerodrome-cl:base:6556250",
+      "staked_in_gauge": true
+    },
+    {
+      "label": "WETH/NOCK bet #6565296 (Aero CL)",
+      "nock": "3660.201785",
+      "other_token": "WETH",
+      "page_url": null,
+      "position_id": "aerodrome-cl:base:6565296",
+      "staked_in_gauge": true
+    }
+  ],
+  "sizes": [
+    {
+      "id": "wallet",
+      "nock": "187264.2333"
+    },
+    {
+      "id": "above_floor",
+      "nock": "95449"
+    }
+  ],
+  "statement": "This measures where your NOCK is and what one swap could sell from the wallet now; it is a preview, not a plan, and NockNock builds, signs and sends nothing.",
+  "status": "ok",
+  "total_nock": "195449",
+  "wallet_nock": "187264.2333"
+}
