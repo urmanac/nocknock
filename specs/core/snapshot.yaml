@@ -1,9 +1,24 @@
 openapi: 3.0.3
 info:
   title: NockNock Snapshot Data Model
-  version: 2.16.0
+  version: 2.16.1
   description: |
     Canonical schemas for portfolio snapshots, derived metrics, and API envelopes. Single source of truth for backend ↔ frontend contract.
+
+    2.16.1 (dashboard defects of 2026-12-06, issue #193), one change to an event's id:
+    - DerivedMetrics.events[]: the closed positions are ONE quiet entry, id
+      `closed_positions` (kind `closed_position`, card `closed_positions`, deep link
+      `#event-closed-positions`), however many are closed. Before, each closed position
+      had its own entry, id `closed:<position_id>`: seven burned bets were seven lines
+      that said the same thing. With one closed position the title is POSITION CLOSED and
+      the text is that position's own reason, as before; with several the title is
+      POSITIONS CLOSED and the text names each one and states the fact once (the NFT no
+      longer exists: withdrawn and burned, or a mistyped nft_id). `numbers.count` is how
+      many. `since` is carried by the one id, so it is when the line first stood, not when
+      the latest position closed. data.closed_positions[], global_status.
+      closed_positions_note and the push when a position closes are unchanged; the events
+      are out of the state hash, so it does not move. A consumer that keyed on
+      `closed:<position_id>` finds the positions in data.closed_positions[].
 
     2.16.0 (the exit preview, and the bet field with its heavy-side levels, issue #196),
     additive. Both were built on one branch as 2.13.0 (the exit preview) and 2.14.0 (the
@@ -1870,7 +1885,7 @@ components:
       properties:
         id:
           type: string
-          description: Stable while the call to action stands, e.g. directive, reserve_below, harvest, ladder_near_move:<position_id>.
+          description: Stable while the call to action stands, e.g. directive, reserve_below, harvest, ladder_near_move:<position_id>. The closed positions share one entry, closed_positions (2.16.1, issue #193).
         kind:
           type: string
           description: directive | reserve_below | reserve_setting | fill_offer | found_positions | ladder_suggestion | ladder_near_move | ladder_deep_pull | ladder_deep_converted | ladder_cap_sold | harvest | aero_rewards | closed_position | floor_crossing | exit_preview (since 2.16.0, always quiet, no link, no would_sign; `numbers.wallet_nock` is null when the block's wallet NOCK is not known)
@@ -2877,7 +2892,7 @@ components:
         rsi_14:
           type: string
           nullable: true
-          description: Latest Wilder RSI(14) over the 5-minute NOCK snapshot closes (short-term momentum pulse)
+          description: Latest Wilder RSI(14) over the last stored NOCK price rows, which are 5 to 30 minutes apart and are not 5-minute candles (wording corrected in 2.16.1, issue #193; the value is unchanged)
         rsi_14_1d:
           type: string
           nullable: true

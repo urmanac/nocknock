@@ -139,6 +139,8 @@ reads or drives Koinly.
 - The $0.00 Aerodrome basic card never folds.
 - The phone plan panel lacks the bet rebuild line.
 
+The last four are issue #193, fixed after 0.11.0 (CHANGELOG, Unreleased). The first is #187.
+
 ## Left out of 0.11 by name
 
 Lot selection of any kind; realised gain or loss; wash-sale or holding-period logic;

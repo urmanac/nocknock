@@ -784,10 +784,11 @@ fn test_the_spec_documents_the_shape_on_the_card() {
     // The shape shipped in 2.10.0; #169's additions moved the spec to 2.11.0.
     // The bets (#181) moved it to 2.12.0, below the ladder bottom (#198) to 2.15.0, and the
     // exit preview with the bet field (#196) to 2.16.0.
-    assert_eq!(SNAPSHOT_SPEC_VERSION, "2.16.0");
+    // #193 moved it to 2.16.1: the closed positions are one quiet event.
+    assert_eq!(SNAPSHOT_SPEC_VERSION, "2.16.1");
     let text = include_str!("../../specs/core/snapshot.yaml");
     let spec: serde_yaml::Value = serde_yaml::from_str(text).unwrap();
-    assert_eq!(spec["info"]["version"].as_str(), Some("2.16.0"));
+    assert_eq!(spec["info"]["version"].as_str(), Some("2.16.1"));
     for needle in ["ladder_deployed", "shape.rungs", "wallet_after", "nock_limit", "golden_ladder_bottle.json"] {
         assert!(text.contains(needle), "snapshot.yaml does not mention {needle}");
     }

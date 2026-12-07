@@ -7,6 +7,72 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+Issue #193: four dashboard defects found on 2026-12-06. Each is reproduced on the snapshot
+the deployed worker stored that day at 11:50 UTC
+(`ingestion-worker/testdata/events/live_2026-12-06.json`): no top event, 15 quiet ones.
+Display and data only: nothing here builds, signs or sends a transaction.
+
+- **The closed positions are one quiet line, not one each (worker; snapshot spec 2.16.1).**
+  The cause was in the worker, not the page: `events.rs` wrote one `closed_position` event
+  per closed position, so seven burned bets were seven lines of `derived_metrics.events[]`
+  and of the `• Quiet` section of `get_shot_advice`, each saying the same thing. Now there
+  is one entry, id `closed_positions`: with one closed position its text is that position's
+  own reason, as before; with several it names each and states the fact once. The id
+  `closed:<position_id>` is gone, which is why the spec moves to 2.16.1.
+  `data.closed_positions[]`, `closed_positions_note`, the `• Closed positions` block of the
+  MCP text (one line per position, with its reason) and the push when a position closes are
+  unchanged. The dashboard's closed positions card already folded to one line. On that
+  day's snapshot the quiet events go from 15 to 9.
+- **A complete plan shows no RECORD BUY field (dashboard and phone).** The plan of that day
+  had 5 of 5 buys verified and $0.00 remaining, and still asked for a typed transaction
+  hash. The panel now says "The plan is complete: there is no buy left to record." The
+  recorded buys stay listed, a swap found earlier can still be confirmed with one tap, and
+  `POST /v1/execute/record-accumulation` is unchanged. Every other plan state keeps the
+  field.
+- **An emptied full-range pool folds with the other empty positions (dashboard).** The data
+  was right: the worker read the Aero basic pool's LP token balance as 0 and published
+  $0.00. The page's rule for "empty" was written for ranged positions and refused every
+  full-range pool, so the card stayed up reading "$0.00 · FULL RANGE". A full-range pool
+  now counts as empty when its balance reads 0, both amounts read 0 and its gauge holds no
+  reward. It keeps its card while a reward is still collectible or was not read, because
+  that card is where the reward is shown; a missing balance or an unparsable amount is
+  never "empty". Its line in the fold reads "empty; full range" and the fold's note no
+  longer calls every entry an NFT.
+- **The phone's plan card is the dashboard's panel with the same inputs.** The Lite cockpit
+  passed the plan alone, so a REBUILD LP TRANCHES directive had no sized deposits and no
+  links on the phone, and the below-the-bottom block (2.15.0) never appeared there. It now
+  passes the rebuild and the below-bottom block too, and, like the dashboard, shows them
+  when no plan is configured. The issue calls the missing line "the bet rebuild line"; no
+  line has that name, and the session note that found the defect
+  (`docs/kb/session-2026-12-06-exit-preview.md`) names it: the plan panel was not given
+  the LP rebuild.
+
+- **Three captions said things the code does not do (text only; from the wording audit in
+  the issue's comment).** The channel chart's caption was "Regression channel over
+  historical portfolio values — band squeezes precede volatility expansion". The chart
+  fits no regression, and the squeeze claim is tested nowhere and did not hold on NOCK's
+  hourly closes. It now reads: "20-row moving average of total portfolio value (NOCK,
+  USDC, ETH, AERO) with 1σ and 2σ bands. Rows are 5 to 30 minutes apart. Not a NOCK price
+  band." The panel title says "20-Row SMA", not "20-Period". The chip "RSI(5M)" is
+  "RSI(14 ROWS)" with a tooltip: the value is RSI(14) over stored rows 5 to 30 minutes
+  apart, not 5-minute candles; the spec's description of `rsi_14` says the same now. No
+  figure changes. The wording is in `frontend/src/channelWording.ts`.
+
+Tests: 940 worker (885 + 55 MCP; five new in `tests_closed_events.rs`) and 733 frontend
+(17 new in `issue193.test.tsx`), each new one red before its fix. Two older frontend tests
+were changed on purpose: the one that kept the hash field on a complete plan, and the
+source-order check that looked for the plan panel inside the cockpit's own function.
+
+Split out, not fixed here: the channel's `is_active` is always true and its `break_point` is
+always the last point's time, while the spec describes a breakout that freezes the channel.
+Whether to build that or remove the two fields is a decision, so it has its own issue (#200).
+
+Seen and not changed: the worker's record endpoint still accepts a hash on a complete plan
+(the fallback is documented; only the page stopped asking), and the "LP Positions / Range
+Risk" sentence still counts empty positions as "in range" or "full range".
+
 ## [0.11.0] - 2026-12-06
 
 A minor release: snapshot spec 2.16.0 adds the exit preview, the WETH/NOCK bet field and

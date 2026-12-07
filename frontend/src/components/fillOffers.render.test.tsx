@@ -152,7 +152,8 @@ describe('offer card', () => {
 
 describe('accumulation plan panel', () => {
   it('keeps the manual hash field in every state that had it, with the offer above it', () => {
-    for (const status of ['tranche_due', 'waiting', 'pending', 'paused', 'blocked', 'complete'] as const) {
+    // A complete plan lost the field in #193: no buy is left to record (issue193.test.tsx).
+    for (const status of ['tranche_due', 'waiting', 'pending', 'paused', 'blocked'] as const) {
       const html = renderToStaticMarkup(
         <AccumulationPlanPanel plan={plan({ status, fill_detection: detection({ offers: [offer3] }) })} />,
       );
@@ -164,6 +165,14 @@ describe('accumulation plan panel', () => {
       expect(html, status).toContain(BUY_3);
       expect(html.indexOf('data-testid="fill-offer"'), status).toBeLessThan(html.indexOf(HASH_FIELD));
     }
+    // A complete plan: a swap found earlier is still offered for one tap, with no field.
+    const complete = renderToStaticMarkup(
+      <AccumulationPlanPanel plan={plan({ status: 'complete', fill_detection: detection({ offers: [offer3] }) })} />,
+    );
+    expect(complete).toContain('data-testid="fill-offer"');
+    expect(complete).toContain(BUY_3);
+    expect(complete).not.toContain(HASH_FIELD);
+    expect(complete).not.toContain('RECORD BUY');
     // An invalid plan has nothing to record against: no field, no offers, as before.
     const invalid = renderToStaticMarkup(
       <AccumulationPlanPanel plan={plan({ status: 'invalid', binding_constraint: 'accumulation_plan needs a non-empty id' })} />,
