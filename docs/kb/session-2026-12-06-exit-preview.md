@@ -128,8 +128,8 @@ The operator:
 
 The agents, in the design, each one open to the operator's correction:
 
-- **A stated fact, not a recommendation.** The operator asked for the card to "recommend
-  one". The standing rule is kept until the operator says otherwise, and
+- **A stated fact, not a recommendation.** The operator asked for the card to recommend
+  one place. The standing rule is kept until the operator says otherwise, and
   `OPERATOR_GUIDANCE.md` section 7.6 says so in its amendment.
 - **Quotes only on a signed-in viewer's tap.** Never in a cycle: v0.10.0 exists to cut
   RPC use.
@@ -198,7 +198,7 @@ wrote and then corrected it.
 - Which commit chudmax was running. `/health` and the snapshot version match 0.10.0; no
   build id is served.
 - Whether the deployed container ships `config.yaml.example` beside `config.yaml`.
-- The holder rank, and the operator's "second to last page".
+- The holder rank, and where the wallet sits on the holder list.
 - Tax treatment of a sale at a loss and a re-entry. It is for the operator's accountant.
 - That this record belongs in the public repository. It was written to the working tree;
   publishing it is the operator's step.

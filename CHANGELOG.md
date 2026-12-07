@@ -26,7 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   remain tranche-only. The rules the amendment sets out (when a quote is read, what the
   card prints and does not print, how a place is named) were drafted by the agents from
   that request; they stand once the operator merges or confirms them, and the guidance
-  says so. The operator asked for the card to "recommend one" place; pending the
+  says so. The operator asked for the card to recommend one place; pending the
   operator's word, the standing rule (a stated fact, never a recommendation) is kept.
 - **The floor is called what the code treats it as**: "the operator's floor (a setting)",
   not an "invariant", in the comment above `treasury_floor_nock` in `config.yaml.example`.
