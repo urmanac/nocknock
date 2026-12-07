@@ -2892,7 +2892,7 @@ components:
         rsi_14:
           type: string
           nullable: true
-          description: Latest Wilder RSI(14) over the 5-minute NOCK snapshot closes (short-term momentum pulse)
+          description: Latest Wilder RSI(14) over the last stored NOCK price rows, which are 5 to 30 minutes apart and are not 5-minute candles (wording corrected in 2.16.1, issue #193; the value is unchanged)
         rsi_14_1d:
           type: string
           nullable: true

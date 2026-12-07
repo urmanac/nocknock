@@ -16,6 +16,7 @@ import { EmptyPositionsCard } from './components/EmptyPositions';
 import { AccumulationPlanPanel } from './components/AccumulationPlanPanel';
 import { LitePlanSection } from './components/LitePhoneCards';
 import { EventAnchors } from './components/EventAnchors';
+import { CHANNEL_CAPTION, CHANNEL_PANEL_TITLE, RSI_ROWS_LABEL, RSI_ROWS_TITLE } from './channelWording';
 
 const text = (html: string) => html.replace(/<[^>]+>/g, '').replace(/&#x27;/g, "'").replace(/&amp;/g, '&');
 const aero = S.positions[1];
@@ -156,5 +157,30 @@ describe('#193: closed positions are one quiet event', () => {
     };
     const html = renderToStaticMarkup(<EventAnchors events={[one]} card="closed_positions" />);
     expect(html).toBe('<span id="event-closed-positions" data-event-anchor="closed_position"></span>');
+  });
+});
+
+describe('#193: the volatility readouts say what they are (text only)', () => {
+  const app = readFileSync(new URL('./App.tsx', import.meta.url), 'utf8');
+
+  it('the channel chart is a moving average of portfolio value, with no forecast', () => {
+    expect(CHANNEL_CAPTION).toBe(
+      '20-row moving average of total portfolio value (NOCK, USDC, ETH, AERO) with 1σ and 2σ bands. Rows are 5 to 30 minutes apart. Not a NOCK price band.',
+    );
+    expect(CHANNEL_PANEL_TITLE).toBe('Structural Channels (20-Row SMA ± 1σ/2σ Bands)');
+    expect(app).toContain('<CanvasPanel title={CHANNEL_PANEL_TITLE}>');
+    expect(app).toContain('{CHANNEL_CAPTION}');
+    for (const gone of ['Regression channel', 'band squeezes', 'volatility expansion', '20-Period']) {
+      expect(app, gone).not.toContain(gone);
+    }
+  });
+
+  it('the second RSI chip is not called a 5-minute reading', () => {
+    expect(RSI_ROWS_LABEL).toBe('RSI(14 ROWS)');
+    expect(RSI_ROWS_TITLE).toContain('5 to 30 minutes apart');
+    expect(app).not.toContain('RSI(5M)');
+    expect(app).toContain('title={RSI_ROWS_TITLE}>{RSI_ROWS_LABEL}: ');
+    // The daily chip is what it says: RSI(14) on daily closes.
+    expect(app).toContain('RSI(14D): ');
   });
 });

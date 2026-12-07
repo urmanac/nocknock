@@ -49,10 +49,25 @@ Display and data only: nothing here builds, signs or sends a transaction.
   (`docs/kb/session-2026-12-06-exit-preview.md`) names it: the plan panel was not given
   the LP rebuild.
 
-Tests: 940 worker (885 + 55 MCP; five new in `tests_closed_events.rs`) and 731 frontend
-(15 new in `issue193.test.tsx`), each new one red before its fix. Two older frontend tests
+- **Three captions said things the code does not do (text only; from the wording audit in
+  the issue's comment).** The channel chart's caption was "Regression channel over
+  historical portfolio values — band squeezes precede volatility expansion". The chart
+  fits no regression, and the squeeze claim is tested nowhere and did not hold on NOCK's
+  hourly closes. It now reads: "20-row moving average of total portfolio value (NOCK,
+  USDC, ETH, AERO) with 1σ and 2σ bands. Rows are 5 to 30 minutes apart. Not a NOCK price
+  band." The panel title says "20-Row SMA", not "20-Period". The chip "RSI(5M)" is
+  "RSI(14 ROWS)" with a tooltip: the value is RSI(14) over stored rows 5 to 30 minutes
+  apart, not 5-minute candles; the spec's description of `rsi_14` says the same now. No
+  figure changes. The wording is in `frontend/src/channelWording.ts`.
+
+Tests: 940 worker (885 + 55 MCP; five new in `tests_closed_events.rs`) and 733 frontend
+(17 new in `issue193.test.tsx`), each new one red before its fix. Two older frontend tests
 were changed on purpose: the one that kept the hash field on a complete plan, and the
 source-order check that looked for the plan panel inside the cockpit's own function.
+
+Split out, not fixed here: the channel's `is_active` is always true and its `break_point` is
+always the last point's time, while the spec describes a breakout that freezes the channel.
+Whether to build that or remove the two fields is a decision, so it has its own issue.
 
 Seen and not changed: the worker's record endpoint still accepts a hash on a complete plan
 (the fallback is documented; only the page stopped asking), and the "LP Positions / Range
