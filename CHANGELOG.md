@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-06
+
+A minor release: snapshot spec 2.16.0 adds the exit preview, the WETH/NOCK bet field and
+its heavy-side levels, and the below-the-ladder-bottom alert with its doubled LP tranche,
+re-anchored range and buy with the USDC saved. Hermes is a new notification channel.
+
 ### Recorded
 
 - **Selling the whole stack is on the record as a possibility (operator, 2026-12-06).** It
@@ -59,7 +65,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   timestamp and the headers; no live Hermes was called, and the end-to-end test to the
   operator's Telegram is still to be arranged.
 
-- **Exit preview: a read-only card for the possibility above.** It measures and compares.
+- **Exit preview: a read-only card for the possibility above (#190).** It measures and compares.
   It does not advise a sale, and it builds, signs and sends nothing.
   - **In the snapshot, with no chain read**: `derived_metrics.exit_preview` (snapshot spec
     2.16.0, additive; left out of the state hash). Built every full cycle from
