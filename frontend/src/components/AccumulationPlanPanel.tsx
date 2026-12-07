@@ -4,7 +4,8 @@
  * Shows the dollar-cost-averaging plan the worker is pacing, the standing LP-rebuild
  * bias, the swaps the worker found on-chain and offers for confirmation (v0.6.0,
  * issue #118), and a field to record a buy by transaction hash, which does not depend
- * on swap detection (it still needs a plan, an RPC key and a readable receipt).
+ * on swap detection (it still needs a plan, an RPC key and a readable receipt). A
+ * complete plan shows no field (#193): no buy is left to record.
  * The worker verifies the receipt on-chain before anything counts; this panel never
  * marks a tranche done on its own.
  */
@@ -127,6 +128,9 @@ export function AccumulationPlanPanel({
   // The ledger was not read this cycle (issue #130): progress is unknown, never zero.
   const unknown = plan.progress_unknown === true;
   const canRecord = plan.status !== 'invalid';
+  // A complete plan has no buy left to count, so it asks for nothing typed (#193). The
+  // recorded buys stay listed, and the record endpoint itself is unchanged.
+  const canType = canRecord && plan.status !== 'complete';
   // What to say around "Buy $X" follows the detection state (v0.6.0, issue #118).
   const dueHint = trancheDueHint(plan.fill_detection);
 
@@ -236,10 +240,15 @@ export function AccumulationPlanPanel({
       {/* Detected swaps: offered, never counted until confirmed (v0.6.0, issue #118). */}
       {canRecord && <FillOffers detection={plan.fill_detection} onChanged={onRecorded} />}
 
-      {canRecord && (
+      {plan.status === 'complete' && (
+        <div data-testid="plan-nothing-to-record" style={small}>
+          The plan is complete: there is no buy left to record.
+        </div>
+      )}
+      {canType && (
         <div style={{ ...label, marginBottom: 4 }}>RECORD A BUY BY TRANSACTION HASH · WORKS WITHOUT SWAP DETECTION</div>
       )}
-      {canRecord && (
+      {canType && (
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
           <input
             aria-label="Transaction hash of a NOCK purchase"
