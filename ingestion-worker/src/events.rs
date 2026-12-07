@@ -585,6 +585,41 @@ pub(crate) fn bet_field_event(b: &Value) -> Option<Value> {
     }))
 }
 
+/// The closed positions as one quiet line, however many are closed (#193): seven burned
+/// bets were seven lines that each said the same thing. One id, so its `since` is when the
+/// line first stood. One closed position keeps the worker's own reason for it; several are
+/// named, with the fact once. The closed positions card and the `• Closed positions` block
+/// of the MCP text still list each one with its reason. None when no position is closed.
+/// Pure.
+fn closed_positions_event(closed: &[ClosedPosition]) -> Option<Value> {
+    let (title, what_changed, text) = match closed {
+        [] => return None,
+        [c] => ("POSITION CLOSED", format!("{} no longer exists on-chain.", c.label), format!("{}: {}", c.label, c.reason)),
+        many => (
+            "POSITIONS CLOSED",
+            format!("{} positions no longer exist on-chain.", many.len()),
+            format!(
+                "{} closed positions, not counted in any total: {}. Each one's NFT no longer exists: withdrawn and burned, or a mistyped nft_id.",
+                many.len(),
+                many.iter().map(|c| c.label.as_str()).collect::<Vec<_>>().join("; ")
+            ),
+        ),
+    };
+    Some(json!({
+        "id": "closed_positions",
+        "kind": "closed_position",
+        "tier": "quiet",
+        "title": title,
+        "what_changed": what_changed,
+        "text": text,
+        "numbers": { "count": closed.len().to_string() },
+        "links": [],
+        "would_sign": Value::Null,
+        "card": "closed_positions",
+        "source": "closed_positions",
+    }))
+}
+
 fn quiet_events(data: &SnapshotData) -> Vec<Value> {
     let mut out = Vec::new();
     let g = &data.derived_metrics.global_status;
@@ -632,20 +667,8 @@ fn quiet_events(data: &SnapshotData) -> Vec<Value> {
             "source": "derived_metrics.global_status.collectible_rewards_usd",
         }));
     }
-    for c in &data.closed_positions {
-        out.push(json!({
-            "id": format!("closed:{}", c.position_id),
-            "kind": "closed_position",
-            "tier": "quiet",
-            "title": "POSITION CLOSED",
-            "what_changed": format!("{} no longer exists on-chain.", c.label),
-            "text": format!("{}: {}", c.label, c.reason),
-            "numbers": {},
-            "links": [],
-            "would_sign": Value::Null,
-            "card": "closed_positions",
-            "source": "closed_positions",
-        }));
+    if let Some(e) = closed_positions_event(&data.closed_positions) {
+        out.push(e);
     }
     if let Some(fb) = data.derived_metrics.floor_breach.as_ref() {
         if let Some(c) = fb.crossing.as_ref().filter(|c| c.status == "crosses") {

@@ -1607,9 +1607,10 @@ fn test_closed_positions_need_no_new_config_key_and_are_in_the_spec() {
     // (#169) to 2.11.0.
     // The bets (#181) moved it to 2.12.0, below the ladder bottom (#198) to 2.15.0, and the
     // exit preview with the bet field (#196) to 2.16.0.
-    assert_eq!(SNAPSHOT_SPEC_VERSION, "2.16.0");
+    // #193 moved it to 2.16.1: the closed positions are one quiet event.
+    assert_eq!(SNAPSHOT_SPEC_VERSION, "2.16.1");
     let spec = include_str!("../../specs/core/snapshot.yaml");
-    assert!(spec.contains("  version: 2.16.0"));
+    assert!(spec.contains("  version: 2.16.1"));
     for field in [
         "closed_positions:", "ClosedPosition:", "ClosedEvidence:", "config_id:", "position_manager:", "first_seen_closed_at:",
         "supplies_spot_price:", "closed_positions_count:", "closed_positions_note:",

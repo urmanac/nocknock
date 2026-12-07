@@ -2408,7 +2408,7 @@ struct LadderRungSetting {
 }
 
 /// Snapshot spec version the worker emits (specs/core/snapshot.yaml info.version).
-const SNAPSHOT_SPEC_VERSION: &str = "2.16.0";
+const SNAPSHOT_SPEC_VERSION: &str = "2.16.1";
 
 /// The gas (wallet ETH + WETH) and ETH pillar figures, each None when it cannot be
 /// measured: unread wallet balances or an unpriced ETH. Never a zero stand-in.
@@ -3039,3 +3039,5 @@ mod tests_bet_field;
 mod tests_exit;
 #[cfg(test)]
 mod tests_below_bottom;
+#[cfg(test)]
+mod tests_closed_events;
