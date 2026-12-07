@@ -6,7 +6,13 @@ import { describe, it, expect } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { BelowBottomCard } from './BelowBottomCard';
 import { AccumulationPlanPanel } from './AccumulationPlanPanel';
-import { BELOW_BOTTOM_2026_12_06, LP_REBUILD_2026_12_06 } from '../belowBottom.fixture';
+import {
+  BELOW_BOTTOM_2026_12_06,
+  BELOW_BOTTOM_REANCHORED_0006,
+  LP_REBUILD_2026_12_06,
+  LP_REBUILD_REANCHORED_0006,
+} from '../belowBottom.fixture';
+import { LpRebuildSteps } from './LpRebuildSteps';
 import type { BelowBottom } from '../belowBottom';
 
 const text = (html: string) =>
@@ -75,5 +81,41 @@ describe('BelowBottomCard', () => {
     expect(plain).toContain('REBUILD LP TRANCHES');
     expect(plain).not.toContain('×2');
     expect(plain).not.toContain('BELOW THE LADDER BOTTOM');
+  });
+
+  it('states each range’s room below spot, and that no range is re-anchored while the setting is unset', () => {
+    const t = text(renderToStaticMarkup(<BelowBottomCard belowBottom={BELOW_BOTTOM_2026_12_06} />));
+    expect(t).toContain('room below spot 42.7% · USDC 32.0% at spot');
+    expect(t).toContain('operator_profile.below_bottom.min_room_below_pct is not set, so no range is re-anchored');
+    expect(t).toContain('The reanchor rule is off until set: operator_profile.below_bottom.min_room_below_pct.');
+    expect(t).not.toContain('OPEN NEW POSITION');
+  });
+
+  it('shows the re-anchored range at $0.006 with min_room_below_pct 20, with its new-position link', () => {
+    const html = renderToStaticMarkup(<BelowBottomCard belowBottom={BELOW_BOTTOM_REANCHORED_0006} />);
+    const t = text(html);
+    expect(t).toContain('room below spot 8.3% · USDC 6.4% at spot');
+    expect(t).toContain('opens a new position instead: ticks 267300 to 287700 (tick spacing 300), $0.00320607 to $0.02465409');
+    expect(t).toContain('It opens a new position (a new NFT); NockNock signs nothing and picks the new position up from the chain afterwards.');
+    expect(t).toContain('OPEN NEW POSITION IN UNISWAP WEB APP ↗');
+    expect(html).toContain('href="https://app.uniswap.org/positions/add/new?');
+    expect(t).toContain('new v4 USDC/NOCK 3.00% position, ticks 267300 to 287700 (re-anchored from #3163450): 49428 NOCK needs $590.46 USDC at the bottom');
+  });
+
+  it('lists the re-anchored deposit as a new position, never as the old NFT', () => {
+    const html = renderToStaticMarkup(<LpRebuildSteps lp={LP_REBUILD_REANCHORED_0006} />);
+    const t = text(html);
+    expect(t).toContain('new v4 USDC/NOCK 3.00% position, ticks 267300 to 287700 (re-anchored from #3163450)');
+    expect(t).toContain('Add 157.45 USDC + 49,428 NOCK ($454.02');
+    expect(t).toContain('Opens a new position (a new NFT).');
+    expect(t).toContain('OPEN NEW POSITION IN UNISWAP WEB APP ↗');
+    expect(html).not.toContain('positions/v4/base/3163450');
+    // A suggestion with no link shows none.
+    const noLink = structuredClone(LP_REBUILD_REANCHORED_0006);
+    noLink.suggestions![0].url = '';
+    const t2 = text(renderToStaticMarkup(<LpRebuildSteps lp={noLink} />));
+    expect(t2).not.toContain('OPEN NEW POSITION');
+    // The usual suggestion keeps its own link.
+    expect(text(renderToStaticMarkup(<LpRebuildSteps lp={LP_REBUILD_2026_12_06} />))).toContain('OPEN POSITION IN UNISWAP WEB APP ↗');
   });
 });

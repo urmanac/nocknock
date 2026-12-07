@@ -57,6 +57,50 @@ info:
       equal value_usd. Both null without the pool read, without ETH/USD, or for a bet
       that is not in the bet pool.
 
+    2.16.0, re-anchoring below the ladder bottom (a follow-up to #198), additive. Operator
+    decision, 2026-12-06: the doubled deposit into a concentrated USDC/NOCK range states the
+    range's room below spot, and with a new setting a range with too little room is
+    re-anchored to a new position. No RPC request is added; with
+    operator_profile.below_bottom.min_room_below_pct unset the suggestions are unchanged.
+    - operator_profile.below_bottom.min_room_below_pct (config, no default): 0 or more and
+      under 100. A new rule "reanchor" in BelowBottom.rules needs it and the double's
+      settings; unset it is "off" and names the key, invalid it is "invalid".
+    - BelowBottom.double.ranges[] (BelowBottomRoom): one entry per concentrated (not
+      full-range) USDC/NOCK NOCK-LP range, with range_lower_usd and range_upper_usd, the
+      pool's spot_usd, in_range, room_below_pct = (1 − range_lower_usd / spot) × 100 (0
+      when spot is below the range bottom: out of range counts as no room),
+      usdc_share_pct (the USDC part of a deposit's value at spot), status (kept |
+      reanchored | out_of_range | usual_kept | reanchor_unavailable), reanchor and text.
+      BelowBottom.double.min_room_below_pct is the setting as set.
+    - Re-anchoring: with the rule on and a range's room under the setting, its doubled
+      deposit opens a new position. Placement keeps the ratio: the new bottom is spot ×
+      (range_lower_usd / ladder_bottom_usd) and the new top spot × (range_upper_usd /
+      ladder_bottom_usd); both are pool ticks snapped to the pool's tick spacing outward
+      (the bottom rounded down and the top up in USD, so never narrower). It is sized by
+      the same pass 2 as every deposit (the same weights, so the same USD share; NOCK
+      strictly above the floor; USDC per the reserve rules; the same limited_by words),
+      then given mint_math's exact amounts at the pool's tick and sqrt price, at most the
+      sized amounts. reanchor holds lower_multiple, upper_multiple, tick_lower,
+      tick_upper, tick_spacing, lower_usd, upper_usd, room_below_pct, usdc_share_pct,
+      add_usd, usdc, nock, usdc_raw, nock_raw, liquidity_raw, limited_by, url (the
+      Uniswap v4 new-position page with the range filled in, or null) and url_note. A
+      range out of range below its bottom is re-anchored rather than dropped. The
+      re-anchor applies to the doubled deposits: when the usual stands, the row says so
+      (usual_kept). Without a tick spacing read the range is not re-anchored
+      (reanchor_unavailable, with the reason).
+    - LpSuggestion.new_position (true only for a re-anchored deposit; absent otherwise):
+      the deposit opens a new position (a new NFT); position_id is the tracked range it
+      re-anchors, nft_id is 0, label names the new ticks and the old NFT, url is the
+      new-position page (empty when none can be built). lp_rebuild is hashed, so a
+      re-anchored suggestion moves the state hash. NockNock signs nothing and picks the
+      new position up from the chain afterwards.
+    - BelowBottom.buy.ranges[].method "mint_math_reanchored": saved USDC is measured on
+      the range the card suggests. When the re-anchored range's top is below
+      ladder_bottom_usd, at the bottom's price it would hold only USDC and take no NOCK:
+      no figure is stated for it and the note says why.
+    - Events and MCP: the "below_bottom" event's text and get_shot_advice's below-bottom
+      section carry each range's text; the MCP section adds the new-position link.
+
     2.16.0, the exit preview, additive. No other byte of the snapshot changes, and the
     state hash does not move:
     - DerivedMetrics.exit_preview (schema ExitPreview), attached every full cycle: where
@@ -1525,7 +1569,8 @@ components:
         double and buy: those and lp_multiplier, reserve_funds_below_bottom; signals:
         lookback_hours, knife_new_low_hours, bottom_no_new_low_hours,
         bottom_market_min_rebound_pct, bottom_market_max_fade_pct,
-        bottom_nock_max_above_low_pct). Left out of the state hash.
+        bottom_nock_max_above_low_pct; reanchor, 2.16.0: the double's settings and
+        min_room_below_pct). Left out of the state hash.
       required: [settings, below, rules, reserve_released, statement]
       properties:
         settings: { type: object, additionalProperties: { type: string, nullable: true }, description: 'Each setting as written, by full key; null when unset' }
@@ -1537,7 +1582,7 @@ components:
           items:
             type: object
             properties:
-              rule: { type: string, enum: [alert, double, buy, signals] }
+              rule: { type: string, enum: [alert, double, reanchor, buy, signals] }
               status: { type: string, enum: ['on', 'off', invalid] }
               missing: { type: array, items: { type: string } }
               invalid: { type: array, items: { type: string } }
@@ -1604,6 +1649,49 @@ components:
             usdc_in_tranches: { type: string, nullable: true }
             nock_in_tranches: { type: string, nullable: true }
             text: { type: string }
+            min_room_below_pct: { type: string, nullable: true, description: '2.16.0: operator_profile.below_bottom.min_room_below_pct as set; null when unset or invalid' }
+            ranges:
+              type: array
+              description: |
+                2.16.0: each concentrated USDC/NOCK NOCK-LP range the double considered (a
+                full-range pool has no bottom and has no entry). See the 2.16.0
+                re-anchoring note at the top of this file.
+              items:
+                type: object
+                properties:
+                  position_id: { type: string }
+                  nft_id: { type: integer }
+                  label: { type: string }
+                  range_lower_usd: { type: string, description: 'USD per NOCK, {:.8}' }
+                  range_upper_usd: { type: string, description: 'USD per NOCK, {:.8}' }
+                  spot_usd: { type: string, description: "The pool's own NOCK/USD price, {:.6}" }
+                  in_range: { type: boolean }
+                  room_below_pct: { type: string, description: '(1 − range_lower_usd / spot) × 100, {:.1}; 0 below the range bottom' }
+                  usdc_share_pct: { type: string, nullable: true, description: "The USDC part of a deposit's value at spot, {:.1}" }
+                  status: { type: string, enum: [kept, reanchored, out_of_range, usual_kept, reanchor_unavailable] }
+                  reanchor:
+                    type: object
+                    nullable: true
+                    properties:
+                      lower_multiple: { type: string, description: 'range_lower_usd / ladder_bottom_usd; the new bottom is spot times this, before snapping' }
+                      upper_multiple: { type: string }
+                      tick_lower: { type: integer }
+                      tick_upper: { type: integer }
+                      tick_spacing: { type: integer }
+                      lower_usd: { type: string, description: 'The snapped bottom, {:.8}' }
+                      upper_usd: { type: string, description: 'The snapped top, {:.8}' }
+                      room_below_pct: { type: string }
+                      usdc_share_pct: { type: string, nullable: true }
+                      add_usd: { type: string }
+                      usdc: { type: string }
+                      nock: { type: string }
+                      usdc_raw: { type: string }
+                      nock_raw: { type: string }
+                      liquidity_raw: { type: string }
+                      limited_by: { type: string, nullable: true }
+                      url: { type: string, nullable: true }
+                      url_note: { type: string, nullable: true }
+                  text: { type: string }
         buy:
           type: object
           nullable: true
@@ -1636,7 +1724,7 @@ components:
                   usdc_at_bottom: { type: string, nullable: true }
                   usdc_at_spot: { type: string, nullable: true }
                   saved_usdc: { type: string, nullable: true }
-                  method: { type: string, enum: [mint_math, full_range_ratio, none] }
+                  method: { type: string, enum: [mint_math, full_range_ratio, mint_math_reanchored, none], description: 'mint_math_reanchored (2.16.0): measured on the re-anchored range the double suggests' }
                   note: { type: string, nullable: true }
             venue: { type: string, nullable: true, description: "The venue the plan's route quotes of this cycle found more NOCK on" }
             venue_note: { type: string }
@@ -2701,7 +2789,13 @@ components:
           description: Price multiple (NOCK against the pool's other token) at which the range has sold all its NOCK
         url:
           type: string
-          description: The position's page in the Uniswap app
+          description: The position's page in the Uniswap app; for a new position (2.16.0) the app's new-position page with the range filled in, or empty when none can be built
+        new_position:
+          type: boolean
+          description: |
+            2.16.0 (#198 re-anchoring): true when the deposit opens a NEW position (a new NFT)
+            at a re-anchored range instead of adding to position_id, the tracked range it
+            re-anchors; nft_id is then 0. Absent otherwise.
 
     GlobalStatus:
       type: object

@@ -5,7 +5,7 @@
  * number is the worker's. The top-of-page event carries the call to action.
  */
 import type { BelowBottom } from '../belowBottom';
-import { BELOW_BOTTOM_TITLE, belowBottomVisible, buyLine, doubleLabel, rulesOff, savedLine } from '../belowBottom';
+import { BELOW_BOTTOM_TITLE, belowBottomVisible, buyLine, doubleLabel, roomFigures, roomRows, rulesOff, savedLine } from '../belowBottom';
 
 const muted = { fontSize: '0.72rem', color: '#8b949e' } as const;
 
@@ -17,6 +17,7 @@ export function BelowBottomCard({ belowBottom }: { belowBottom?: BelowBottom | n
   const buy = b.buy;
   const line = buyLine(b);
   const off = rulesOff(b);
+  const rooms = roomRows(b);
   return (
     <div
       data-testid="below-bottom"
@@ -42,6 +43,22 @@ export function BelowBottomCard({ belowBottom }: { belowBottom?: BelowBottom | n
           .
         </div>
       )}
+      {rooms.map((r) => (
+        <div key={r.position_id} data-testid="below-bottom-room" style={{ marginLeft: 12 }}>
+          <span style={{ color: r.status === 'reanchored' ? '#f59e0b' : '#c9d1d9' }}>{roomFigures(r)}</span>
+          <div style={muted}>{r.text}</div>
+          {r.reanchor?.url && (
+            <a
+              href={r.reanchor.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ fontSize: '0.72rem', color: '#58a6ff' }}
+            >
+              OPEN NEW POSITION IN UNISWAP WEB APP ↗
+            </a>
+          )}
+        </div>
+      ))}
       {b.double?.status === 'reserve_invalid' && (
         <div data-testid="below-bottom-reserve-invalid" style={{ color: '#f59e0b' }}>
           LP tranches: {b.double.text}

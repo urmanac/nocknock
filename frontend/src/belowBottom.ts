@@ -12,7 +12,7 @@
 export const BELOW_BOTTOM_TITLE = 'BELOW THE LADDER BOTTOM';
 
 export interface BelowBottomRule {
-  rule: 'alert' | 'double' | 'buy' | 'signals' | string;
+  rule: 'alert' | 'double' | 'reanchor' | 'buy' | 'signals' | string;
   status: 'on' | 'off' | 'invalid' | string;
   missing: string[];
   invalid: string[];
@@ -51,6 +51,49 @@ export interface BelowBottomDouble {
   usdc_in_tranches: string | null;
   nock_in_tranches: string | null;
   text: string;
+  /** Snapshot 2.16.0: `min_room_below_pct` as set; null when unset or invalid. */
+  min_room_below_pct?: string | null;
+  /** Snapshot 2.16.0: each concentrated USDC/NOCK range the double considered. */
+  ranges?: BelowBottomRoom[];
+}
+
+/** A re-anchored range: the new position the doubled deposit opens (snapshot 2.16.0). */
+export interface BelowBottomReanchor {
+  lower_multiple: string;
+  upper_multiple: string;
+  tick_lower: number;
+  tick_upper: number;
+  tick_spacing: number;
+  lower_usd: string;
+  upper_usd: string;
+  room_below_pct: string;
+  usdc_share_pct: string | null;
+  add_usd: string;
+  usdc: string;
+  nock: string;
+  usdc_raw: string;
+  nock_raw: string;
+  liquidity_raw: string;
+  limited_by: string | null;
+  url: string | null;
+  url_note: string | null;
+}
+
+/** One concentrated USDC/NOCK range of the double: its room below spot (1 − bottom/spot),
+ *  its USDC share at spot and, when re-anchored, the new range (snapshot 2.16.0). */
+export interface BelowBottomRoom {
+  position_id: string;
+  nft_id: number;
+  label: string;
+  range_lower_usd: string;
+  range_upper_usd: string;
+  spot_usd: string;
+  in_range: boolean;
+  room_below_pct: string;
+  usdc_share_pct: string | null;
+  status: 'kept' | 'reanchored' | 'out_of_range' | 'usual_kept' | 'reanchor_unavailable' | string;
+  reanchor?: BelowBottomReanchor | null;
+  text: string;
 }
 
 export interface BelowBottomSaved {
@@ -60,7 +103,7 @@ export interface BelowBottomSaved {
   usdc_at_bottom: string | null;
   usdc_at_spot: string | null;
   saved_usdc: string | null;
-  method: 'mint_math' | 'full_range_ratio' | string;
+  method: 'mint_math' | 'full_range_ratio' | 'mint_math_reanchored' | 'none' | string;
   note: string | null;
 }
 
@@ -138,6 +181,20 @@ export function limitedByText(limitedBy: string | null | undefined): string | nu
     default:
       return null;
   }
+}
+
+/** The double's concentrated ranges with their room below spot, in the worker's order;
+ *  only while the double sized the deposits (applied, or the usual kept). */
+export function roomRows(b: BelowBottom | null | undefined): BelowBottomRoom[] {
+  const d = b?.double;
+  if (!d || (d.status !== 'applied' && d.status !== 'usual_kept')) return [];
+  return d.ranges ?? [];
+}
+
+/** "Room below spot 8.3% · USDC 6.4% at spot" for one range. */
+export function roomFigures(r: BelowBottomRoom): string {
+  const share = r.usdc_share_pct == null ? 'USDC share not priced' : `USDC ${r.usdc_share_pct}% at spot`;
+  return `room below spot ${r.room_below_pct}% · ${share}${r.in_range ? '' : ' · out of range'}`;
 }
 
 /** One line per range of the saved-USDC arithmetic. */

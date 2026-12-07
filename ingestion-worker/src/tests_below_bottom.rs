@@ -13,6 +13,8 @@ use crate::below_bottom_text::below_bottom_lines;
 use crate::tests_gas_lp::{nock, usdc, weth};
 use chrono::TimeZone;
 use serde_json::Value;
+use crate::mint_math::Big;
+use std::collections::BTreeMap;
 
 const WALLET: &str = "0xee114cc97ec5adeb34ba5645e315b497d8487a45";
 const V4_POOL: &str = "0x064a5df2ecfcb7c05779b147aa38e4b0e91c966267fbdbc8cf16addd83636b13";
@@ -133,6 +135,8 @@ fn operator_below_bottom() -> BelowBottomConfig {
         bottom_market_min_rebound_pct: Some(5.0),
         bottom_market_max_fade_pct: Some(3.0),
         bottom_nock_max_above_low_pct: Some(10.0),
+        // Not set by the operator on 2026-12-06: the re-anchor rule is off and says so.
+        min_room_below_pct: None,
     }
 }
 
@@ -226,7 +230,12 @@ fn test_nothing_appears_with_any_setting_missing() {
         let m = metrics(&raw, &operator_profile(Some(cfg)));
         let bb = m.below_bottom.as_ref().expect("the block names what is missing");
         let key = format!("operator_profile.below_bottom.{name}");
-        let off: Vec<&BelowBottomRule> = bb.rules.iter().filter(|r| r.status == "off").collect();
+        // The re-anchor rule is off throughout (min_room_below_pct is not set here); it is
+        // checked on its own below.
+        let off: Vec<&BelowBottomRule> = bb.rules.iter().filter(|r| r.status == "off" && r.rule != "reanchor").collect();
+        let reanchor = bb.rules.iter().find(|r| r.rule == "reanchor").unwrap();
+        assert_eq!(reanchor.status, "off");
+        assert!(reanchor.missing.contains(&"operator_profile.below_bottom.min_room_below_pct".to_string()), "{name}");
         assert!(!off.is_empty(), "{name}");
         for r in &off {
             assert_eq!(r.missing, vec![key.clone()], "{name}");
@@ -257,9 +266,11 @@ fn test_nothing_appears_with_any_setting_missing() {
     p.ladder_bottom_usd = None;
     let m = metrics(&raw, &p);
     let bb = m.below_bottom.unwrap();
-    for r in bb.rules.iter().filter(|r| r.rule != "signals") {
+    for r in bb.rules.iter().filter(|r| r.rule != "signals" && r.rule != "reanchor") {
         assert_eq!(r.missing, vec!["operator_profile.ladder_bottom_usd".to_string()], "{}", r.rule);
     }
+    let reanchor = bb.rules.iter().find(|r| r.rule == "reanchor").unwrap();
+    assert_eq!(reanchor.missing, vec!["operator_profile.ladder_bottom_usd".to_string(), "operator_profile.below_bottom.min_room_below_pct".to_string()]);
     assert!(!bb.below && bb.double.is_none());
     // An invalid value is named, never replaced.
     let mut cfg = operator_below_bottom();
@@ -285,6 +296,7 @@ fn data_cfg(m: &DerivedMetrics) -> Option<BelowBottomConfig> {
         bottom_market_min_rebound_pct: g("bottom_market_min_rebound_pct"),
         bottom_market_max_fade_pct: g("bottom_market_max_fade_pct"),
         bottom_nock_max_above_low_pct: g("bottom_nock_max_above_low_pct"),
+        min_room_below_pct: g("min_room_below_pct"),
     })
 }
 
@@ -810,11 +822,23 @@ fn test_the_signals_cache_serves_one_utc_hour() {
 
 /// The 05:50:06Z snapshot with the signals of its hour, as both transports see it.
 fn mcp_case() -> Value {
-    let p = operator_profile(Some(operator_below_bottom()));
-    let mut data = snapshot_with(real_raw(), &p, "2026-12-06T05:50:06Z", None);
-    let mut sig = signals_at(&price_rows(), at("2026-12-06T06:30:00Z"));
-    sig.computed_at = Some("2026-12-06T06:30:00+00:00".to_string());
-    data.derived_metrics.below_bottom.as_mut().unwrap().signals = Some(sig);
+    mcp_case_of(real_raw(), operator_profile(Some(operator_below_bottom())), true)
+}
+
+/// The re-anchor case (2.16.0): the 05:50:06Z wallet with the pools moved to $0.006 and
+/// min_room_below_pct 20. No signals: the stored closes are of the recorded prices, not of
+/// the moved one.
+fn mcp_case_reanchored() -> Value {
+    mcp_case_of(raw_at(Some(0.006)), operator_profile(Some(cfg_with_room(Some(20.0)))), false)
+}
+
+fn mcp_case_of(raw: RawOnChainData, p: OperatorProfile, with_signals: bool) -> Value {
+    let mut data = snapshot_with(raw, &p, "2026-12-06T05:50:06Z", None);
+    if with_signals {
+        let mut sig = signals_at(&price_rows(), at("2026-12-06T06:30:00Z"));
+        sig.computed_at = Some("2026-12-06T06:30:00+00:00".to_string());
+        data.derived_metrics.below_bottom.as_mut().unwrap().signals = Some(sig);
+    }
     // The wall-clock fields compute_derived_metrics stamps with now, pinned for the golden.
     let t = "2026-12-06T05:50:06+00:00".to_string();
     let dm = &mut data.derived_metrics;
@@ -838,7 +862,13 @@ fn test_golden_below_bottom_text() {
     let none = serde_json::to_value(&snapshot_with(real_raw(), &operator_profile(None), "2026-12-06T05:50:06Z", None)).unwrap();
     assert_eq!(below_bottom_lines(&none), "");
     // The golden file the stdio binary is checked against.
-    let doc = serde_json::json!({ "active_2026_12_06_0550": { "data": data, "text": text } });
+    let re = mcp_case_reanchored();
+    let re_text = below_bottom_lines(&re);
+    assert!(re_text.contains("opens a new position instead: ticks 267300 to 287700"), "{re_text}");
+    let doc = serde_json::json!({
+        "active_2026_12_06_0550": { "data": data, "text": text },
+        "reanchored_at_0006_min_room_20": { "data": re, "text": re_text },
+    });
     let actual = format!("{}\n", serde_json::to_string_pretty(&doc).unwrap());
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/below_bottom/golden_below_bottom_text.json");
     if std::env::var("NOCKNOCK_BLESS_GOLDEN").is_ok() {
@@ -1273,4 +1303,263 @@ fn test_the_reserve_headroom_caps_the_buy_and_is_named() {
     assert_eq!(d.status, "usual_kept");
     assert!(!d.text.contains("plus the 0 NOCK"), "{}", d.text);
     assert!(d.text.contains("the NOCK above the 100000 floor (the usual rule; no tolerance band is set)"), "{}", d.text);
+}
+
+// ============================================================
+// Re-anchoring (2.16.0): room below spot and the re-anchored range
+// ============================================================
+
+const V4_ID: &str = "uniswap-v4:base:3163450";
+
+/// The pool key of the v4 USDC/NOCK 3% pool 0x064a5df2… as poolKeys answers it (fee 30000,
+/// tick spacing 300, no hooks), the same recorded answer `tests_ladder_maintenance.rs` and
+/// `tests_tracked.rs` use.
+fn v4_pool_facts() -> PositionFacts {
+    PositionFacts { tick_spacing: Some(300), fee_raw: Some(30000), hooks: Some("0x0000000000000000000000000000000000000000".to_string()), ..Default::default() }
+}
+
+/// The 2026-12-06T05:50:06Z wallet (real_raw) with the pool key read, and with both
+/// USDC/NOCK pools moved to `usd` per NOCK when given: the tick and sqrt price that price
+/// has, nothing else changed. A moved price is the only number here that is not recorded;
+/// each test names it.
+fn raw_at(usd: Option<f64>) -> RawOnChainData {
+    let mut raw = real_raw();
+    raw.position_facts.insert(V4_ID.to_string(), v4_pool_facts());
+    if let Some(u) = usd {
+        for p in raw.positions.iter_mut().filter(|p| is_usdc_token(&p.token0) && is_nock_token(&p.token1)) {
+            let (tick, sqrt) = pool_point_at_usd(p, u).unwrap();
+            p.tick = tick;
+            p.sqrt_price_x96 = U256(0, sqrt.to_u128().unwrap());
+            p.in_range = tick >= p.tick_lower && tick < p.tick_upper;
+        }
+        raw.spot_price_nock_usd = nock_spot_from_positions(&raw.positions).unwrap();
+    }
+    raw
+}
+
+fn cfg_with_room(min: Option<f64>) -> BelowBottomConfig {
+    BelowBottomConfig { min_room_below_pct: min, ..operator_below_bottom() }
+}
+
+fn double_at(usd: Option<f64>, min: Option<f64>) -> (DerivedMetrics, BelowBottomDouble) {
+    let m = metrics(&raw_at(usd), &operator_profile(Some(cfg_with_room(min))));
+    let d = m.below_bottom.as_ref().unwrap().double.clone().unwrap();
+    (m, d)
+}
+
+fn v4_row(d: &BelowBottomDouble) -> &BelowBottomRoom {
+    d.ranges.iter().find(|r| r.position_id == V4_ID).expect("the v4 range has a row")
+}
+
+#[test]
+fn test_room_below_spot_and_usdc_share_at_several_spots() {
+    // The recorded 05:50:06Z pool ($0.009598), and the pools moved to the 12-06 low
+    // ($0.008962, from price_rows.json) and to $0.009, $0.007 and $0.006.
+    let cases: [(Option<f64>, &str, &str, &str); 5] = [
+        (None, "0.009598", "42.7", "32.0"),
+        (Some(0.008962), "0.008962", "38.6", "28.9"),
+        (Some(0.009), "0.009000", "38.9", "29.1"),
+        (Some(0.007), "0.007000", "21.4", "16.2"),
+        (Some(0.006), "0.006000", "8.3", "6.4"),
+    ];
+    for (usd, spot, room, share) in cases {
+        let (m, d) = double_at(usd, None);
+        let r = v4_row(&d);
+        assert_eq!((r.spot_usd.as_str(), r.room_below_pct.as_str(), r.usdc_share_pct.as_deref()), (spot, room, Some(share)), "{usd:?}");
+        assert_eq!((r.range_lower_usd.as_str(), r.range_upper_usd.as_str()), ("0.00550148", "0.04105518"));
+        assert!(r.in_range);
+        // The share is what the suggested deposit itself holds in USDC.
+        let sg = m.lp_rebuild.suggestions.iter().find(|s| s.position_id == V4_ID).unwrap();
+        let usdc_part = num(&sg.amount0) / num(&sg.add_usd) * 100.0;
+        assert!((usdc_part - num(share)).abs() < 0.2, "{usd:?}: {usdc_part} vs {share}");
+        assert!(r.text.contains(&format!("{room}% room below spot")) && r.text.contains(&format!("{share}% USDC")), "{}", r.text);
+        // Only concentrated ranges have a row: the Aero full-range pool has no bottom.
+        assert_eq!(d.ranges.len(), 1);
+    }
+    // Below the range bottom ($0.005, out of range): no room, no USDC.
+    let (_, d) = double_at(Some(0.005), None);
+    let r = v4_row(&d);
+    assert_eq!((r.in_range, r.room_below_pct.as_str(), r.usdc_share_pct.as_deref()), (false, "0.0", Some("0.0")));
+}
+
+#[test]
+fn test_the_reanchored_range_keeps_the_ratio_and_snaps_outward() {
+    // #3163450's real ticks 262200..282300 in the 0x064a5df2 pool, tick spacing 300.
+    let raw = raw_at(Some(0.006));
+    let p = raw.positions.iter().find(|p| p.position_id == V4_ID).unwrap();
+    // At spot = the ladder bottom the range is itself.
+    let same = bb_reanchor_ticks(p, 0.01, 0.01, 300).unwrap();
+    assert_eq!((same.tick_lower, same.tick_upper), (262200, 282300));
+    assert_eq!((format!("{:.6}", same.lower_multiple), format!("{:.6}", same.upper_multiple)), ("0.550148".to_string(), "4.105518".to_string()));
+    for spot in [0.009, 0.008962, 0.007, 0.006, 0.005, 0.0023] {
+        let plan = bb_reanchor_ticks(p, 0.01, spot, 300).unwrap();
+        assert_eq!((plan.tick_lower % 300, plan.tick_upper % 300), (0, 0), "{spot}");
+        // Never narrower: the bottom rounds down and the top up, by less than one spacing.
+        let (want_lo, want_hi) = (spot * plan.lower_multiple, spot * plan.upper_multiple);
+        assert!(plan.lower_usd <= want_lo && plan.lower_usd > want_lo / 1.0001f64.powi(300), "{spot}: {} vs {want_lo}", plan.lower_usd);
+        assert!(plan.upper_usd >= want_hi && plan.upper_usd < want_hi * 1.0001f64.powi(300), "{spot}: {} vs {want_hi}", plan.upper_usd);
+        // The USD edges are the ticks' own prices: NOCK is token1, so the bottom is the upper tick.
+        assert!((bb_usd_at_tick(p, plan.tick_upper as f64) - plan.lower_usd).abs() < 1e-15);
+        assert!((bb_usd_at_tick(p, plan.tick_lower as f64) - plan.upper_usd).abs() < 1e-15);
+    }
+    let at6 = bb_reanchor_ticks(p, 0.01, 0.006, 300).unwrap();
+    assert_eq!((at6.tick_lower, at6.tick_upper), (267300, 287700));
+    assert_eq!((format!("{:.8}", at6.lower_usd), format!("{:.8}", at6.upper_usd)), ("0.00320607".to_string(), "0.02465409".to_string()));
+    assert!(bb_reanchor_ticks(p, 0.01, 0.006, 0).is_err());
+}
+
+#[test]
+fn test_reanchoring_is_triggered_only_below_the_min_room() {
+    // min_room_below_pct 20. At $0.009 the range keeps 38.9% room: the deposit goes in.
+    let (m, d) = double_at(Some(0.009), Some(20.0));
+    assert_eq!(d.min_room_below_pct.as_deref(), Some("20"));
+    let r = v4_row(&d);
+    assert_eq!(r.status, "kept");
+    assert!(r.reanchor.is_none());
+    assert!(r.text.contains("That is at least the 20% operator_profile.below_bottom.min_room_below_pct: the deposit goes into this position."), "{}", r.text);
+    let sg = m.lp_rebuild.suggestions.iter().find(|s| s.position_id == V4_ID).unwrap();
+    assert!(!sg.new_position && sg.nft_id == 3163450);
+    assert_eq!(sg.url, "https://app.uniswap.org/positions/v4/base/3163450");
+    // The same suggestions as with the setting unset.
+    assert_eq!(m.lp_rebuild.suggestions, double_at(Some(0.009), None).0.lp_rebuild.suggestions);
+
+    // At $0.006 it keeps 8.3%: the doubled deposit opens a new position instead.
+    let (m, d) = double_at(Some(0.006), Some(20.0));
+    assert_eq!(d.status, "applied");
+    let r = v4_row(&d);
+    assert_eq!((r.status.as_str(), r.room_below_pct.as_str()), ("reanchored", "8.3"));
+    let a = r.reanchor.as_ref().unwrap();
+    assert_eq!((a.tick_lower, a.tick_upper, a.tick_spacing), (267300, 287700, 300));
+    assert_eq!((a.lower_multiple.as_str(), a.upper_multiple.as_str()), ("0.550148", "4.105518"));
+    assert_eq!((a.lower_usd.as_str(), a.upper_usd.as_str(), a.room_below_pct.as_str()), ("0.00320607", "0.02465409", "46.6"));
+    let sg = m.lp_rebuild.suggestions.iter().find(|s| s.position_id == V4_ID).unwrap();
+    assert!(sg.new_position);
+    assert_eq!(sg.nft_id, 0);
+    assert_eq!(sg.label, "new v4 USDC/NOCK 3.00% position, ticks 267300 to 287700 (re-anchored from #3163450)");
+    assert_eq!((sg.amount0.as_str(), sg.amount1.as_str()), (a.usdc.as_str(), a.nock.as_str()));
+    assert!(sg.url.starts_with("https://app.uniswap.org/positions/add/new?") && sg.url.contains("%22minTick%22%3A267300") && sg.url.contains("%22maxTick%22%3A287700"), "{}", sg.url);
+    assert_eq!(a.url.as_deref(), Some(sg.url.as_str()));
+    // The exact mint: the stated raw amounts are what that liquidity pulls at the pool's
+    // tick and sqrt price.
+    let raw = raw_at(Some(0.006));
+    let p = raw.positions.iter().find(|p| p.position_id == V4_ID).unwrap();
+    let l = Big::from_u128(a.liquidity_raw.parse::<u128>().unwrap());
+    let sqrt = Big::from_u128(p.sqrt_price_x96.1);
+    let (a0, a1) = crate::mint_math::amounts_for_liquidity(p.tick, &sqrt, 267300, 287700, &l).unwrap();
+    assert_eq!((a0.to_dec(), a1.to_dec()), (a.usdc_raw.clone(), a.nock_raw.clone()));
+    // The same funding limits: NOCK strictly above the floor binds, and is named.
+    assert_eq!(d.limited_by.as_deref(), Some("nock"));
+    assert!(leg_sum(&m.lp_rebuild.suggestions, "NOCK") <= 87264.5);
+    assert!(a.limited_by.as_deref().unwrap().contains("sits above the hard floor"));
+    assert!(r.text.contains("It opens a new position (a new NFT); NockNock signs nothing and picks the new position up from the chain afterwards."), "{}", r.text);
+    // The same USD share the old range would have received: the two deposits' targets match.
+    let aero = m.lp_rebuild.suggestions.iter().find(|s| s.position_id != V4_ID).unwrap();
+    assert_eq!(sg.target_usd, aero.target_usd);
+    // The directive names the new position, never the old NFT.
+    assert!(m.global_status.shot_advice_details.contains("to new v4 USDC/NOCK 3.00% position, ticks 267300 to 287700 (re-anchored from #3163450)"), "{}", m.global_status.shot_advice_details);
+}
+
+#[test]
+fn test_an_out_of_range_old_range_is_reanchored_not_dropped() {
+    // The pools moved to $0.005, below the range's $0.00550148 bottom.
+    let (unset, d) = double_at(Some(0.005), None);
+    let r = v4_row(&d);
+    assert_eq!(r.status, "out_of_range");
+    assert!(r.text.contains("operator_profile.below_bottom.min_room_below_pct is not set, so no range is re-anchored and this one takes no deposit."), "{}", r.text);
+    assert!(unset.lp_rebuild.suggestions.iter().all(|s| s.position_id != V4_ID), "today: the whole double goes to the Aero pool");
+    assert!(unset.lp_rebuild.excluded.iter().any(|x| x.position_id == V4_ID && x.reason.starts_with("position is out of range")));
+
+    let (m, d) = double_at(Some(0.005), Some(20.0));
+    let r = v4_row(&d);
+    assert_eq!(r.status, "reanchored");
+    assert!(r.text.contains("Out of range counts as no room, less than the 20% operator_profile.below_bottom.min_room_below_pct"), "{}", r.text);
+    let a = r.reanchor.as_ref().unwrap();
+    assert_eq!((a.tick_lower, a.tick_upper), (269100, 289500));
+    let sg = m.lp_rebuild.suggestions.iter().find(|s| s.position_id == V4_ID).expect("re-anchored, not dropped");
+    assert!(sg.new_position);
+    assert!(m.lp_rebuild.excluded.iter().all(|x| x.position_id != V4_ID));
+}
+
+#[test]
+fn test_with_the_setting_unset_the_double_is_todays_and_says_which_setting() {
+    let (m, d) = double_at(Some(0.006), None);
+    let today = metrics(&raw_at(Some(0.006)), &operator_profile(Some(operator_below_bottom())));
+    assert_eq!(m.lp_rebuild.suggestions, today.lp_rebuild.suggestions);
+    assert!(m.lp_rebuild.suggestions.iter().all(|s| !s.new_position));
+    assert_eq!(d.min_room_below_pct, None);
+    let r = v4_row(&d);
+    assert_eq!((r.status.as_str(), r.room_below_pct.as_str()), ("kept", "8.3"));
+    assert!(r.text.ends_with("operator_profile.below_bottom.min_room_below_pct is not set, so no range is re-anchored; the deposit goes into this position."), "{}", r.text);
+    let rule = m.below_bottom.as_ref().unwrap().rules.iter().find(|r| r.rule == "reanchor").unwrap();
+    assert_eq!((rule.status.as_str(), rule.missing.clone()), ("off", vec!["operator_profile.below_bottom.min_room_below_pct".to_string()]));
+    // An invalid value is named and re-anchors nothing.
+    let m = metrics(&raw_at(Some(0.006)), &operator_profile(Some(cfg_with_room(Some(100.0)))));
+    let bb = m.below_bottom.as_ref().unwrap();
+    let rule = bb.rules.iter().find(|r| r.rule == "reanchor").unwrap();
+    assert_eq!(rule.status, "invalid");
+    assert!(rule.text.contains("operator_profile.below_bottom.min_room_below_pct must be 0 or more and under 100 percent"), "{}", rule.text);
+    assert_eq!(m.lp_rebuild.suggestions, today.lp_rebuild.suggestions);
+    // The setting parses, and config.yaml.example documents it with no value.
+    let p: OperatorProfile = serde_yaml::from_str("treasury_floor_nock: 100000\nbelow_bottom:\n  min_room_below_pct: 20\n").unwrap();
+    assert_eq!(p.below_bottom.unwrap().min_room_below_pct, Some(20.0));
+    let example = include_str!("../config.yaml.example");
+    let line = example.lines().find(|l| l.trim_start().trim_start_matches('#').trim_start().starts_with("min_room_below_pct")).expect("documented");
+    assert!(line.trim_start().starts_with('#'), "{line}");
+}
+
+#[test]
+fn test_saved_usdc_is_measured_on_the_reanchored_range() {
+    let (m, d) = double_at(Some(0.006), Some(20.0));
+    let buy = m.below_bottom.as_ref().unwrap().buy.clone().unwrap();
+    let a = v4_row(&d).reanchor.clone().unwrap();
+    let row = buy.ranges.iter().find(|r| r.position_id == V4_ID).unwrap();
+    assert_eq!(row.method, "mint_math_reanchored");
+    assert_eq!(row.nock, a.nock);
+    let n = num(&row.nock);
+    // At spot, the USDC the re-anchored deposit states (to the cent); at the bottom, the float
+    // formula on the NEW ticks, not the tracked range's.
+    assert!((num(row.usdc_at_spot.as_deref().unwrap()) - num(&a.usdc)).abs() <= 0.02, "{:?} vs {}", row.usdc_at_spot, a.usdc);
+    assert!((num(row.usdc_at_bottom.as_deref().unwrap()) - float_usdc(267300, 287700, 0.01, n)).abs() < 0.05, "{:?}", row.usdc_at_bottom);
+    assert!((num(row.usdc_at_bottom.as_deref().unwrap()) - float_usdc(262200, 282300, 0.01, n)).abs() > 1.0, "never the old range");
+    assert_eq!(row.saved_usdc.as_deref(), Some("433.00"));
+    // Unset: the old range, as before.
+    let (m, _) = double_at(Some(0.006), None);
+    let old = m.below_bottom.unwrap().buy.unwrap().ranges.into_iter().find(|r| r.position_id == V4_ID).unwrap();
+    assert_eq!(old.method, "mint_math");
+
+    // A re-anchored range whose top is under the bottom: at $0.0023 the new range tops out
+    // at about $0.0095, so at the $0.01 bottom it would hold only USDC. 40000 NOCK (a stated
+    // amount, not a sized one) into it is measured honestly: no figure, and why.
+    let raw23 = raw_at(Some(0.0023));
+    let p = raw23.positions.iter().find(|p| p.position_id == V4_ID).unwrap();
+    let plan = bb_reanchor_ticks(p, 0.01, 0.0023, 300).unwrap();
+    assert!(plan.upper_usd < 0.01, "{}", plan.upper_usd);
+    let sg = LpSuggestion { position_id: V4_ID.to_string(), token0_symbol: "USDC".to_string(), amount0: "0".to_string(), token1_symbol: "NOCK".to_string(), amount1: "40000".to_string(), ..Default::default() };
+    let moved: BTreeMap<String, (i32, i32)> = [(V4_ID.to_string(), (plan.tick_lower, plan.tick_upper))].into_iter().collect();
+    let rows = saved_usdc_ranges(&raw23, &[sg], 0.01, &moved);
+    assert_eq!(rows[0].method, "mint_math_reanchored");
+    assert!(rows[0].saved_usdc.is_none() && rows[0].usdc_at_bottom.is_none());
+    let note = rows[0].note.as_deref().unwrap();
+    assert!(note.starts_with(&format!("the re-anchored range tops out at ${:.8}, below the $0.010000 bottom", plan.upper_usd)), "{note}");
+    assert!(note.contains("nothing saved is counted for it"), "{note}");
+}
+
+#[test]
+fn test_the_card_text_for_3163450_at_0_009_and_0_006_with_min_room_20() {
+    let (_, d9) = double_at(Some(0.009), Some(20.0));
+    assert_eq!(
+        v4_row(&d9).text,
+        "v4 USDC/NOCK 3.00% #3163450: range $0.00550148 to $0.04105518; at $0.009000 it has 38.9% room below spot (1 − bottom/spot) and a deposit at spot is 29.1% USDC. That is at least the 20% operator_profile.below_bottom.min_room_below_pct: the deposit goes into this position."
+    );
+    let (_, d6) = double_at(Some(0.006), Some(20.0));
+    let t = &v4_row(&d6).text;
+    assert!(t.starts_with("v4 USDC/NOCK 3.00% #3163450: range $0.00550148 to $0.04105518; at $0.006000 it has 8.3% room below spot (1 − bottom/spot) and a deposit at spot is 6.4% USDC. 8.3% room below spot is less than the 20% operator_profile.below_bottom.min_room_below_pct, so the doubled deposit for it opens a new position instead: ticks 267300 to 287700 (tick spacing 300), $0.00320607 to $0.02465409, which is 0.550148× to 4.105518× spot"), "{t}");
+    // The MCP text carries the row and the link; the event carries the row.
+    let data = snapshot_with(raw_at(Some(0.006)), &operator_profile(Some(cfg_with_room(Some(20.0)))), "2026-12-06T05:50:06Z", None);
+    let v = serde_json::to_value(&data).unwrap();
+    let lines = below_bottom_lines(&v);
+    assert!(lines.contains(&format!("    {t}\n")), "{lines}");
+    assert!(lines.contains("      New position: https://app.uniswap.org/positions/add/new?"), "{lines}");
+    let e = events_of(&data).into_iter().find(|e| e["id"] == "below_bottom").unwrap();
+    assert!(e["text"].as_str().unwrap().contains(t.as_str()));
 }

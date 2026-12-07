@@ -48,25 +48,33 @@ export function LpRebuildSteps({ lp }: { lp: LpRebuild }) {
                   {sg.limited_by && (
                     <div style={{ color: '#f59e0b', fontSize: '0.72rem' }}>Limited: {sg.limited_by}.</div>
                   )}
+                  {sg.new_position && (
+                    <div style={{ fontSize: '0.72rem', color: '#8b949e' }}>
+                      Opens a new position (a new NFT). NockNock signs nothing and picks the new position up from the
+                      chain afterwards.
+                    </div>
+                  )}
                 </div>
-                <a
-                  href={sg.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  style={{
-                    background: '#1f6feb',
-                    color: '#f0f6fc',
-                    border: '1px solid #30363d',
-                    borderRadius: 6,
-                    padding: '8px 14px',
-                    fontSize: '0.75rem',
-                    letterSpacing: 1,
-                    textDecoration: 'none',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  {suggestionLinkLabel(sg.url)}
-                </a>
+                {sg.url && (
+                  <a
+                    href={sg.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{
+                      background: '#1f6feb',
+                      color: '#f0f6fc',
+                      border: '1px solid #30363d',
+                      borderRadius: 6,
+                      padding: '8px 14px',
+                      fontSize: '0.75rem',
+                      letterSpacing: 1,
+                      textDecoration: 'none',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {sg.new_position ? 'OPEN NEW POSITION IN UNISWAP WEB APP ↗' : suggestionLinkLabel(sg.url)}
+                  </a>
+                )}
               </div>
             );
           })}

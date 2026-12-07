@@ -381,8 +381,12 @@ export interface LpSuggestion {
   limited_by?: string | null;
   /** Price multiple at which this range has sold all its NOCK (e.g. "1.44") */
   nock_sold_out_at_multiple?: string | null;
-  /** The position's page in the Uniswap app */
+  /** The position's page in the Uniswap app; for a new position (2.16.0) the app's
+   *  new-position page with the range filled in, or empty when no link is known. */
   url: string;
+  /** Snapshot 2.16.0: this deposit opens a NEW position at a re-anchored range (a new
+   *  NFT) instead of adding to `position_id`; `nft_id` is then 0. Absent otherwise. */
+  new_position?: boolean;
 }
 
 export interface GlobalStatus {

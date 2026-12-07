@@ -44,6 +44,17 @@ pub fn below_bottom_lines(data: &Value) -> String {
         if !text.is_empty() {
             out.push_str(&format!("  LP tranches: {text}\n"));
         }
+        // 2.16.0: each concentrated range's room below spot, and a re-anchored range.
+        if let Some(ranges) = d.get("ranges").and_then(|r| r.as_array()) {
+            for r in ranges {
+                if let Some(t) = s(r, "/text").filter(|t| !t.is_empty()) {
+                    out.push_str(&format!("    {t}\n"));
+                }
+                if let Some(url) = s(r, "/reanchor/url") {
+                    out.push_str(&format!("      New position: {url}\n"));
+                }
+            }
+        }
     }
     if let Some(buy) = b.get("buy").filter(|v| v.is_object()) {
         out.push_str(&format!("  Buy with the USDC saved: {}\n", s(buy, "/text").unwrap_or("")));

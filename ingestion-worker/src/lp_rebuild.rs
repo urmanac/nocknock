@@ -316,6 +316,7 @@ pub(crate) fn lp_rebuild_suggestions(
             limited_by,
             nock_sold_out_at_multiple: nock_sell_out_multiple(p).map(|m| format!("{:.2}", m)),
             url: deposit_url_for(p, &raw.rebuild_rules.get(&p.position_id).cloned().unwrap_or_default()),
+            new_position: false,
         });
     }
     (suggestions, excluded)

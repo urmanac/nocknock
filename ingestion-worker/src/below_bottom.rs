@@ -37,6 +37,8 @@ pub(crate) const BOTTOM_KEY: &str = "operator_profile.ladder_bottom_usd";
 
 pub(crate) const ALERT_NEEDS: [&str; 2] = ["ladder_bottom_usd", "rearm_hours_above"];
 pub(crate) const DOUBLE_NEEDS: [&str; 4] = ["ladder_bottom_usd", "rearm_hours_above", "lp_multiplier", "reserve_funds_below_bottom"];
+/// The re-anchor (2.16.0): the double's settings and `min_room_below_pct`.
+pub(crate) const REANCHOR_NEEDS: [&str; 5] = ["ladder_bottom_usd", "rearm_hours_above", "lp_multiplier", "reserve_funds_below_bottom", "min_room_below_pct"];
 pub(crate) const SIGNAL_NEEDS: [&str; 6] = [
     "lookback_hours",
     "knife_new_low_hours",
@@ -78,6 +80,7 @@ pub(crate) fn setting_state(profile: &OperatorProfile, cfg: &BelowBottomConfig, 
         "bottom_market_min_rebound_pct" => num_state(cfg.bottom_market_min_rebound_pct, |x| x >= 0.0),
         "bottom_market_max_fade_pct" => num_state(cfg.bottom_market_max_fade_pct, |x| x >= 0.0),
         "bottom_nock_max_above_low_pct" => num_state(cfg.bottom_nock_max_above_low_pct, |x| x >= 0.0),
+        "min_room_below_pct" => num_state(cfg.min_room_below_pct, |x| (0.0..100.0).contains(&x)),
         _ => (false, false),
     }
 }
@@ -91,6 +94,7 @@ fn what_it_takes(name: &str) -> &'static str {
         "lookback_hours" => "1 or more hours",
         "knife_new_low_hours" => "above 0 hours",
         "bottom_no_new_low_hours" => "0 or more hours",
+        "min_room_below_pct" => "0 or more and under 100 percent",
         _ => "0 or more percent",
     }
 }
@@ -149,9 +153,11 @@ pub(crate) fn below_bottom_base(profile: &OperatorProfile, cfg: &BelowBottomConf
     settings.insert(full_key("bottom_market_min_rebound_pct"), opt_num(cfg.bottom_market_min_rebound_pct));
     settings.insert(full_key("bottom_market_max_fade_pct"), opt_num(cfg.bottom_market_max_fade_pct));
     settings.insert(full_key("bottom_nock_max_above_low_pct"), opt_num(cfg.bottom_nock_max_above_low_pct));
+    settings.insert(full_key("min_room_below_pct"), opt_num(cfg.min_room_below_pct));
     let rules = vec![
         below_bottom_rule_state(profile, cfg, "alert", &ALERT_NEEDS),
         below_bottom_rule_state(profile, cfg, "double", &DOUBLE_NEEDS),
+        below_bottom_rule_state(profile, cfg, "reanchor", &REANCHOR_NEEDS),
         below_bottom_rule_state(profile, cfg, "buy", &DOUBLE_NEEDS),
         below_bottom_rule_state(profile, cfg, "signals", &SIGNAL_NEEDS),
     ];
@@ -268,7 +274,35 @@ pub(crate) fn double_rebuild(
     // the USDC above. It is never padded up to the usual suggestion's amounts.
     let funds = RebuildFunds { nock: nock_above_floor, floor_tolerance_nock: 0.0, floor_set: ctx.floor > 0.0, usdc: usdc_available };
     let target = mult * ctx.lp_target_usd;
-    let (mut dbl, dbl_ex) = lp_rebuild_suggestions(ctx.raw, target, funds);
+    // Re-anchoring (2.16.0): every concentrated USDC/NOCK range's room below spot. With
+    // min_room_below_pct set, a range with less room (none, out of range below its bottom)
+    // is sized as a new range at its own ratio to the ladder bottom, moved to spot: the
+    // same weights, the same funds and the same pass 2, on a copy of the reads in which
+    // that range has the new ticks.
+    let ladder_bottom = bb.bottom_usd.as_deref().and_then(|b| b.parse::<f64>().ok()).unwrap_or(0.0);
+    let min_room = if rule_on(bb, "reanchor") { cfg.min_room_below_pct } else { None };
+    let mut candidates: Vec<BbRoomCandidate> = Vec::new();
+    let mut sizing_owned: Option<RawOnChainData> = None;
+    for p in &ctx.raw.positions {
+        let Some(room) = bb_room_of(ctx.raw, p) else { continue };
+        let due = matches!(min_room, Some(m) if room.room_pct < m);
+        let plan = due.then(|| {
+            ladder_tick_spacing(&ctx.raw.position_facts, p)
+                .ok_or_else(|| "the pool's tick spacing was not read this cycle, so the new range cannot be snapped to it".to_string())
+                .and_then(|sp| bb_reanchor_ticks(p, ladder_bottom, room.spot, sp))
+        });
+        if let Some(Ok(plan)) = plan.as_ref() {
+            let r = sizing_owned.get_or_insert_with(|| ctx.raw.clone());
+            if let Some(q) = r.positions.iter_mut().find(|q| q.position_id == p.position_id) {
+                q.tick_lower = plan.tick_lower;
+                q.tick_upper = plan.tick_upper;
+                q.in_range = true;
+            }
+        }
+        candidates.push(BbRoomCandidate { position_id: p.position_id.clone(), room, plan });
+    }
+    let sraw: &RawOnChainData = sizing_owned.as_ref().unwrap_or(ctx.raw);
+    let (mut dbl, dbl_ex) = lp_rebuild_suggestions(sraw, target, funds);
     // Whether the reserve's headroom, not the liquid floor, sets the USDC: then every reason
     // a deposit gives for being cut on USDC names the headroom.
     let headroom_caps = matches!(headroom, Some(h) if h + 0.005 < ctx.usdc_free);
@@ -283,8 +317,18 @@ pub(crate) fn double_rebuild(
             }
         }
     }
+    // A re-anchored deposit: exact amounts for the new range, a new-position link.
+    let mut reanchors: BTreeMap<String, BelowBottomReanchor> = BTreeMap::new();
+    for sg in dbl.iter_mut() {
+        let Some(c) = candidates.iter().find(|c| c.position_id == sg.position_id) else { continue };
+        let Some(Ok(plan)) = c.plan.as_ref() else { continue };
+        let (Some(old), Some(new)) = (ctx.raw.positions.iter().find(|q| q.position_id == sg.position_id), sraw.positions.iter().find(|q| q.position_id == sg.position_id)) else {
+            continue;
+        };
+        reanchors.insert(sg.position_id.clone(), bb_reanchor_deposit(sg, old, new, plan, sraw));
+    }
     const UNBOUND: f64 = 1e18;
-    let total_with = |f: RebuildFunds| add_usd_sum(&lp_rebuild_suggestions(ctx.raw, target, f).0);
+    let total_with = |f: RebuildFunds| add_usd_sum(&lp_rebuild_suggestions(sraw, target, f).0);
     let full = total_with(RebuildFunds { nock: UNBOUND, usdc: UNBOUND, ..funds });
     let usdc_binds = total_with(RebuildFunds { nock: UNBOUND, ..funds }) < full - 0.01;
     let nock_binds = total_with(RebuildFunds { usdc: UNBOUND, ..funds }) < full - 0.01;
@@ -309,6 +353,7 @@ pub(crate) fn double_rebuild(
         Some(l) => format!("×{}: limited by {}", multiple_text(k), limit_words(l)),
     };
     let (sgs, ex) = if applied { (dbl, dbl_ex) } else { (usual, usual_excluded) };
+    let ranges = bb_room_rows(ctx.raw, &candidates, &reanchors, &sgs, applied, ladder_bottom, cfg.min_room_below_pct.filter(|_| min_room.is_some()));
     let in_nock = leg_sum(&sgs, "NOCK");
     let in_usdc = leg_sum(&sgs, "USDC");
     let total = add_usd_sum(&sgs);
@@ -377,8 +422,307 @@ pub(crate) fn double_rebuild(
         usdc_in_tranches: Some(format!("{:.2}", in_usdc)),
         nock_in_tranches: Some(format!("{:.0}", in_nock)),
         text,
+        min_room_below_pct: min_room.map(|m| multiple_text(m)),
+        ranges,
     });
     (sgs, ex)
+}
+
+/// One concentrated USDC/NOCK range read for re-anchoring (2.16.0). Pure figures.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct BbRoomRead {
+    /// The range's edges in USD per NOCK, lower first.
+    pub(crate) lower_usd: f64,
+    pub(crate) upper_usd: f64,
+    /// The pool's own NOCK/USD price.
+    pub(crate) spot: f64,
+    pub(crate) in_range: bool,
+    /// (1 − lower_usd / spot) × 100, never below 0: a range out of range below its bottom
+    /// has no room.
+    pub(crate) room_pct: f64,
+    /// The USDC part of a deposit's value at spot, percent.
+    pub(crate) usdc_share_pct: Option<f64>,
+}
+
+/// Where a re-anchored range goes (2.16.0).
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct BbReanchorPlan {
+    pub(crate) lower_multiple: f64,
+    pub(crate) upper_multiple: f64,
+    pub(crate) tick_lower: i32,
+    pub(crate) tick_upper: i32,
+    pub(crate) tick_spacing: i32,
+    pub(crate) lower_usd: f64,
+    pub(crate) upper_usd: f64,
+}
+
+pub(crate) struct BbRoomCandidate {
+    pub(crate) position_id: String,
+    pub(crate) room: BbRoomRead,
+    /// None: no re-anchor due. Some(Err): due, and why it cannot be placed.
+    pub(crate) plan: Option<Result<BbReanchorPlan, String>>,
+}
+
+/// USD per NOCK at a (fractional) pool tick of a USDC/NOCK pool. Pure.
+pub(crate) fn bb_usd_at_tick(p: &RawPosition, tick: f64) -> f64 {
+    let human1_per_0 = 1.0001f64.powf(tick) * 10f64.powi(p.token0.decimals - p.token1.decimals);
+    if is_nock_token(&p.token1) {
+        1.0 / human1_per_0
+    } else {
+        human1_per_0
+    }
+}
+
+/// The fractional pool tick at which NOCK is `usd` USD (USDC/NOCK pools). Pure.
+pub(crate) fn bb_tick_at_usd(p: &RawPosition, usd: f64) -> f64 {
+    let (d0, d1) = (p.token0.decimals, p.token1.decimals);
+    let raw = if is_nock_token(&p.token1) { (1.0 / usd) * 10f64.powi(d1 - d0) } else { usd * 10f64.powi(d1 - d0) };
+    raw.ln() / 1.0001f64.ln()
+}
+
+fn bb_usdc_nock_pair(p: &RawPosition) -> bool {
+    (is_usdc_token(&p.token0) && is_nock_token(&p.token1)) || (is_nock_token(&p.token0) && is_usdc_token(&p.token1))
+}
+
+/// A concentrated USDC/NOCK NOCK-LP range's room below spot and USDC share at spot, at its
+/// pool's own price. None for a full-range pool, another pair or an unpriced pool. Pure.
+pub(crate) fn bb_room_of(raw: &RawOnChainData, p: &RawPosition) -> Option<BbRoomRead> {
+    if !is_nock_lp(raw, p) || !bb_usdc_nock_pair(p) || is_full_range(p.tick_lower, p.tick_upper) {
+        return None;
+    }
+    let spot = pool_usd_per_nock(p)?;
+    let (a, b) = (bb_usd_at_tick(p, p.tick_lower as f64), bb_usd_at_tick(p, p.tick_upper as f64));
+    let (lower_usd, upper_usd) = (a.min(b), a.max(b));
+    let in_range = p.tick >= p.tick_lower && p.tick < p.tick_upper;
+    let room_pct = ((1.0 - lower_usd / spot) * 100.0).max(0.0);
+    let usdc_share_pct = amounts_per_usd(p, spot, raw.live_eth_price_usd).map(|(per0, per1)| {
+        let usdc_per_usd = if is_usdc_token(&p.token0) { per0 } else { per1 };
+        usdc_per_usd * 100.0
+    });
+    Some(BbRoomRead { lower_usd, upper_usd, spot, in_range, room_pct, usdc_share_pct })
+}
+
+/// The re-anchored range (2.16.0): the tracked range's edges over the ladder bottom, times
+/// spot, as pool ticks snapped to the spacing outward (the bottom rounded down and the top
+/// up in USD, so the range is never narrower). Pure.
+pub(crate) fn bb_reanchor_ticks(p: &RawPosition, ladder_bottom: f64, spot: f64, spacing: i32) -> Result<BbReanchorPlan, String> {
+    if !(ladder_bottom.is_finite() && ladder_bottom > 0.0 && spot.is_finite() && spot > 0.0) {
+        return Err("the ladder bottom or the pool price is not a price".to_string());
+    }
+    if spacing <= 0 {
+        return Err("the pool's tick spacing is not positive".to_string());
+    }
+    let (a, b) = (bb_usd_at_tick(p, p.tick_lower as f64), bb_usd_at_tick(p, p.tick_upper as f64));
+    let (lower_multiple, upper_multiple) = (a.min(b) / ladder_bottom, a.max(b) / ladder_bottom);
+    let (ta, tb) = (bb_tick_at_usd(p, spot * lower_multiple), bb_tick_at_usd(p, spot * upper_multiple));
+    let sp = spacing as f64;
+    // A tick a float rounding away from a multiple of the spacing is that multiple.
+    let lo = ((ta.min(tb) + 1e-6) / sp).floor() as i64 * spacing as i64;
+    let hi = ((ta.max(tb) - 1e-6) / sp).ceil() as i64 * spacing as i64;
+    let max = (887272 / spacing as i64) * spacing as i64;
+    if lo < -max || hi > max || lo >= hi {
+        return Err("the re-anchored range falls outside the pool's ticks".to_string());
+    }
+    let (tick_lower, tick_upper) = (lo as i32, hi as i32);
+    let (ua, ub) = (bb_usd_at_tick(p, tick_lower as f64), bb_usd_at_tick(p, tick_upper as f64));
+    Ok(BbReanchorPlan { lower_multiple, upper_multiple, tick_lower, tick_upper, tick_spacing: spacing, lower_usd: ua.min(ub), upper_usd: ua.max(ub) })
+}
+
+fn bb_floor_to(v: f64, places: i32) -> f64 {
+    let m = 10f64.powi(places);
+    (v * m + 1e-9).floor() / m
+}
+
+/// A re-anchored deposit (2.16.0): the suggestion `sg`, sized by pass 2 on the new range,
+/// takes mint_math's exact amounts at the pool's tick and sqrt price (at most the sized
+/// amounts, so never more than the funds), is labelled a new position and links to the
+/// app's new-position page. Pure.
+fn bb_reanchor_deposit(sg: &mut LpSuggestion, old: &RawPosition, new: &RawPosition, plan: &BbReanchorPlan, raw: &RawOnChainData) -> BelowBottomReanchor {
+    let nock_usd = raw.spot_price_nock_usd;
+    let eth_usd = raw.live_eth_price_usd;
+    let add = sg.add_usd.parse::<f64>().unwrap_or(0.0);
+    let usdc0 = is_usdc_token(&new.token0);
+    let (usdc_dec, nock_dec) = if usdc0 { (new.token0.decimals, new.token1.decimals) } else { (new.token1.decimals, new.token0.decimals) };
+    let mut out = BelowBottomReanchor {
+        lower_multiple: format!("{:.6}", plan.lower_multiple),
+        upper_multiple: format!("{:.6}", plan.upper_multiple),
+        tick_lower: plan.tick_lower,
+        tick_upper: plan.tick_upper,
+        tick_spacing: plan.tick_spacing,
+        lower_usd: format!("{:.8}", plan.lower_usd),
+        upper_usd: format!("{:.8}", plan.upper_usd),
+        room_below_pct: format!("{:.1}", pool_usd_per_nock(new).map(|s| ((1.0 - plan.lower_usd / s) * 100.0).max(0.0)).unwrap_or(0.0)),
+        ..Default::default()
+    };
+    let exact = amounts_per_usd(new, nock_usd, eth_usd).and_then(|(per0, per1)| {
+        let max0 = big_from_f64((per0 * add * 10f64.powi(new.token0.decimals)).floor())?;
+        let max1 = big_from_f64((per1 * add * 10f64.powi(new.token1.decimals)).floor())?;
+        exact_mint(new.tick, &big_from_u256(new.sqrt_price_x96), new.tick_lower, new.tick_upper, &max0, &max1)
+    });
+    if let Some((l, a0, a1)) = exact {
+        let (usdc_raw, nock_raw) = if usdc0 { (a0, a1) } else { (a1, a0) };
+        let usdc = bb_floor_to(big_to_f64(&usdc_raw) / 10f64.powi(usdc_dec), 2);
+        let nock = bb_floor_to(big_to_f64(&nock_raw) / 10f64.powi(nock_dec), 0);
+        let value = usdc + nock * nock_usd;
+        let (amt_usdc, amt_nock) = (format!("{:.2}", usdc), format!("{:.0}", nock));
+        if usdc0 {
+            sg.amount0 = amt_usdc.clone();
+            sg.amount1 = amt_nock.clone();
+        } else {
+            sg.amount0 = amt_nock.clone();
+            sg.amount1 = amt_usdc.clone();
+        }
+        sg.add_usd = format!("{:.2}", value);
+        out.usdc = amt_usdc;
+        out.nock = amt_nock;
+        out.usdc_raw = usdc_raw.to_dec();
+        out.nock_raw = nock_raw.to_dec();
+        out.liquidity_raw = l.to_dec();
+        out.usdc_share_pct = (value > 0.0).then(|| format!("{:.1}", usdc / value * 100.0));
+    } else {
+        // No exact mint at these amounts: the sized amounts stand, and the block says so.
+        out.usdc = if usdc0 { sg.amount0.clone() } else { sg.amount1.clone() };
+        out.nock = if usdc0 { sg.amount1.clone() } else { sg.amount0.clone() };
+        out.url_note = Some("mint_math found no liquidity at the sized amounts; the amounts are the float sizing".to_string());
+    }
+    out.add_usd = sg.add_usd.clone();
+    out.limited_by = sg.limited_by.clone();
+    let base = position_label(old);
+    let base = base.strip_suffix(&format!(" #{}", old.nft_id)).unwrap_or(&base).to_string();
+    sg.label = format!("new {base} position, ticks {} to {} (re-anchored from #{})", plan.tick_lower, plan.tick_upper, old.nft_id);
+    sg.nft_id = 0;
+    sg.new_position = true;
+    let mut snap = build_position_snapshots(std::slice::from_ref(new), nock_usd, eth_usd);
+    apply_position_facts(&mut snap, &raw.position_facts);
+    match snap.first().map(|pos| new_position_url(pos, plan.tick_lower, plan.tick_upper, None)) {
+        Some(Ok((url, _))) => {
+            sg.url = url.clone();
+            out.url = Some(url);
+        }
+        Some(Err(e)) => {
+            sg.url = String::new();
+            out.url_note = Some(format!("no new-position link: {e}"));
+        }
+        None => sg.url = String::new(),
+    }
+    out
+}
+
+fn bb_pct(v: f64) -> String {
+    format!("{:.1}%", v)
+}
+
+/// The double's per-range rows (2.16.0). Pure.
+fn bb_room_rows(
+    raw: &RawOnChainData,
+    candidates: &[BbRoomCandidate],
+    reanchors: &BTreeMap<String, BelowBottomReanchor>,
+    sgs: &[LpSuggestion],
+    applied: bool,
+    ladder_bottom: f64,
+    min_room: Option<f64>,
+) -> Vec<BelowBottomRoom> {
+    let mut out = Vec::new();
+    for c in candidates {
+        let Some(p) = raw.positions.iter().find(|q| q.position_id == c.position_id) else { continue };
+        let r = &c.room;
+        let label = position_label(p);
+        let share = r.usdc_share_pct.map(|v| format!("{:.1}", v));
+        let mut row = BelowBottomRoom {
+            position_id: p.position_id.clone(),
+            nft_id: p.nft_id,
+            label: label.clone(),
+            range_lower_usd: format!("{:.8}", r.lower_usd),
+            range_upper_usd: format!("{:.8}", r.upper_usd),
+            spot_usd: format!("{:.6}", r.spot),
+            in_range: r.in_range,
+            room_below_pct: format!("{:.1}", r.room_pct),
+            usdc_share_pct: share.clone(),
+            ..Default::default()
+        };
+        let head = if r.in_range {
+            format!(
+                "{label}: range ${:.8} to ${:.8}; at ${:.6} it has {} room below spot (1 − bottom/spot) and a deposit at spot is {} USDC.",
+                r.lower_usd,
+                r.upper_usd,
+                r.spot,
+                bb_pct(r.room_pct),
+                share.as_deref().map(|v| format!("{v}%")).unwrap_or_else(|| "an unpriced share of".to_string())
+            )
+        } else if r.spot < r.lower_usd {
+            format!(
+                "{label}: range ${:.8} to ${:.8}; ${:.6} is below its bottom, so it is out of range, holds only NOCK and has no room below spot (0.0%).",
+                r.lower_usd, r.upper_usd, r.spot
+            )
+        } else {
+            format!("{label}: range ${:.8} to ${:.8}; ${:.6} is above its top, so it is out of range and holds only USDC.", r.lower_usd, r.upper_usd, r.spot)
+        };
+        let in_sgs = sgs.iter().find(|s| s.position_id == p.position_id);
+        let setting = full_key("min_room_below_pct");
+        let (status, tail) = match (&c.plan, min_room) {
+            (None, None) => (
+                if in_sgs.is_some() { "kept" } else { "out_of_range" },
+                format!(
+                    " {setting} is not set, so no range is re-anchored{}.",
+                    if in_sgs.is_some() { "; the deposit goes into this position" } else { " and this one takes no deposit" }
+                ),
+            ),
+            (None, Some(m)) => (
+                if in_sgs.is_some() { "kept" } else { "out_of_range" },
+                format!(" That is at least the {}% {setting}: the deposit goes into this position.", multiple_text(m)),
+            ),
+            (Some(Err(e)), _) => (
+                "reanchor_unavailable",
+                format!(
+                    " It has less room than {setting}, and it cannot be re-anchored: {e}. {}",
+                    if in_sgs.is_some() { "The deposit goes into this position." } else { "It takes no deposit." }
+                ),
+            ),
+            (Some(Ok(_)), m) => {
+                let why = if r.in_range {
+                    format!("{} room below spot is less than the {}% {setting}", bb_pct(r.room_pct), multiple_text(m.unwrap_or(0.0)))
+                } else {
+                    format!("Out of range counts as no room, less than the {}% {setting}", multiple_text(m.unwrap_or(0.0)))
+                };
+                match (applied, reanchors.get(&p.position_id), in_sgs.filter(|s| s.new_position)) {
+                    (true, Some(ra), Some(sg)) => {
+                        row.reanchor = Some(ra.clone());
+                        let legs = format!("{} USDC + {} NOCK (${})", ra.usdc, ra.nock, ra.add_usd);
+                        (
+                            "reanchored",
+                            format!(
+                                " {why}, so the doubled deposit for it opens a new position instead: ticks {} to {} (tick spacing {}), ${} to ${}, which is {}× to {}× spot, the range's own edges over the ${:.6} ladder bottom, rounded outward to the tick spacing; {}% room below spot, {} USDC at spot. Deposit {legs}{}. It opens a new position (a new NFT); NockNock signs nothing and picks the new position up from the chain afterwards.{}",
+                                ra.tick_lower,
+                                ra.tick_upper,
+                                ra.tick_spacing,
+                                ra.lower_usd,
+                                ra.upper_usd,
+                                ra.lower_multiple,
+                                ra.upper_multiple,
+                                ladder_bottom,
+                                ra.room_below_pct,
+                                ra.usdc_share_pct.as_deref().map(|v| format!("{v}%")).unwrap_or_else(|| "an unpriced share".to_string()),
+                                sg.limited_by.as_deref().map(|l| format!(", limited: {l}")).unwrap_or_default(),
+                                ra.url_note.as_deref().map(|n| format!(" ({n}.)")).unwrap_or_default()
+                            ),
+                        )
+                    }
+                    (true, _, _) => ("reanchor_unavailable", format!(" {why}, and the re-anchored range takes no deposit from the funds this cycle.")),
+                    (false, _, _) => (
+                        "usual_kept",
+                        format!(
+                            " {why}; the re-anchor applies to the doubled deposits, and the usual suggestion stands{}.",
+                            if in_sgs.is_some() { ", into this position" } else { ", without this range" }
+                        ),
+                    ),
+                }
+            }
+        };
+        row.status = status.to_string();
+        row.text = format!("{head}{tail}");
+        out.push(row);
+    }
+    out
 }
 
 /// The double's statement when the rebuild was not sized this cycle (#198). Pure.
@@ -459,8 +803,10 @@ fn pool_usd_per_nock(p: &RawPosition) -> Option<f64> {
     (v.is_finite() && v > 0.0).then_some(v)
 }
 
-/// Per suggestion: the USDC it needs at the bottom and at spot, same range, same NOCK. Pure.
-pub(crate) fn saved_usdc_ranges(raw: &RawOnChainData, suggestions: &[LpSuggestion], bottom: f64) -> Vec<BelowBottomSaved> {
+/// Per suggestion: the USDC it needs at the bottom and at spot, same range, same NOCK. A
+/// re-anchored deposit (2.16.0, `reanchored`: position_id -> the new ticks) is measured on
+/// the range it suggests, never on the tracked one. Pure.
+pub(crate) fn saved_usdc_ranges(raw: &RawOnChainData, suggestions: &[LpSuggestion], bottom: f64, reanchored: &BTreeMap<String, (i32, i32)>) -> Vec<BelowBottomSaved> {
     let mut out = Vec::new();
     for sg in suggestions {
         let nock = if sg.token1_symbol == "NOCK" { sg.amount1.parse::<f64>().unwrap_or(0.0) } else if sg.token0_symbol == "NOCK" { sg.amount0.parse::<f64>().unwrap_or(0.0) } else { 0.0 };
@@ -494,11 +840,30 @@ pub(crate) fn saved_usdc_ranges(raw: &RawOnChainData, suggestions: &[LpSuggestio
             continue;
         }
         row.method = "mint_math".to_string();
+        let moved;
+        let p = match reanchored.get(&sg.position_id) {
+            Some(&(lo, hi)) => {
+                row.method = "mint_math_reanchored".to_string();
+                moved = RawPosition { tick_lower: lo, tick_upper: hi, ..p.clone() };
+                &moved
+            }
+            None => p,
+        };
         let spot_sqrt = big_from_u256(p.sqrt_price_x96);
         let at_spot = usdc_for_nock_at(p, p.tick, &spot_sqrt, nock);
-        let at_bottom = pool_point_at_usd(p, bottom)
-            .ok_or_else(|| "the bottom is not a price".to_string())
-            .and_then(|(t, s)| usdc_for_nock_at(p, t, &s, nock));
+        let at_bottom = pool_point_at_usd(p, bottom).ok_or_else(|| "the bottom is not a price".to_string()).and_then(|(t, s)| {
+            usdc_for_nock_at(p, t, &s, nock).map_err(|e| {
+                let top = bb_usd_at_tick(p, p.tick_lower as f64).max(bb_usd_at_tick(p, p.tick_upper as f64));
+                if row.method == "mint_math_reanchored" && bottom > top {
+                    format!(
+                        "the re-anchored range tops out at ${:.8}, below the ${:.6} bottom: at the bottom's price it would hold only USDC and take no NOCK, so the same deposit has no USDC figure there and nothing saved is counted for it ({e})",
+                        top, bottom
+                    )
+                } else {
+                    e
+                }
+            })
+        });
         match (at_bottom, at_spot) {
             (Ok(b), Ok(s)) => {
                 row.usdc_at_bottom = Some(format!("{:.2}", b));
@@ -520,7 +885,14 @@ pub(crate) fn buy_from_double(bb: &mut BelowBottom, raw: &RawOnChainData, sugges
     }
     let Some(d) = bb.double.as_ref().filter(|d| d.status == "applied" || d.status == "usual_kept") else { return };
     let Some(bottom) = bb.bottom_usd.as_deref().and_then(|b| b.parse::<f64>().ok()) else { return };
-    let ranges = saved_usdc_ranges(raw, suggestions, bottom);
+    // The ranges the card suggests: a re-anchored deposit is measured on its new range.
+    let moved: BTreeMap<String, (i32, i32)> = d
+        .ranges
+        .iter()
+        .filter(|r| r.status == "reanchored")
+        .filter_map(|r| r.reanchor.as_ref().map(|a| (r.position_id.clone(), (a.tick_lower, a.tick_upper))))
+        .collect();
+    let ranges = saved_usdc_ranges(raw, suggestions, bottom, &moved);
     let saved: f64 = ranges.iter().filter_map(|r| r.saved_usdc.as_deref()).filter_map(|v| v.parse::<f64>().ok()).sum::<f64>().max(0.0);
     let at_b: f64 = ranges.iter().filter_map(|r| r.usdc_at_bottom.as_deref()).filter_map(|v| v.parse::<f64>().ok()).sum();
     let at_s: f64 = ranges.iter().filter_map(|r| r.usdc_at_spot.as_deref()).filter_map(|v| v.parse::<f64>().ok()).sum();
@@ -1155,6 +1527,9 @@ pub(crate) fn below_bottom_events(data: &SnapshotData) -> Vec<serde_json::Value>
             let mut text = a.text.clone();
             if let Some(d) = bb.double.as_ref().filter(|d| d.status == "applied" || d.status == "usual_kept") {
                 text.push_str(&format!(" LP tranches: {}", d.text));
+                for r in &d.ranges {
+                    text.push_str(&format!(" {}", r.text));
+                }
             } else if let Some(d) = bb.double.as_ref().filter(|d| !d.text.is_empty()) {
                 text.push_str(&format!(" LP tranches: {}", d.text));
             }

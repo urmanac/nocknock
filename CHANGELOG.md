@@ -211,6 +211,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     single-reading ETH wicks would have set it off.
   - Below the bottom every quiet tick is a full read of the chain.
 
+- **Below the ladder bottom: room below spot, and re-anchoring (a follow-up to #198).**
+  Operator decision, 2026-12-06: the doubled deposit into a concentrated USDC/NOCK range
+  states how much room the range has below spot, and a range with too little room is
+  re-anchored to a new position. The double sized deposits into the tracked ranges at
+  their fixed ticks: below $0.01 the live v4 #3163450 ($0.00550148 to $0.04105518) keeps
+  less room the further NOCK falls (38.9% at $0.009, 8.3% at $0.006) and takes less USDC
+  (29.1%, 6.4%), and below $0.0055 it was dropped and the whole double went to the Aero
+  full-range pool. Snapshot 2.16.0 (an addition within the unreleased version):
+  - **Always stated:** `below_bottom.double.ranges[]`, one entry per concentrated
+    USDC/NOCK range: its edges in USD, `room_below_pct` (1 − bottom/spot; 0 out of range
+    below its bottom), `usdc_share_pct` at spot, a status and a sentence. The card, the
+    top event and get_shot_advice carry it. The Aero full-range pool has no bottom and
+    no entry.
+  - **New setting `operator_profile.below_bottom.min_room_below_pct`, no default** (0 or
+    more and under 100). A new rule, `reanchor`, needs it and the double's settings;
+    unset, the suggestions are what they were and the rule names the missing key.
+  - **Re-anchoring:** with it set and a range's room under it (out of range counts as no
+    room), that range's doubled deposit opens a new position instead of going into the
+    old NFT. The new range keeps the tracked range's ratio to the ladder bottom: bottom =
+    spot × (range bottom / `ladder_bottom_usd`), top = spot × (range top /
+    `ladder_bottom_usd`), 0.550148× and 4.105518× spot for #3163450, as pool ticks snapped
+    outward to the pool's tick spacing. It is sized by the same pass with the same share,
+    the same funding limits and the same `limited_by` words, then given `mint_math`'s
+    exact amounts at the pool's tick and sqrt price. The suggestion is marked
+    `new_position`, its label names the new ticks and the old NFT, and its link is the
+    Uniswap v4 new-position page with the range filled in. NockNock signs nothing and
+    picks the new position up from the chain afterwards.
+  - **The buy:** the USDC saved is measured on the range the card suggests
+    (`mint_math_reanchored` for a re-anchored one). If its top is under the ladder bottom,
+    at the bottom's price it would hold only USDC: no figure is stated for it, and the
+    note says why.
+  - No RPC request is added.
+
 ### Changed
 
 - **Snapshot spec 2.16.0.** The exit preview and the bet field were built as 2.13.0 and

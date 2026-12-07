@@ -385,6 +385,15 @@ operator_profile:
   #   bottom_market_max_fade_pct     ETH within this far of its high since that low, and
   #   bottom_nock_max_above_low_pct  NOCK within this far above its low. 0 or more.
   # The signals are descriptive only: they never change an amount or the directive.
+  #   min_room_below_pct             re-anchor (needs the doubled tranches' settings too):
+  #                                  the least room below spot, in percent, a concentrated
+  #                                  USDC/NOCK range must keep for the doubled deposit to go
+  #                                  into it (room = 1 - range bottom / spot; a range out of
+  #                                  range below its bottom has none). Under it, that range's
+  #                                  doubled deposit opens a NEW position instead, at the
+  #                                  range's own edges over ladder_bottom_usd times spot,
+  #                                  snapped outward to the pool's tick spacing. Unset: no
+  #                                  range is re-anchored. 0 or more and under 100.
   # The operator's own values of 2026-12-06, shown as an example only:
   # below_bottom:
   #   rearm_hours_above: 24
@@ -396,6 +405,7 @@ operator_profile:
   #   bottom_market_min_rebound_pct: 5
   #   bottom_market_max_fade_pct: 3
   #   bottom_nock_max_above_low_pct: 10
+  #   min_room_below_pct:            # no value chosen yet (unset: nothing is re-anchored)
 
   # Target allocation weights in Portfolio Deviation Matrix (basis points, sum = 10000).
   # v2.0.0: Aerodrome tranche liquidated — the LP bucket is the aggregate across the
