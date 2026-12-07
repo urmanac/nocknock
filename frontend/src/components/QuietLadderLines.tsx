@@ -1,6 +1,6 @@
 /**
- * The quiet forms of two top-of-page cards (#169, operator 2026-11-21: the page "is swamped
- * by the 'call to action' that is no longer a call to action"):
+ * The quiet forms of two top-of-page cards (#169, operator decision 2026-11-21: the top of the
+ * page was swamped by cards that were no longer calls to action):
  *
  * - A ladder suggestion with nothing left to deposit (ladder_deployed) leaves the top of the
  *   page: one line, "Ladder: all 3 rungs deployed" (or, when not every rung is deployed,

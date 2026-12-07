@@ -3,8 +3,8 @@
  * range as a bar on a logarithmic USD-per-NOCK axis. The worker computes each bar's capital
  * and density (capital / ln(high/low)); this file only lays the bars out, so that on the log
  * axis each bar's AREA is its capital and overlapping ranges stack into the depth profile
- * (operator, 2026-11-21: "so that we can approximate the bottle shape and judge whether it
- * looks bottle-y").
+ * (operator decision, 2026-11-21: the chart exists to approximate the bottle shape and judge
+ * whether the ladder matches it).
  */
 
 export interface ProfileBar {

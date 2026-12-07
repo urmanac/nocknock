@@ -2,8 +2,8 @@
 
 *Written the day the project received its first outside pull request (#141). The operator
 asked for an audit so that an outside contribution, even a wanted one, cannot become a
-supply-chain attack: "this could still be an attack, even if the contribution is something
-we asked for." Tracking issue: #146.*
+supply-chain attack: a contribution can still be an attack even when it is something the
+project asked for. Tracking issue: #146.*
 
 ## What prompted it
 
@@ -51,9 +51,9 @@ unset GITHUB_TOKEN && gh api repos/urmanac/nocknock/actions/permissions/workflow
 
 ### Decided, not changed
 
-- **Required approving reviews on `main`: not at this stage.** Operator, 2026-11-17: "We
-  should require approvals but not at this stage, since there is only one maintainer and
-  only one person with merge access." An AI agent working in the repository does not count
+- **Required approving reviews on `main`: not at this stage.** Operator decision, 2026-11-17:
+  approvals should be required eventually, but not at this stage, since there is only one
+  maintainer and only one person with merge access. An AI agent working in the repository does not count
   as a reviewer. Revisit when there is a second person with merge access.
 
 ### Still open

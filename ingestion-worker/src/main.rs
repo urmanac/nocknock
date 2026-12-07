@@ -174,9 +174,8 @@ pub struct OperatorProfile {
     /// default. Unset = no shape.
     #[serde(default)]
     pub ladder_rungs: Option<Vec<LadderRungConfig>>,
-    /// The ladder's maintenance restraint (#169, operator 2026-11-21: "I know how to keep
-    /// it in my pants! But abstractly we need a 'keep it in your pants' model at some
-    /// level."). Every key has no default: a rule whose settings are not all set is off,
+    /// The ladder's maintenance restraint (#169, operator decision 2026-11-21: the software
+    /// needs an explicit restraint model of its own). Every key has no default: a rule whose settings are not all set is off,
     /// and the snapshot names the settings that turn it on. Unset = every rule off.
     #[serde(default)]
     pub ladder_maintenance: Option<LadderMaintenanceConfig>,
@@ -431,8 +430,8 @@ pub struct PositionConfig {
     /// points. Unset = equal split across every eligible position; 0 = never suggest.
     #[serde(default)]
     pub rebuild_weight_bps: Option<u32>,
-    /// Operator rule (2026-11-14): "we should not generally aim to fill positions that
-    /// are out of range". Set true to make an exception for this position.
+    /// Operator rule (2026-11-14): as a general rule, do not aim to fill positions that are
+    /// out of range. Set true to make an exception for this position.
     #[serde(default)]
     pub rebuild_when_out_of_range: bool,
     /// What the position is for (#167). Unset: classified by its pair, exactly as before
@@ -491,8 +490,8 @@ pub struct AccumulationPlanConfig {
     /// Never advise spending liquid USDC below `target_weights_bps.cash` (default true).
     #[serde(default = "default_true")]
     pub respect_cash_target: bool,
-    /// Protected cash reserve (operator order, 2026-11-14: "we have lots of cash, we
-    /// want to keep it"). The plan never advises a buy that would take the stable
+    /// Protected cash reserve (operator order, 2026-11-14: the operator holds plenty of cash
+    /// and wants to keep it). The plan never advises a buy that would take the stable
     /// balance (wallet USDC plus USDC inside NOCK-pair LP, #151; never ETH, which is gas,
     /// nor USDC inside a range with no NOCK leg) below this
     /// amount, at any price. It binds only while an accumulation_plan is configured;

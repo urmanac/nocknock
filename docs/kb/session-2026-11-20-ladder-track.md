@@ -24,8 +24,8 @@ Agent: Claude (Fable 5.2, then Opus 5.5 after the Fable limit). Release: v0.9.0.
   0.5 fill fraction, recovery 10%, then lowered to 5% the same day once the page showed
   that 10% could not fire on a 9.42%-wide deep rung.
 - UX: finished calls to action become quiet lines; ladder rows stay one line; the
-  deployed ranges are drawn on a log price axis with area proportional to capital, "so
-  that we can approximate the bottle shape and judge whether it looks bottle-y".
+  deployed ranges are drawn on a log price axis with area proportional to capital, so
+  the operator can approximate the bottle shape and judge whether the ladder matches it.
 - The gas-side ETH/USDC ranges are measured against the reserve shortfall, never steered;
   the operator pulls them when they judge the time is right.
 - Moved to v0.10.0: #170 (AERO and ETH ladders), wallet-signed deposit buttons, and the

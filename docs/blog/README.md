@@ -74,4 +74,4 @@ Every draft here carries it, so copying a file over by mistake publishes nothing
 
 | File | Topic | State |
 |---|---|---|
-| [2026-11-14-four-pillars-and-the-false-hold.md](2026-11-14-four-pillars-and-the-false-hold.md) | NockNock introduced; re-entry from cash; DCA and "why the hurry"; four pillars; the false HOLD and the verified code map; the mining reply | Draft, not reviewed by the operator |
+| [2026-11-14-four-pillars-and-the-false-hold.md](2026-11-14-four-pillars-and-the-false-hold.md) | NockNock introduced; re-entry from cash; DCA and no hurry; four pillars; the false HOLD and the verified code map; the mining reply | Draft, not reviewed by the operator |
