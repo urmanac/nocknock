@@ -67,7 +67,7 @@ source-order check that looked for the plan panel inside the cockpit's own funct
 
 Split out, not fixed here: the channel's `is_active` is always true and its `break_point` is
 always the last point's time, while the spec describes a breakout that freezes the channel.
-Whether to build that or remove the two fields is a decision, so it has its own issue.
+Whether to build that or remove the two fields is a decision, so it has its own issue (#200).
 
 Seen and not changed: the worker's record endpoint still accepts a hash on a complete plan
 (the fallback is documented; only the page stopped asking), and the "LP Positions / Range
