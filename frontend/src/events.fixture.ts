@@ -16,11 +16,49 @@ export const EVENTS_LIVE_UNSET: EventsFixture = {
   "derived_metrics": {
     "events": [
       {
+        "below_bottom_path": [
+          {
+            "mark": "ladder_bottom",
+            "position_id": null,
+            "price_usd": "0.01000000",
+            "stable_usdc": "949.92",
+            "vs_reserve_usdc": "-0.08"
+          },
+          {
+            "mark": "step",
+            "position_id": null,
+            "price_usd": "0.00900000",
+            "stable_usdc": "930.33",
+            "vs_reserve_usdc": "-19.67"
+          },
+          {
+            "mark": "step",
+            "position_id": null,
+            "price_usd": "0.00750000",
+            "stable_usdc": "898.80",
+            "vs_reserve_usdc": "-51.20"
+          },
+          {
+            "mark": "range_bottom",
+            "position_id": "uniswap-v4:base:3163450",
+            "price_usd": "0.00550148",
+            "stable_usdc": "851.36",
+            "vs_reserve_usdc": "-98.64"
+          },
+          {
+            "mark": "step",
+            "position_id": null,
+            "price_usd": "0.00500000",
+            "stable_usdc": "847.98",
+            "vs_reserve_usdc": "-102.02"
+          }
+        ],
         "card": "reserve",
         "deep_link": "#event-reserve-below",
         "id": "reserve_below",
         "kind": "reserve_below",
         "links": [],
+        "note": "At your $0.01000 ladder bottom the stable balance is $949.92 (wallet USDC $778.77 + $171.15 your NOCK ranges still hold there): $0.08 short of the reserve there already. Below it those ranges keep buying NOCK with that USDC: $19.67 short at $0.00900, $51.20 short at $0.00750, $98.64 short at $0.00550 (the bottom of #3163450: all NOCK under it), $102.02 short at $0.00500. Wallet USDC is spent by no range, so the most it can be short is $171.23.",
         "numbers": {
           "eth_covering_pct_above_now": "9.1",
           "eth_price_covering_shortfall_usd": "1830.74",
@@ -29,9 +67,13 @@ export const EVENTS_LIVE_UNSET: EventsFixture = {
           "eth_ranges_usdc": "99.09",
           "eth_ranges_weth": "0.2345",
           "eth_ranges_weth_at_covering": "0.1933",
+          "ladder_bottom_usd": "0.01000000",
           "ladder_usdc": "768.24",
+          "max_shortfall_usdc": "171.23",
           "nock_lp_usdc": "233.86",
+          "ranges_usdc_at_bottom": "171.15",
           "reserve_usdc": "950.00",
+          "stable_at_bottom_usdc": "949.92",
           "stable_headroom_usdc": "830.87",
           "stable_usdc": "1780.87",
           "wallet_shortfall_usdc": "171.23",
@@ -462,11 +504,49 @@ export const EVENTS_NEAR_MOVE: EventsFixture = {
   "derived_metrics": {
     "events": [
       {
+        "below_bottom_path": [
+          {
+            "mark": "ladder_bottom",
+            "position_id": null,
+            "price_usd": "0.01000000",
+            "stable_usdc": "949.92",
+            "vs_reserve_usdc": "-0.08"
+          },
+          {
+            "mark": "step",
+            "position_id": null,
+            "price_usd": "0.00900000",
+            "stable_usdc": "930.33",
+            "vs_reserve_usdc": "-19.67"
+          },
+          {
+            "mark": "step",
+            "position_id": null,
+            "price_usd": "0.00750000",
+            "stable_usdc": "898.80",
+            "vs_reserve_usdc": "-51.20"
+          },
+          {
+            "mark": "range_bottom",
+            "position_id": "uniswap-v4:base:3163450",
+            "price_usd": "0.00550148",
+            "stable_usdc": "851.36",
+            "vs_reserve_usdc": "-98.64"
+          },
+          {
+            "mark": "step",
+            "position_id": null,
+            "price_usd": "0.00500000",
+            "stable_usdc": "847.98",
+            "vs_reserve_usdc": "-102.02"
+          }
+        ],
         "card": "reserve",
         "deep_link": "#event-reserve-below",
         "id": "reserve_below",
         "kind": "reserve_below",
         "links": [],
+        "note": "At your $0.01000 ladder bottom the stable balance is $949.92 (wallet USDC $778.77 + $171.15 your NOCK ranges still hold there): $0.08 short of the reserve there already. Below it those ranges keep buying NOCK with that USDC: $19.67 short at $0.00900, $51.20 short at $0.00750, $98.64 short at $0.00550 (the bottom of #3163450: all NOCK under it), $102.02 short at $0.00500. Wallet USDC is spent by no range, so the most it can be short is $171.23.",
         "numbers": {
           "eth_covering_pct_above_now": "9.1",
           "eth_price_covering_shortfall_usd": "1830.74",
@@ -475,9 +555,13 @@ export const EVENTS_NEAR_MOVE: EventsFixture = {
           "eth_ranges_usdc": "99.09",
           "eth_ranges_weth": "0.2345",
           "eth_ranges_weth_at_covering": "0.1933",
+          "ladder_bottom_usd": "0.01000000",
           "ladder_usdc": "768.24",
+          "max_shortfall_usdc": "171.23",
           "nock_lp_usdc": "233.86",
+          "ranges_usdc_at_bottom": "171.15",
           "reserve_usdc": "950.00",
+          "stable_at_bottom_usdc": "949.92",
           "stable_headroom_usdc": "830.87",
           "stable_usdc": "1780.87",
           "wallet_shortfall_usdc": "171.23",
@@ -1065,12 +1149,52 @@ export const EVENTS_DEEP_CONVERTED: EventsFixture = {
   "derived_metrics": {
     "events": [
       {
+        "below_bottom_path": [
+          {
+            "mark": "ladder_bottom",
+            "position_id": null,
+            "price_usd": "0.01000000",
+            "stable_usdc": "949.92",
+            "vs_reserve_usdc": "-0.08"
+          },
+          {
+            "mark": "step",
+            "position_id": null,
+            "price_usd": "0.00900000",
+            "stable_usdc": "930.33",
+            "vs_reserve_usdc": "-19.67"
+          },
+          {
+            "mark": "step",
+            "position_id": null,
+            "price_usd": "0.00750000",
+            "stable_usdc": "898.80",
+            "vs_reserve_usdc": "-51.20"
+          },
+          {
+            "mark": "range_bottom",
+            "position_id": "uniswap-v4:base:3163450",
+            "price_usd": "0.00550148",
+            "stable_usdc": "851.36",
+            "vs_reserve_usdc": "-98.64"
+          },
+          {
+            "mark": "step",
+            "position_id": null,
+            "price_usd": "0.00500000",
+            "stable_usdc": "847.98",
+            "vs_reserve_usdc": "-102.02"
+          }
+        ],
         "card": "reserve",
         "deep_link": "#event-reserve-below",
         "id": "reserve_below",
         "kind": "reserve_below",
         "links": [],
+        "note": "At your $0.01000 ladder bottom the stable balance is $949.92 (wallet USDC $778.77 + $171.15 your NOCK ranges still hold there): $0.08 short of the reserve there already. Below it those ranges keep buying NOCK with that USDC: $19.67 short at $0.00900, $51.20 short at $0.00750, $98.64 short at $0.00550 (the bottom of #3163450: all NOCK under it), $102.02 short at $0.00500. Wallet USDC is spent by no range, so the most it can be short is $171.23. Above $0.01353, cap #3244699 is all USDC, $27.63; withdrawn there, wallet USDC would be $806.40, $143.60 short of $950.00.",
         "numbers": {
+          "cap_top_usd": "0.01353085",
+          "cap_usdc_at_top": "27.63",
           "eth_covering_pct_above_now": "9.1",
           "eth_price_covering_shortfall_usd": "1830.74",
           "eth_price_usd": "1677.54",
@@ -1078,13 +1202,18 @@ export const EVENTS_DEEP_CONVERTED: EventsFixture = {
           "eth_ranges_usdc": "99.09",
           "eth_ranges_weth": "0.2345",
           "eth_ranges_weth_at_covering": "0.1933",
+          "ladder_bottom_usd": "0.01000000",
           "ladder_usdc": "768.24",
+          "max_shortfall_usdc": "171.23",
           "nock_lp_usdc": "233.86",
+          "ranges_usdc_at_bottom": "171.15",
           "reserve_usdc": "950.00",
+          "stable_at_bottom_usdc": "949.92",
           "stable_headroom_usdc": "830.87",
           "stable_usdc": "1780.87",
           "wallet_shortfall_usdc": "171.23",
           "wallet_usdc": "778.77",
+          "wallet_usdc_if_cap_withdrawn_at_top": "806.40",
           "wallet_usdc_if_eth_ranges_withdrawn": "877.85"
         },
         "since": "2026-11-21T16:10:35.795544312+00:00",

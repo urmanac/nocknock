@@ -33,6 +33,25 @@ describe('the top of the page (#169)', () => {
     expect(html).not.toContain('CAP SOLD ITS NOCK');
   });
 
+  it('the reserve entry carries its note under the text, on the dashboard and the phone (#204)', () => {
+    const html = renderToStaticMarkup(<TopOfPageEvents data={EVENTS_LIVE_UNSET} syncStatus="fresh" />);
+    expect(html).toContain('WALLET USDC BELOW THE STANDING RESERVE');
+    expect(html).toContain('data-testid="event-note"');
+    expect(html.indexOf('Wallet USDC $778.77 is $171.23 below')).toBeLessThan(html.indexOf('data-testid="event-note"'));
+    expect(html).toContain('At your $0.01000 ladder bottom the stable balance is $949.92');
+    expect(html).toContain('$98.64 short at $0.00550 (the bottom of #3163450: all NOCK under it)');
+    // The cap had sold its NOCK here, so no cap line: nothing to hand back on a rise.
+    expect(html).not.toContain('cap #3244699 is all USDC');
+    // Still the red breach: the note softens nothing.
+    expect(html).toContain('border:1px solid #dc2626');
+    const lite = renderToStaticMarkup(<TopOfPageLiteEvents data={EVENTS_LIVE_UNSET} syncStatus="fresh" />);
+    expect(lite).toContain('data-testid="event-note"');
+    expect(lite).toContain('the most it can be short is $171.23');
+    // An entry without a note renders no note.
+    const near = renderToStaticMarkup(<TopOfPageEvents data={{ derived_metrics: { events: EVENTS_NEAR_MOVE.derived_metrics.events!.filter((e) => e.id !== 'reserve_below') } }} syncStatus="fresh" />);
+    expect(near).not.toContain('event-note');
+  });
+
   it('a stale snapshot says so above the entries', () => {
     const html = renderToStaticMarkup(<TopOfPageEvents data={EVENTS_DEEP_CONVERTED} syncStatus="stale" />);
     expect(html).toContain('LADDER: DEEP RUNG FULLY CONVERTED');

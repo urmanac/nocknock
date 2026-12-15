@@ -40,6 +40,12 @@ describe('calls to action as events (#169)', () => {
     expect(top[0].numbers.eth_ranges_usdc).toBe('99.09');
     expect(top[0].numbers.eth_ranges_weth_at_covering).toBe('0.1933');
     expect(tierTone(top[0])).toBe('alarm');
+    // The note beside it (#204): the path under the ladder bottom, down from the bottom.
+    expect(top[0].note).toMatch(/^At your \$0\.01000 ladder bottom the stable balance is \$949\.92/);
+    const path = top[0].below_bottom_path!;
+    expect(path.map((p) => p.mark)).toEqual(['ladder_bottom', 'step', 'step', 'range_bottom', 'step']);
+    expect(path[3].position_id).toBe('uniswap-v4:base:3163450');
+    expect(top[0].numbers.max_shortfall_usdc).toBe('171.23');
     // The quiet ones are all there: the directive, the cap, the fees, the rewards, the floor price.
     const quiet = events!.filter((e) => e.tier === 'quiet').map((e) => e.kind);
     // A deployed ladder and found positions with nothing to decide are quiet lines (#169).

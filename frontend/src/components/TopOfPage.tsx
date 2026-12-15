@@ -33,6 +33,11 @@ function EventBody({ e, compact }: { e: SnapshotEvent; compact?: boolean }) {
         <span style={small}>{sinceText(e.since)}</span>
       </div>
       {e.text ? <div style={{ color: TEXT, marginTop: 4, overflowWrap: 'anywhere' }}>{e.text}</div> : null}
+      {e.note ? (
+        <div data-testid="event-note" style={{ ...small, marginTop: 6, paddingLeft: 8, borderLeft: '2px solid #30363d', overflowWrap: 'anywhere' }}>
+          {e.note}
+        </div>
+      ) : null}
       {e.would_sign ? (
         <div style={{ ...small, marginTop: 4 }}>
           <strong style={{ color: TEXT }}>Would sign:</strong> {e.would_sign}

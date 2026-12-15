@@ -33,6 +33,21 @@ export interface SnapshotEvent {
   /** The one line a cycle pushes for this event, when it is pushed (the bet field's
    *  crossing, #196); the push itself is decided by the worker. */
   push?: string | null;
+  /** A softer line beside the event (#204, the reserve below the ladder bottom): context
+   *  the worker measured, never a second call to action. */
+  note?: string | null;
+  /** The stable balance at prices under the ladder bottom (#204), on the reserve event. */
+  below_bottom_path?: ReservePathPoint[] | null;
+}
+
+/** One price under the ladder bottom: wallet USDC plus what the NOCK ranges still hold. */
+export interface ReservePathPoint {
+  price_usd: string;
+  stable_usdc: string;
+  vs_reserve_usdc: string;
+  /** ladder_bottom | step (a display constant) | range_bottom (where a range is all NOCK). */
+  mark: 'ladder_bottom' | 'step' | 'range_bottom';
+  position_id: string | null;
 }
 
 export interface MaintenanceGate {
