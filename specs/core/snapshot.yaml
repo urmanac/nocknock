@@ -20,6 +20,7 @@ info:
     and the note says so), ranges_usdc_at_bottom, and with a cap cap_top_usd,
     cap_usdc_at_top, wallet_usdc_if_cap_withdrawn_at_top. A measurement: it never changes
     a tier, the directive, a push or an amount; events stay out of the state hash; no RPC.
+    2.16.1 (#193, below) was merged but not released: v0.12.0 ships both as 2.17.0.
 
     2.16.1 (dashboard defects of 2026-12-06, issue #193), one change to an event's id:
     - DerivedMetrics.events[]: the closed positions are ONE quiet entry, id
