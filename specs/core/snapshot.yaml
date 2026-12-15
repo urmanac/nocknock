@@ -1,9 +1,26 @@
 openapi: 3.0.3
 info:
   title: NockNock Snapshot Data Model
-  version: 2.16.1
+  version: 2.17.0
   description: |
     Canonical schemas for portfolio snapshots, derived metrics, and API envelopes. Single source of truth for backend ↔ frontend contract.
+
+    2.17.0 (the reserve below the ladder bottom, issue #204), additive. The reserve event
+    (reserve_below, top) carries `note` and `below_bottom_path` when
+    operator_profile.ladder_bottom_usd is set and NOCK is above it; its tier, title and
+    text do not change. `note` says whether the reserve holds at the ladder bottom (wallet
+    USDC plus the USDC the NOCK ranges still hold there), the shortfall at prices under
+    it, and its limit (the reserve less wallet USDC: no range spends wallet USDC). With a
+    tracked cap holding NOCK it adds what the cap is in USDC above its top and the wallet
+    USDC that would leave. The prices are the bottom, 90%, 75% and 50% of it (display
+    constants, not settings) and each concentrated range's price under it where it holds
+    no USDC. Each pool moves by the same ratio from its own price, the model of the
+    ladder's reserve gate and simulator. New `numbers`: ladder_bottom_usd,
+    max_shortfall_usdc, stable_at_bottom_usdc (null when a range could not be rebuilt,
+    and the note says so), ranges_usdc_at_bottom, and with a cap cap_top_usd,
+    cap_usdc_at_top, wallet_usdc_if_cap_withdrawn_at_top. A measurement: it never changes
+    a tier, the directive, a push or an amount; events stay out of the state hash; no RPC.
+    2.16.1 (#193, below) was merged but not released: v0.12.0 ships both as 2.17.0.
 
     2.16.1 (dashboard defects of 2026-12-06, issue #193), one change to an event's id:
     - DerivedMetrics.events[]: the closed positions are ONE quiet entry, id
@@ -1928,6 +1945,23 @@ components:
         source:
           type: string
           description: Where in the snapshot the entry comes from.
+        note:
+          type: string
+          nullable: true
+          description: A softer line shown beside the entry (2.17.0, #204; the reserve event only). Context the worker measured, never a second call to action. Absent or null when there is none.
+        below_bottom_path:
+          type: array
+          nullable: true
+          description: The reserve event's stable balance at prices under the ladder bottom (2.17.0, #204), from the bottom down. Null when `note` is.
+          items:
+            type: object
+            required: [price_usd, stable_usdc, vs_reserve_usdc, mark, position_id]
+            properties:
+              price_usd: {type: string, description: 'USD per NOCK, {:.8}.'}
+              stable_usdc: {type: string, description: Wallet USDC plus the USDC every NOCK range holds at that price.}
+              vs_reserve_usdc: {type: string, description: stable_usdc less the reserve; negative is short.}
+              mark: {type: string, enum: [ladder_bottom, step, range_bottom], description: 'step: a display constant; range_bottom: a concentrated range holds no USDC under this price.'}
+              position_id: {type: string, nullable: true, description: The range of a range_bottom; null otherwise.}
     FloorCrossing:
       type: object
       description: Where one level is crossed (2.9.0, issue #165).

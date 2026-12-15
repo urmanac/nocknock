@@ -41,6 +41,10 @@ pub fn events_lines(data: &Value, health: Option<&str>) -> String {
                 st(e, "/text").unwrap_or(""),
                 st(e, "/since").unwrap_or("?")
             ));
+            // The softer line beside it (#204): context, not a second call to action.
+            if let Some(n) = st(e, "/note") {
+                out.push_str(&format!("    Note: {n}\n"));
+            }
             if let Some(w) = st(e, "/would_sign") {
                 out.push_str(&format!("    Would sign: {w}\n"));
             }

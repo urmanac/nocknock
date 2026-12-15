@@ -7,6 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **A note beside the reserve alert: what happens below the ladder bottom (#204, snapshot
+  spec 2.17.0).** "WALLET USDC BELOW THE STANDING RESERVE" stays at the top of the page,
+  red, as the operator's rule of 2026-11-21 sets. Under its text a softer line now says:
+  - whether the reserve holds at the ladder bottom: wallet USDC plus the USDC the NOCK
+    ranges still hold there (the ladder's reserve gate sizes it to hold exactly);
+  - the shortfall below the bottom, by price: at 90%, 75% and 50% of the bottom (display
+    constants) and where each concentrated range runs out of USDC, e.g. on 2026-12-15
+    $30.70 short at $0.00900, $80.20 at $0.00750 and $154.63 at $0.00550, the bottom of
+    #3163450;
+  - its limit: the reserve less wallet USDC ($278.58 that day), because no range spends
+    wallet USDC;
+  - with a tracked cap holding NOCK, what the cap is in USDC above its top and the wallet
+    USDC that would leave if withdrawn there ($234.51 and $905.93 that day).
+
+  The stable balance at each price uses the model of the ladder's reserve gate and the
+  simulator (every pool moves by the same ratio from its own price); the tests check it
+  against the simulator's grid on the same stored snapshot. A measurement only: the
+  event's tier, title and text, the directive, a push and every amount are unchanged; no
+  RPC; events stay out of the state hash. The MCP prints it as `Note:` under the
+  top-of-page line (both transports); the dashboard and the phone cockpit show it under
+  the alert's text. New event fields `note` and `below_bottom_path`, and new `numbers`
+  keys, in `specs/core/snapshot.yaml`. The #193 fixes below moved the spec to 2.16.1, which
+  was not released: both ship as 2.17.0.
+
 ### Fixed
 
 Issue #193: four dashboard defects found on 2026-12-06. Each is reproduced on the snapshot
