@@ -142,6 +142,11 @@ export interface LadderSuggestion {
   fit?: { status: string; allowed_usdc?: string | null; needed_usdc?: string | null; shortfall_usdc?: string | null; rule?: string; text?: string | null } | null;
   /** A position found on-chain in the ladder's pool that matches no rung exactly. */
   found_note?: string | null;
+  /**
+   * An emptied ladder offered again (#187, 2.17.0): absent otherwise. The emptied rungs,
+   * the ones the cycle set aside, and one sentence; `carried` on the cycles after the first.
+   */
+  reoffer?: { emptied: string[]; rule?: string; text: string; set_aside: string[]; carried: boolean } | null;
   /** In a stored row: what was left out of it. */
   detail_note?: string | null;
 }
@@ -270,6 +275,11 @@ export function fitLine(s: LadderSuggestion): string | null {
 /** A position found on-chain in the ladder's pool, not counted until one tap, or null. */
 export function foundNote(s: LadderSuggestion): string | null {
   return s.found_note ?? null;
+}
+
+/** "Your previous ladder is empty (#…): …", the worker's sentence, or null (#187). */
+export function reofferNote(s: LadderSuggestion): string | null {
+  return s.reoffer?.text ?? null;
 }
 
 /** "After these deposits your wallet holds about $779 USDC; …", or null. */
