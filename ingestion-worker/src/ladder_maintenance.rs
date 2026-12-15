@@ -1041,14 +1041,49 @@ fn deep_rung(
         return ("fully_converted", text, gates, pull, event, false);
     }
     let failing: Vec<String> = gates.iter().filter(|g| g["passes"].as_bool() != Some(true)).filter_map(|g| g["text"].as_str().map(str::to_string)).collect();
-    let text = format!("{held}{gap} It is in range, buying as the price falls. No pull is stated: {}.", failing.join("; "));
+    let depth = deep_depth_note(low, rec, top, bottom).map(|n| format!(" {n}")).unwrap_or_default();
+    let text = format!("{held}{gap} It is in range, buying as the price falls. No pull is stated: {}.{depth}", failing.join("; "));
     ("holding", text, gates, pull, Value::Null, false)
 }
 
-/// The deep pull cannot fire for this rung when the recovery point, measured from the
-/// lowest price seen (or from its bottom, before it held NOCK), is at or above its top: the
-/// rung has sold all the NOCK it bought back before the pull would be stated. NockNock picks
-/// no other number; the text says what width a recovery would need to stay under. Pure.
+/// The "not yet" of a deep pull (#207): the recovery fits inside the rung (it is under the
+/// rung's width), but measured from the lowest price seen so far it lands at or above the
+/// top, so the price has to make a lower low first. States how low (the top divided by one
+/// plus the recovery) and how much of the rung's USDC is converted there, on the rung's own
+/// curve (the USDC held goes with √price from the bottom). A line in the rung's text, never
+/// an event and never a gate. None when the recovery point is under the top already, when
+/// the recovery is at least the width (`deep_cannot_fire` says that), or a price is unknown.
+pub(crate) fn deep_depth_note(low: Option<f64>, rec: f64, top: Option<f64>, bottom: Option<f64>) -> Option<String> {
+    let (low, top, bottom) = (low?, top?, bottom?);
+    if !(low > 0.0 && bottom > 0.0 && top > bottom && rec > 0.0) {
+        return None;
+    }
+    let trigger = low * (1.0 + rec / 100.0);
+    let need = top / (1.0 + rec / 100.0);
+    if trigger < top || need <= bottom {
+        return None;
+    }
+    let converted = (top.sqrt() - need.sqrt()) / (top.sqrt() - bottom.sqrt()) * 100.0;
+    Some(format!(
+        "A {}% recovery from the lowest price seen (${}) would land at ${}, at or above its top ${}, after it has sold back all the NOCK it bought: a pull can be stated only after a low at or under ${}, about {:.0}% of its USDC converted.",
+        num_plain(rec),
+        price4(low),
+        price4(trigger),
+        price4(top),
+        price4(need),
+        converted
+    ))
+}
+
+/// The deep pull cannot fire for this rung when the setting is at least the rung's width: a
+/// recovery measured from its bottom lands at or above its top, so a pull needs a low under
+/// the bottom (`top / (1 + recovery)`) and, until the price makes one, any rebound sells all
+/// the NOCK the rung bought back before the pull would be stated. It is a property of the
+/// setting and the rung, never of a dip that has not gone deep enough yet (#207): with a
+/// recovery under the width that is a "not yet", said by `deep_depth_note` in the rung's own
+/// text. Once the lowest price seen is at or under that low, the pull can fire and this says
+/// nothing. NockNock picks no other number; the text says what width a recovery would need to
+/// stay under, and the low that would let this setting fire. Pure.
 pub(crate) fn deep_cannot_fire(
     r: &LadderReading,
     cfg: Option<&LadderMaintenanceConfig>,
@@ -1063,16 +1098,21 @@ pub(crate) fn deep_cannot_fire(
     }
     let (top, bottom) = (top?, bottom?);
     let rec = val(cfg, "deep_pull_recovery_pct");
-    let ep_low = clock.episode.as_ref().and_then(|e| f(&e.low_price_usd));
-    let low = ep_low.unwrap_or(bottom);
+    let low = bottom;
     let trigger = low * (1.0 + rec / 100.0);
     if trigger < top {
         return None;
     }
+    // A low under the bottom deep enough already: the recovery point is inside the rung.
+    let ep_low = clock.episode.as_ref().and_then(|e| f(&e.low_price_usd));
+    if ep_low.is_some_and(|l| l * (1.0 + rec / 100.0) < top) {
+        return None;
+    }
+    let need = top / (1.0 + rec / 100.0);
     let width = (top / bottom - 1.0) * 100.0;
-    let from = if ep_low.is_some() { format!("the lowest price seen (${})", price4(low)) } else { format!("its bottom (${})", price4(low)) };
+    let from = format!("its bottom (${})", price4(low));
     let text = format!(
-        "{label}: the deep-rung pull cannot fire for this rung with your {LM_KEY}.deep_pull_recovery_pct of {}%. The rung is {:.2}% wide (its top ${} is {:.2}% above its bottom ${}), so a {}% recovery from {from} lands at ${}, at or above its top, and by then the rung has sold all the NOCK it bought back for USDC. A recovery below {:.2}% would let the pull be stated before that.",
+        "{label}: the deep-rung pull cannot fire for this rung with your {LM_KEY}.deep_pull_recovery_pct of {}%. The rung is {:.2}% wide (its top ${} is {:.2}% above its bottom ${}), so a {}% recovery from {from} lands at ${}, at or above its top, and by then the rung has sold all the NOCK it bought back for USDC. A recovery below {:.2}% would let the pull be stated before that. With {}%, only a low at or under ${} ({:.2}% under its bottom, the rung fully converted) would put the recovery point inside it.",
         num_plain(rec),
         width,
         price4(top),
@@ -1080,7 +1120,10 @@ pub(crate) fn deep_cannot_fire(
         price4(bottom),
         num_plain(rec),
         price4(trigger),
-        width
+        width,
+        num_plain(rec),
+        price4(need),
+        (1.0 - need / bottom) * 100.0
     );
     let event = json!({
         "kind": "ladder_rule_cannot_fire",
@@ -1093,6 +1136,7 @@ pub(crate) fn deep_cannot_fire(
             "rung_width_pct": format!("{:.2}", width),
             "low_usd": p8(low),
             "recovery_point_usd": p8(trigger),
+            "low_needed_usd": p8(need),
             "top_usd": p8(top),
             "bottom_usd": p8(bottom),
         },
