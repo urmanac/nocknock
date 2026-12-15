@@ -682,6 +682,7 @@
               "tracked_liquidity": "14125167068081104"
             }
           ],
+          "reoffer": null,
           "rest_note": "the near and deep shares divide this USDC, measured at each rung's top",
           "rest_rule": "frozen by the deep rung already deposited (the deposit order is not known for every rung, so the one implying the most): its $650.90 of USDC at its top is its share of $765.76, which the near and deep shares divide; it does not move with the price",
           "rest_usdc": "765.76",
@@ -1572,6 +1573,7 @@
               "tracked_liquidity": "0"
             }
           ],
+          "reoffer": null,
           "rest_note": "the near and deep shares divide this USDC, measured at each rung's top",
           "rest_rule": "what the reserve gate allows now, less the cap's USDC: no near or deep rung is deposited yet, so this follows the gate until one is",
           "rest_usdc": "765.76",
@@ -3101,6 +3103,7 @@
               "tracked_liquidity": "14125167068081104"
             }
           ],
+          "reoffer": null,
           "rest_note": "the near and deep shares divide this USDC, measured at each rung's top",
           "rest_rule": "frozen by the deep rung already deposited (the deposit order is not known for every rung, so the one implying the most): its $650.90 of USDC at its top is its share of $765.76, which the near and deep shares divide; it does not move with the price",
           "rest_usdc": "765.76",

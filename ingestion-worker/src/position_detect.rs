@@ -2017,6 +2017,56 @@ pub(crate) async fn untrack_position(store: &PositionStore, wallet: &str, config
     }))
 }
 
+/// The emptied rungs of a ladder offered again (#187, operator 2026-12-15: "set aside
+/// automatically"), set aside as UNTRACK does, by the cycle that offers the shape again.
+/// Only rows tracked from the chain, with role ladder, and only when this snapshot itself
+/// shows each one empty: its reading holds no liquidity (`state: empty`), or detection reads
+/// its NFT burned or gone from the wallet. A config.yaml rung is never touched. Returns the
+/// ids set aside; a database error is logged and sets nothing else aside. Never fails the
+/// cycle.
+pub(crate) async fn set_aside_emptied_rungs(store: &PositionStore, wallet: &str, data: &SnapshotData) -> Vec<String> {
+    let Some(emptied) = data.derived_metrics.ladder_suggestion.as_ref().and_then(|l| l.pointer("/reoffer/emptied")).and_then(|v| v.as_array()) else {
+        return Vec::new();
+    };
+    let emptied: Vec<&str> = emptied.iter().filter_map(|v| v.as_str()).collect();
+    if emptied.is_empty() {
+        return Vec::new();
+    }
+    let rows = match store.tracked(wallet).await {
+        Ok(rows) => rows,
+        Err(e) => {
+            tracing::warn!("Emptied ladder rungs not set aside: the tracked positions could not be read: {e}");
+            return Vec::new();
+        }
+    };
+    let detected = data.derived_metrics.position_detection.as_ref().and_then(|d| d.get("tracked")).and_then(|v| v.as_array()).cloned().unwrap_or_default();
+    let shows_empty = |id: &str| {
+        data.ladders.iter().any(|r| r.position_id == id && r.state == "empty")
+            || detected.iter().any(|r| r.get("position_id").and_then(|v| v.as_str()) == Some(id) && matches!(r.get("state").and_then(|v| v.as_str()), Some("closed" | "not_owned")))
+    };
+    let mut done = Vec::new();
+    for id in emptied {
+        let Some(row) = rows.iter().find(|r| r.position_key == id && r.role.as_deref() == Some(LADDER_ROLE)) else { continue };
+        if !shows_empty(id) {
+            tracing::warn!("Emptied ladder rung {id} not set aside: this snapshot does not show it empty");
+            continue;
+        }
+        let result = async {
+            store.delete_tracked(wallet, id).await?;
+            store.set_choice(wallet, &row.protocol, &row.network, row.nft_id, Some(CHOICE_DISMISSED)).await
+        }
+        .await;
+        match result {
+            Ok(_) => done.push(id.to_string()),
+            Err(e) => {
+                tracing::warn!("Emptied ladder rung {id} not set aside: {e}");
+                break;
+            }
+        }
+    }
+    done
+}
+
 /// NOT NOW / RESTORE: set a found position aside, or put it back on offer. Neither counts
 /// it or stops counting it: a tracked position is refused (untrack it instead).
 #[cfg(test)]

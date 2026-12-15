@@ -35,6 +35,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **An emptied ladder is offered again (#187, worker and dashboard; snapshot spec 2.17.0).**
+  Once every rung of a ladder was withdrawn, NockNock never offered it again: the emptied
+  rungs kept the plan frozen and blocked the cap, and ladder maintenance has no rule for an
+  empty rung ("Ladder: nothing is left to deposit (3 withdrawn)", from 2026-12-04 until the
+  operator untracked the four rows by hand on 2026-12-14). Now, when the ladder was laid
+  (every near and deep rung of the shape deposited; the cap is optional) and every tracked
+  rung is empty (withdrawn whole, burned or gone), the emptied rungs stand for nothing and
+  the whole shape is measured again at today's price, sized by the reserve gate, as on day
+  one. The operator's choices (2026-12-15): the re-offer is a **quiet** line, and stays quiet
+  until the shape is deposited in full; the emptied rows tracked from the chain are **set
+  aside automatically** by the cycle that first offers it, as UNTRACK does, each checked
+  empty in that snapshot (a config.yaml rung is never touched); the cap keeps today's
+  sizing. The card, both MCP transports and `ladder_suggestion.reoffer` say which rungs
+  were emptied and which were set aside. A ladder partly withdrawn stays as it is, and so
+  does one whose near or deep rung was never deposited (that rung is still offered). A
+  withdrawn rung no longer reads "re-laddering is #169's".
 - **"LADDER: DEEP PULL CANNOT FIRE" no longer appears when the price simply enters a deep
   rung (#207, worker; snapshot spec 2.17.0).** On 2026-12-15 at 20:48 UTC the price came
   down into deep rung #3356096 ($0.01002 to $0.01097, 9.42% wide) at $0.01083, and the

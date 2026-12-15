@@ -233,3 +233,28 @@ describe('LadderSuggestionCard with a configured shape (the bottle)', () => {
     expect(html).not.toMatch(/href=/);
   });
 });
+
+describe('an emptied ladder offered again (#187)', () => {
+  const REOFFER = {
+    emptied: ['uniswap-v4:base:9000001', 'uniswap-v4:base:9000002', 'uniswap-v4:base:9000003'],
+    text: 'Your previous ladder is empty (#9000001, #9000002, #9000003): every rung was withdrawn, so they no longer stand for your shape, and it is measured again at today’s price, sized by the reserve gate, as on day one.',
+    set_aside: [],
+    carried: false,
+  };
+  it('the ready card says so in one muted line under its headline, never an alarm', () => {
+    const html = renderToStaticMarkup(<LadderSuggestionCard suggestion={{ ...LADDER_BOTTLE, tier: 'quiet', reoffer: REOFFER }} syncStatus="fresh" />);
+    expect(count(html, 'data-testid="ladder-reoffer-note"')).toBe(1);
+    expect(html).toContain('Your previous ladder is empty (#9000001, #9000002, #9000003): every rung was withdrawn');
+    expect(html.indexOf('data-testid="ladder-reoffer-note"')).toBeGreaterThan(html.indexOf('data-testid="ladder-headline"'));
+    expect(html).not.toMatch(NO_INPUT);
+    expect(html).not.toMatch(ADVICE);
+    // The deposits are listed as on day one.
+    expect(count(html, 'data-testid="ladder-rung"')).toBe(3);
+  });
+  it('a card in one line states it too, and a first ladder has no such line', () => {
+    const line = renderToStaticMarkup(<LadderSuggestionCard suggestion={{ ...LADDER_BOTTLE_ALL_DEPLOYED, reoffer: { ...REOFFER, carried: true } }} syncStatus="fresh" />);
+    expect(count(line, 'data-testid="ladder-reoffer-note"')).toBe(1);
+    const first = renderToStaticMarkup(<LadderSuggestionCard suggestion={LADDER_BOTTLE} syncStatus="fresh" />);
+    expect(first).not.toContain('ladder-reoffer-note');
+  });
+});

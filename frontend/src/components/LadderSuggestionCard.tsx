@@ -37,6 +37,7 @@ import {
   walletAfterLine,
   fitLine,
   foundNote,
+  reofferNote,
 } from '../ladderSuggestion';
 
 const MUTED = '#8b949e';
@@ -165,10 +166,12 @@ function Body({
     const excluded = view.mode === 'line' && s.status === 'no_target_pool' ? excludedLines(s) : [];
     const rows = view.mode === 'line' ? shapeRowLines(s) : [];
     const found = view.mode === 'line' ? foundNote(s) : null;
+    const reoffer = view.mode === 'line' ? reofferNote(s) : null;
     return (
       <>
         <div data-testid="ladder-headline" style={{ fontSize: compact ? 14 : '0.95rem', fontWeight: 700, color: '#e6edf3' }}>{view.headline}</div>
         {missing ? <div style={{ color: TEXT }}>{missing}</div> : view.line ? <div style={{ color: MUTED }}>{view.line}</div> : null}
+        {reoffer && <div data-testid="ladder-reoffer-note" style={{ ...muted, marginTop: 4 }}>{reoffer}</div>}
         {excluded.length > 0 && (
           <ul data-testid="ladder-excluded" style={{ margin: '2px 0 0', paddingLeft: 18, ...muted }}>
             {excluded.map((e) => (
@@ -204,9 +207,12 @@ function Body({
   const wallet = walletAfterLine(s);
   const fit = fitLine(s);
   const found = foundNote(s);
+  const reoffer = reofferNote(s);
   return (
     <>
       <div data-testid="ladder-headline" style={{ fontSize: compact ? 15 : '1rem', fontWeight: 700, color: '#e6edf3' }}>{view.headline}</div>
+      {/* An emptied ladder offered again (#187): one muted line, never an alarm. */}
+      {reoffer && <div data-testid="ladder-reoffer-note" style={{ ...muted, margin: '2px 0 6px' }}>{reoffer}</div>}
       {s.picture && <LadderPicture picture={s.picture} width={compact ? 340 : 520} />}
       <ul data-testid="ladder-outcomes" style={{ margin: '4px 0 8px', paddingLeft: 18, color: TEXT }}>
         {s.outcomes.map((o) => (

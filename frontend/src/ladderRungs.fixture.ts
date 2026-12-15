@@ -3316,6 +3316,7 @@ export const THE_BOTTLE_CONFIGURED: LadderSimulation = {
           "tracked_liquidity": "0"
         }
       ],
+      "reoffer": null,
       "rest_note": "the near and deep shares divide this USDC, measured at each rung's top",
       "rest_rule": "what the reserve gate allows now, less the cap's USDC: no near or deep rung is deposited yet, so this follows the gate until one is",
       "rest_usdc": "765.76",

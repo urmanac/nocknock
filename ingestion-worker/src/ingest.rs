@@ -357,6 +357,18 @@ pub(crate) async fn run_ingestion_cycle(state: &Arc<AppState>) -> Result<()> {
     // directive strings were captured: it never changes the directive or a push. It reads
     // this cycle's position detection, attached above.
     attach_ladder_suggestion(&mut snapshot_data, &profile, Utc::now());
+    // An emptied ladder offered again (#187): kept quiet from cycle to cycle, and its emptied
+    // rungs tracked from the chain set aside by the cycle that first offers it, each checked
+    // empty in this snapshot. Never fails the cycle; a config.yaml rung is never touched.
+    {
+        let prev = state.latest_snapshot.lock().await;
+        carry_reoffer(prev.as_ref().and_then(|p| p.data.derived_metrics.ladder_suggestion.as_ref()), &mut snapshot_data);
+    }
+    let fresh_reoffer = snapshot_data.derived_metrics.ladder_suggestion.as_ref().and_then(|l| l.get("reoffer")).is_some_and(|r| r.get("carried") == Some(&serde_json::json!(false)));
+    if let (true, Some(wallet)) = (fresh_reoffer, state.config.tracked_wallets.first()) {
+        let set_aside = set_aside_emptied_rungs(&PositionStore::of(state), wallet, &snapshot_data).await;
+        record_set_aside(&mut snapshot_data, &set_aside);
+    }
     // The bet card (#181), on the assembled snapshot, like the ladder card: it never changes
     // the directive or a push. Left out of the state hash.
     attach_bet_suggestion(&mut snapshot_data, &profile, &bet_detection);

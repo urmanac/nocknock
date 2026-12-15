@@ -586,7 +586,7 @@ fn test_a_withdrawal_reads_withdrawn_and_never_shrinks_the_plan() {
     assert_eq!(st(&l, "/headline"), "Ladder: nothing is left to deposit (2 deployed, 1 partly withdrawn).");
     assert_eq!(
         st(row(&l, "near"), "/text"),
-        "Deposit 2 of 3 (near rung): partly withdrawn. 50% of the liquidity it was deposited with was withdrawn: about $57.43 of its $114.86 at its top; it is not offered again (re-laddering is #169's)."
+        "Deposit 2 of 3 (near rung): partly withdrawn. 50% of the liquidity it was deposited with was withdrawn: about $57.43 of its $114.86 at its top; it is not offered again by itself: the whole shape is offered again once every rung of the ladder is empty."
     );
     assert_eq!(st(row(&l, "deep"), "/status"), "deployed", "the deep rung holds what was planned: never 'over'");
     assert_eq!(st(row(&l, "cap"), "/status"), "deployed");
@@ -594,7 +594,7 @@ fn test_a_withdrawal_reads_withdrawn_and_never_shrinks_the_plan() {
     let env = with_deposits(moved(&[(CAP, c), (NEAR, 0), (DEEP, d)], 0.0), &[(9000002, c, 50), (9000003, n, 100), (9000001, d, 200)]);
     let l = card(&env);
     assert_eq!(st(&l, "/status"), "ladder_deployed");
-    assert_eq!(st(row(&l, "near"), "/text"), "Deposit 2 of 3 (near rung): withdrawn. It holds no liquidity now; it is not offered again (re-laddering is #169's).");
+    assert_eq!(st(row(&l, "near"), "/text"), "Deposit 2 of 3 (near rung): withdrawn. It holds no liquidity now; it is not offered again by itself: the whole shape is offered again once every rung of the ladder is empty.");
     assert_eq!(st(row(&l, "deep"), "/status"), "deployed");
     // The deep rung deposited first, filled, then pulled ("pull the reserve at the right
     // time"): withdrawn; no new deep deposit is offered, and the near rung keeps the plan
@@ -612,7 +612,7 @@ fn test_a_withdrawal_reads_withdrawn_and_never_shrinks_the_plan() {
         "tick_lower": 275400, "tick_upper": 276300, "state": "closed", "mint_block": 100,
     }] }));
     let l = card(&replanned(prepared(env)));
-    assert_eq!(st(row(&l, "deep"), "/text"), "Deposit 3 of 3 (deep rung): withdrawn. Its NFT is burned or no longer in the wallet; it is not offered again (re-laddering is #169's).");
+    assert_eq!(st(row(&l, "deep"), "/text"), "Deposit 3 of 3 (deep rung): withdrawn. Its NFT is burned or no longer in the wallet; it is not offered again by itself: the whole shape is offered again once every rung of the ladder is empty.");
     assert!(l["rungs"].as_array().unwrap().iter().all(|r| r["rung"] != "deep"));
 }
 
@@ -712,7 +712,7 @@ fn test_a_burned_or_sent_away_anchor_keeps_standing_for_its_deposit() {
         assert_listed(&l, &["near"]);
         assert_eq!(st(deposit(&l, "near"), "/usdc/to_enter"), st(deposit(&fresh_card, "near"), "/usdc/to_enter"), "{state}: frozen by what the deep rung was deposited with");
         assert_eq!(st(row(&l, "deep"), "/status"), "withdrawn");
-        assert_eq!(st(row(&l, "cap"), "/text"), "Deposit 1 of 3 (cap): not deposited: not offered after a rung was pulled; re-laddering is #169's.");
+        assert_eq!(st(row(&l, "cap"), "/text"), "Deposit 1 of 3 (cap): not deposited: not offered after a rung was pulled; the whole shape is offered again once every rung of the ladder is empty.");
         // The near and the cap deposited after it: done, never "over".
         let env = replanned(prepared(with_tracked_rows(
             moved(&[(CAP, c), (NEAR, n)], 0.0),
