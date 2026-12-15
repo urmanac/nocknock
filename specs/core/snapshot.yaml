@@ -21,6 +21,18 @@ info:
     cap_usdc_at_top, wallet_usdc_if_cap_withdrawn_at_top. A measurement: it never changes
     a tier, the directive, a push or an amount; events stay out of the state hash; no RPC.
     2.16.1 (#193, below) was merged but not released: v0.12.0 ships both as 2.17.0.
+    Also in 2.17.0 (issue #187), additive: an emptied ladder is offered again. When the
+    ladder was laid (every near and deep rung of operator_profile.ladder_rungs deposited;
+    the cap is optional) and every tracked ladder rung in the pool is empty (withdrawn
+    whole, or its NFT burned or gone), LadderShape.reoffer {emptied, rule} is set, the
+    emptied rungs stand for no rung, and the shape is drawn at the price now, sized by the
+    reserve gate. ladder_suggestion then carries `reoffer` {emptied, rule, text, set_aside,
+    carried} and `tier: quiet` (operator, 2026-12-15); the cycle that first offers it sets
+    the emptied rows tracked from the chain aside (as UNTRACK does), each checked empty in
+    that snapshot, and lists them in `set_aside`; a config.yaml rung is never touched.
+    Later cycles carry `reoffer` from the previous snapshot (`carried: true`), so the
+    re-offer stays quiet until the shape is deposited in full. `reoffer` is absent from
+    ladder_suggestion otherwise. A ladder partly withdrawn stays as it was.
     Also in 2.17.0 (issue #207): the deep pull's `ladder_rule_cannot_fire` event (and the
     rung's `rule_cannot_fire` status) is emitted only when deep_pull_recovery_pct is at
     least the rung's width (measured from its bottom) and the lowest price seen is not
@@ -1508,6 +1520,7 @@ components:
         tracked_note: { type: string, description: 'How each rung is measured (a liquidity on its own ticks), how tracked ladder rungs (role ladder) and positions found on-chain are matched to configured rungs, and how the plan is frozen' }
         tracked_usdc: { type: string }
         unmatched: { type: array, items: { type: object }, description: Tracked ladders that match no configured rung (no rung set, or no rung of that role left); they still count toward the total }
+        reoffer: { type: object, nullable: true, description: '2.17.0 (#187): null unless the ladder was laid (every near and deep rung deposited; the cap is optional) and every tracked rung in the pool is now empty (withdrawn whole, burned or gone). Then {emptied: [position_id], rule}: those rungs stand for no rung, the plan is not frozen by them, and the shape is drawn as on day one. A ladder partly withdrawn never has it.' }
         dust: { type: object, description: 'The amounts below which a rung counts as deployed (and above which over); display constants, not settings' }
         detail_note: { type: string, description: 'Present in a stored row: the grid and the full fee estimates are left out (kept in memory)' }
         pool: { type: object, description: 'position_id, label, tick_spacing, pool_price_usd, pool_tick' }

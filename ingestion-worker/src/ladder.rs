@@ -2936,6 +2936,38 @@ impl LadderCtx<'_> {
     }
 }
 
+/// Why an emptied ladder is offered again (#187).
+pub(crate) const LADDER_REOFFER_RULE: &str = "the ladder was laid (every near and deep rung of the shape deposited; the cap is optional) and every tracked ladder rung in this pool is empty (withdrawn whole, or its NFT burned or gone from the wallet), so they stand for no rung: the shape is offered again at the price now, sized by the reserve gate, as on day one. A ladder partly withdrawn is never offered again. Emptied rungs tracked from the chain are set aside by the cycle that sees this; a config.yaml rung stays in that file and is left out of the plan while it is empty.";
+
+/// The tracked ladder rungs in the pool when the ladder was laid and is now empty (#187):
+/// every near and deep rung of the shape has a tracked counterpart of its role (the cap is
+/// optional: the reserve may have left no room for it), and every tracked rung is empty,
+/// withdrawn whole (no liquidity read this cycle) or gone (burned, or no longer the
+/// wallet's). A ladder with a near or deep rung never deposited is not a dead end (that rung
+/// is still offered), so it stays as it is. Empty when any tracked rung holds liquidity, or
+/// when any configured ladder was not read this cycle (an unread rung is never assumed
+/// empty). Pure.
+fn emptied_ladder(ctx: &LadderCtx, tracked: &[TrackedRung], roles: &[String]) -> Vec<String> {
+    if tracked.is_empty() || tracked.iter().any(|t| !(t.gone || t.l_now <= 0.0)) {
+        return Vec::new();
+    }
+    let laid = roles.iter().filter(|r| r.as_str() != "cap").all(|role| {
+        let wanted = roles.iter().filter(|r| *r == role).count();
+        tracked.iter().filter(|t| t.rung.as_deref() == Some(role.as_str())).count() >= wanted
+    });
+    if !laid {
+        return Vec::new();
+    }
+    let raw = &ctx.book.raw;
+    let unread = raw.ladders.keys().any(|id| !raw.positions.iter().any(|p| &p.position_id == id) && !tracked.iter().any(|t| &t.position_id == id && t.gone));
+    if unread {
+        return Vec::new();
+    }
+    let mut ids: Vec<String> = tracked.iter().map(|t| t.position_id.clone()).collect();
+    ids.sort();
+    ids
+}
+
 /// `shape=configured`: the operator's ladder_rungs from the snapshot, planned against the
 /// tracked ladder rungs already deposited in the pool (review of the bottle, 2026-11-21):
 /// - every configured rung's target is a liquidity on its own ticks, so a deployed rung
@@ -3059,6 +3091,13 @@ fn simulate_shape(ctx: &LadderCtx, req: &LadderRequest, shape: &ShapeRequest, no
     let (r_gate, gate_usd, gate_rule) = ctx.gate(deepest);
     // Tracked rungs, matched by role, then ticks.
     let tracked = ctx.tracked_rungs();
+    // A ladder whose every rung is empty is offered again (#187, operator 2026-12-14): the
+    // emptied rungs stand for nothing, so the plan unfreezes and the shape is drawn at the
+    // price now, sized by the reserve gate, as on day one. A ladder partly withdrawn stays as
+    // it is. The cycle sets the emptied database rows aside (`set_aside_emptied_rungs`).
+    let roles: Vec<String> = plan.iter().map(|p| p.role.clone()).collect();
+    let emptied = emptied_ladder(ctx, &tracked, &roles);
+    let tracked = if emptied.is_empty() { tracked } else { Vec::new() };
     let mut owner: Vec<Option<usize>> = vec![None; tracked.len()];
     let mut unmatched: Vec<Value> = Vec::new();
     for (k, t) in tracked.iter().enumerate() {
@@ -3235,22 +3274,22 @@ fn simulate_shape(ctx: &LadderCtx, req: &LadderRequest, shape: &ShapeRequest, no
     // A tracked rung that holds less liquidity than it was deposited with was withdrawn
     // from, wholly or in part (the operator pulls a deep rung after it fills). It is
     // stated as such, never "done", never offered again, and it keeps standing for what
-    // it was deposited with, so the other rungs' targets do not shrink. Re-laddering is
-    // #169's.
+    // it was deposited with, so the other rungs' targets do not shrink. Once every rung
+    // is empty the whole shape is offered again (#187, `emptied_ladder`).
     let withdrawal = |p: &PlanRung| -> Option<(&'static str, Option<String>)> {
         if p.counterparts.is_empty() {
             return None;
         }
         if p.gone || p.now_v <= 1e-9 {
             let why = if p.gone { "its NFT is burned or no longer in the wallet" } else { "it holds no liquidity now" };
-            return Some(("withdrawn", Some(format!("{why}; it is not offered again (re-laddering is #169's)"))));
+            return Some(("withdrawn", Some(format!("{why}; it is not offered again by itself: the whole shape is offered again once every rung of the ladder is empty"))));
         }
         if p.now_v < p.deposited_v * (1.0 - LADDER_SHAPE_L_TOLERANCE) {
             let pct = (1.0 - p.now_v / p.deposited_v) * 100.0;
             return Some((
                 "partly_withdrawn",
                 Some(format!(
-                    "{}% of the liquidity it was deposited with was withdrawn: about ${} of its ${} at its top; it is not offered again (re-laddering is #169's)",
+                    "{}% of the liquidity it was deposited with was withdrawn: about ${} of its ${} at its top; it is not offered again by itself: the whole shape is offered again once every rung of the ladder is empty",
                     fx(pct, 0),
                     fx(p.deposited_v - p.now_v, 2),
                     fx(p.deposited_v, 2)
@@ -3389,11 +3428,11 @@ fn simulate_shape(ctx: &LadderCtx, req: &LadderRequest, shape: &ShapeRequest, no
     }
     // Once any rung of the shape was pulled (partly withdrawn or withdrawn), the cap is not
     // offered: the pulled rung's NOCK went back to the wallet and into the LP budget the
-    // cap is sized by, and re-laddering is #169's.
+    // cap is sized by; the whole shape is offered again once every rung is empty (#187).
     let pulled = plan.iter().any(|p| matches!(p.status, "withdrawn" | "partly_withdrawn"));
     for p in plan.iter_mut().filter(|p| p.role == "cap") {
         if pulled && p.counterparts.is_empty() && p.found.is_empty() && !p.passed {
-            (p.status, p.reason) = ("not_deposited", Some("not offered after a rung was pulled; re-laddering is #169's".to_string()));
+            (p.status, p.reason) = ("not_deposited", Some("not offered after a rung was pulled; the whole shape is offered again once every rung of the ladder is empty".to_string()));
             continue;
         }
         let held = !(p.counterparts.is_empty() && p.found.is_empty());
@@ -3600,6 +3639,7 @@ fn simulate_shape(ctx: &LadderCtx, req: &LadderRequest, shape: &ShapeRequest, no
         "tracked_note": LADDER_SHAPE_TRACKED_NOTE,
         "tracked_usdc": fx(counted.iter().filter(|(_, t)| !t.found).map(|(_, t)| t.usdc_now).sum::<f64>(), 2),
         "unmatched": unmatched,
+        "reoffer": if emptied.is_empty() { Value::Null } else { json!({ "emptied": emptied, "rule": LADDER_REOFFER_RULE }) },
         "dust": { "usdc": minimum, "liquidity_tolerance": LADDER_SHAPE_L_TOLERANCE, "note": LADDER_DISPLAY_NOTE },
         "plan": plan_json,
         "rungs": setting,
@@ -3791,6 +3831,7 @@ pub(crate) fn ladder_shape_block(data: &SnapshotData, at: DateTime<Utc>) -> Opti
         "tracked_note": sh["tracked_note"],
         "tracked_usdc": sh["tracked_usdc"],
         "unmatched": sh["unmatched"],
+        "reoffer": sh["reoffer"],
         "dust": sh["dust"],
         "rungs": rungs,
         "combined": if computed { json!({

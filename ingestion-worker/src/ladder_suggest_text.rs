@@ -85,6 +85,9 @@ pub fn ladder_suggestion_lines(data: &Value, health: Option<&str>) -> String {
         if let Some(t) = s(l, "/found_note") {
             out.push_str(&format!("  {t}\n"));
         }
+        if let Some(t) = s(l, "/reoffer/text") {
+            out.push_str(&format!("  {t}\n"));
+        }
         return out;
     }
     if !ladder_fresh(health) {
@@ -108,6 +111,10 @@ pub fn ladder_suggestion_lines(data: &Value, health: Option<&str>) -> String {
         out.push_str(&format!("  {t}\n"));
     }
     if let Some(t) = s(l, "/found_note") {
+        out.push_str(&format!("  {t}\n"));
+    }
+    // An emptied ladder offered again (#187).
+    if let Some(t) = s(l, "/reoffer/text") {
         out.push_str(&format!("  {t}\n"));
     }
     let limit = if s(l, "/gates/reserve/binding") == Some("wallet") { "wallet USDC binds" } else { "the reserve binds" };

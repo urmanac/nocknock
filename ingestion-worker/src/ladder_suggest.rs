@@ -1256,6 +1256,11 @@ fn shape_suggestion(env: &SnapshotEnvelope, bottom: std::result::Result<Option<f
         set(&mut out, "unavailable", format!("Your ladder shape ({LADDER_SHAPE_KEY}) was not worked out this cycle."));
         return out;
     };
+    // An emptied ladder offered again (#187): quiet, by the operator's choice (2026-12-15).
+    if let Some(r) = reoffer_block(&shape["reoffer"]) {
+        out["reoffer"] = r;
+        out["tier"] = json!("quiet");
+    }
     let shape_status = s(&shape, "/status").unwrap_or("unavailable");
     if !matches!(shape_status, "computed" | "deployed" | "price_at_or_below_bottom" | "no_room" | "held") {
         let why = s(&shape, "/reason").unwrap_or("no reason given");
@@ -1921,6 +1926,56 @@ fn shape_outcomes(legs: &[(String, Leg)], pool_price: f64, deepest: f64, usdc: f
 
 /// Fill `derived_metrics.ladder_suggestion` on an assembled snapshot (the cycle and the
 /// golden paths). Pure: the snapshot, the profile and the time it is stamped with.
+/// The suggestion's `reoffer` (#187) from the shape's: the emptied rungs, the rule and one
+/// sentence. None when the shape is not offered again. Pure.
+pub(crate) fn reoffer_block(shape_reoffer: &Value) -> Option<Value> {
+    let emptied: Vec<String> = shape_reoffer.get("emptied")?.as_array()?.iter().filter_map(|v| v.as_str().map(str::to_string)).collect();
+    if emptied.is_empty() {
+        return None;
+    }
+    let names: Vec<String> = emptied.iter().map(|id| format!("#{}", id.rsplit(':').next().unwrap_or(id))).collect();
+    Some(json!({
+        "emptied": emptied,
+        "rule": shape_reoffer.get("rule").cloned().unwrap_or(json!(LADDER_REOFFER_RULE)),
+        "text": format!(
+            "Your previous ladder is empty ({}): every rung was withdrawn, so they no longer stand for your shape, and it is measured again at today's price, sized by the reserve gate, as on day one.",
+            names.join(", ")
+        ),
+        "set_aside": [],
+        "carried": false,
+    }))
+}
+
+/// The rungs the cycle set aside (#187), on the suggestion's `reoffer`: listed, and named in
+/// its text. Pure.
+pub(crate) fn record_set_aside(data: &mut SnapshotData, set_aside: &[String]) {
+    let Some(r) = data.derived_metrics.ladder_suggestion.as_mut().and_then(|l| l.get_mut("reoffer")).filter(|r| !r.is_null()) else { return };
+    if !set_aside.is_empty() {
+        let names: Vec<String> = set_aside.iter().map(|id| format!("#{}", id.rsplit(':').next().unwrap_or(id))).collect();
+        r["text"] = json!(format!(
+            "{} The emptied rungs tracked from the chain are set aside ({}), as UNTRACK does; each can be tracked again under Found on-chain.",
+            r["text"].as_str().unwrap_or(""),
+            names.join(", ")
+        ));
+    }
+    r["set_aside"] = json!(set_aside);
+}
+
+/// Keeps a re-offer quiet after its emptied rungs are set aside (#187): the cycle after,
+/// the plan sees no tracked rung and cannot tell a re-offer from a first ladder, so the
+/// previous snapshot's `reoffer` is carried (the closed.rs pattern) until the shape is
+/// deposited in full. Pure.
+pub(crate) fn carry_reoffer(prev: Option<&Value>, data: &mut SnapshotData) {
+    let Some(l) = data.derived_metrics.ladder_suggestion.as_mut() else { return };
+    if l.get("reoffer").is_some_and(|r| !r.is_null()) || l.get("status").and_then(|v| v.as_str()) == Some("ladder_deployed") {
+        return;
+    }
+    let Some(mut r) = prev.and_then(|p| p.get("reoffer")).filter(|r| !r.is_null()).cloned() else { return };
+    r["carried"] = json!(true);
+    l["reoffer"] = r;
+    l["tier"] = json!("quiet");
+}
+
 pub(crate) fn attach_ladder_suggestion(data: &mut SnapshotData, profile: &OperatorProfile, now: DateTime<Utc>) {
     let env = SnapshotEnvelope {
         meta: SnapshotMeta { generated_at: now, state_hash: String::new(), version: SNAPSHOT_SPEC_VERSION.to_string(), snapshot_id: Uuid::nil() },
