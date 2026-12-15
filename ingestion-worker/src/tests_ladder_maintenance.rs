@@ -816,3 +816,80 @@ fn mcp_text_golden_for_both_transports() {
     let http = include_str!("mcp_http.rs");
     assert!(http.contains("crate::events_text::with_events(&format_shot_advice_text(&data_val), &data_val, Some(health))"));
 }
+
+/// #207, the live shape of 2026-12-15: the price enters the deep rung from above, so its
+/// first low ($0.01083) is just under its top. With a 5% recovery, under the rung's 9.42%
+/// width, the pull is "not yet", never "cannot fire": no top event, and the rung's own text
+/// says how low the price has to go first. A lower low takes the line away.
+#[test]
+fn a_shallow_first_low_is_not_yet_and_never_cannot_fire() {
+    let cfg = LadderMaintenanceConfig { deep_pull_recovery_pct: Some(5.0), ..example_cfg() };
+    let mut env = live_bottle();
+    let t0 = t("2026-12-15T20:43:00Z");
+    let at = |i: i64| t0 + chrono::Duration::minutes(5 * i);
+    let mut prev: Option<SnapshotEnvelope> = None;
+    let mut seen = Vec::new();
+    for (i, price) in [0.0110, 0.01083, 0.01085, 0.0104, 0.0108].iter().enumerate() {
+        deep_at(&mut env, *price);
+        let c = cycle(&env, Some(cfg.clone()), prev.as_ref(), at(i as i64));
+        let d = rung(&c, DEEP).clone();
+        assert_ne!(d["status"], "rule_cannot_fire", "at {price}: {}", d["text"]);
+        assert!(d["setting_event"].is_null(), "at {price}: {}", d["setting_event"]);
+        assert!(event(&events(&c), &format!("ladder_rule_cannot_fire:{DEEP}")).is_none(), "at {price}");
+        seen.push(d);
+        prev = Some(c);
+    }
+    assert_eq!(seen[0]["status"], "waiting_for_dip");
+    // In the rung, the low $0.01083 is 1.27% under its top: a 5% recovery lands above it.
+    for d in &seen[1..3] {
+        assert_eq!(d["status"], "holding", "{}", d["text"]);
+        let text = d["text"].as_str().unwrap();
+        assert!(text.contains("A 5% recovery from the lowest price seen ($0.01083) would land at $0.01137, at or above its top $0.01097"), "{text}");
+        assert!(text.contains("a pull can be stated only after a low at or under $0.01045, about 55% of its USDC converted."), "{text}");
+    }
+    // A low of $0.0104: 5% above it is $0.01092, inside the rung. The line is gone.
+    for d in &seen[3..] {
+        assert_eq!(d["status"], "holding", "{}", d["text"]);
+        assert_eq!(d["clock"]["episode"]["low_price_usd"], "0.01040000");
+        assert!(!d["text"].as_str().unwrap().contains("a pull can be stated only after a low"), "{}", d["text"]);
+    }
+}
+
+/// The note's arithmetic on the rung (bottom $0.01002405, top $0.01096801): the depth is
+/// top / 1.05 and its conversion is on the rung's √price curve. None when the recovery
+/// point already fits or the recovery is at least the width.
+#[test]
+fn the_depth_note_states_the_low_a_pull_needs() {
+    let (bottom, top) = (Some(0.01002405), Some(0.01096801));
+    let note = deep_depth_note(Some(0.0108309), 5.0, top, bottom).unwrap();
+    assert!(note.contains("$0.01045, about 55% of its USDC converted"), "{note}");
+    assert!(deep_depth_note(Some(0.0104), 5.0, top, bottom).is_none(), "0.0104 * 1.05 is under the top");
+    assert!(deep_depth_note(Some(0.0108309), 10.0, top, bottom).is_none(), "10% is the width's case: deep_cannot_fire says it");
+    assert!(deep_depth_note(None, 5.0, top, bottom).is_none());
+}
+
+/// With a recovery at least the rung's width the pull needs a low under the rung's bottom
+/// (top / 1.10 = $0.009971 here). Until the price makes one the rule cannot fire and says
+/// that low; once it has, a rebound's recovery point is inside the rung and the event goes.
+#[test]
+fn a_recovery_wider_than_the_rung_names_the_low_under_its_bottom_that_lets_it_fire() {
+    let cfg = example_cfg(); // 10%, the rung 9.42% wide
+    let mut env = live_bottle();
+    let t0 = t("2026-11-25T10:00:00Z");
+    let at = |i: i64| t0 + chrono::Duration::minutes(5 * i);
+    all_below(&mut env, 0.0100);
+    let a = cycle(&env, Some(cfg.clone()), None, at(0));
+    let ev = event(&events(&a), &format!("ladder_rule_cannot_fire:{DEEP}")).expect("a low of $0.0100 is not deep enough").clone();
+    assert_eq!(ev["numbers"]["low_needed_usd"], "0.00997092");
+    let text = ev["text"].as_str().unwrap();
+    assert!(text.contains("With 10%, only a low at or under $0.009971 (0.53% under its bottom, the rung fully converted) would put the recovery point inside it."), "{text}");
+    all_below(&mut env, 0.0099);
+    let b = cycle(&env, Some(cfg.clone()), Some(&a), at(1));
+    assert_eq!(rung(&b, DEEP)["clock"]["episode"]["low_price_usd"], "0.00990000");
+    assert!(rung(&b, DEEP)["setting_event"].is_null(), "0.0099 * 1.10 = $0.01089 is inside the rung");
+    assert!(event(&events(&b), &format!("ladder_rule_cannot_fire:{DEEP}")).is_none());
+    // The rebound into the rung keeps it quiet: the low is carried.
+    deep_at(&mut env, 0.0104);
+    let c = cycle(&env, Some(cfg), Some(&b), at(2));
+    assert!(event(&events(&c), &format!("ladder_rule_cannot_fire:{DEEP}")).is_none(), "{}", rung(&c, DEEP)["text"]);
+}
