@@ -2,8 +2,8 @@
  * Cards the Lite cockpit gains for the phone (#89).
  *
  * LiteStatusCard goes at the top: the current directive, whether the page is live, and
- * the accumulation plan with its RECORD BUY field, so a "DCA TRANCHE DUE" notification
- * lands on the tranche it is about. LitePhoneSetup goes at the bottom: how to add the
+ * the accumulation plan with the LP rebuild line and, while a buy can still count, its
+ * RECORD BUY field, so a "DCA TRANCHE DUE" notification lands on the tranche it is about. LitePhoneSetup goes at the bottom: how to add the
  * page to the home screen, and the notification test.
  */
 import { ViewerSessionBar } from './ViewerSession';
@@ -15,6 +15,8 @@ import { syncWindowOrDefault } from '../timeline';
 import { LITE_TONE_COLOR, freshnessAt, liteStatusView } from '../liteStatus';
 import { detectPlatform, installHint, isStandalone } from '../pwa';
 import { AccumulationPlanPanel } from './AccumulationPlanPanel';
+import { lpRebuildActive } from '../accumulation';
+import { belowBottomVisible } from '../belowBottom';
 import { NotificationTestPanel } from './NotificationTestPanel';
 import { LadderSuggestionLiteCard } from './LadderSuggestionCard';
 import { ladderSuggestionOf } from '../ladderSuggestion';
@@ -163,13 +165,30 @@ export function LiteStatusCard() {
           <ExitQuietLine data={snapshot.data} syncStatus={now?.syncStatus ?? freshness.syncStatus} compact />
         </section>
       ) : null}
-      {snapshot && metrics?.accumulation_plan ? (
-        <section style={card}>
-          <div style={label}>ACCUMULATION PLAN</div>
-          <AccumulationPlanPanel plan={metrics.accumulation_plan} onRecorded={refetch} />
-        </section>
-      ) : null}
+      {snapshot ? <LitePlanSection metrics={metrics} onRecorded={refetch} /> : null}
     </>
+  );
+}
+
+/**
+ * The accumulation plan card of the phone page: the same panel as the dashboard's, with
+ * the same inputs (#193). It was given the plan alone, so the phone never showed the
+ * REBUILD LP TRANCHES line with its sized deposits, nor the below-the-bottom block that
+ * sizes them. Like the dashboard, it shows those without a plan too; with nothing to show
+ * it renders nothing.
+ */
+export function LitePlanSection({ metrics, onRecorded }: {
+  metrics: Partial<Pick<DerivedMetrics, 'accumulation_plan' | 'lp_rebuild' | 'below_bottom'>> | null | undefined;
+  onRecorded?: () => void;
+}) {
+  if (!metrics) return null;
+  const { accumulation_plan: plan, lp_rebuild: lpRebuild, below_bottom: belowBottom } = metrics;
+  if (!plan && !lpRebuildActive(lpRebuild) && !(belowBottom && belowBottomVisible(belowBottom))) return null;
+  return (
+    <section style={{ ...card, minWidth: 0, overflowWrap: 'anywhere' }} data-testid="plan-lite-section">
+      <div style={label}>ACCUMULATION PLAN</div>
+      <AccumulationPlanPanel plan={plan} lpRebuild={lpRebuild} belowBottom={belowBottom} onRecorded={onRecorded} />
+    </section>
   );
 }
 

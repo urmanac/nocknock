@@ -1,6 +1,7 @@
 import React from 'react';
 import { LiteCockpit, WalletConnectBadge } from './components/LiteCockpit';
 import { AccumulationPlanPanel } from './components/AccumulationPlanPanel';
+import { CHANNEL_CAPTION, CHANNEL_PANEL_TITLE, RSI_ROWS_LABEL, RSI_ROWS_TITLE } from './channelWording';
 import { AverageCostPanel, COST_PANEL_TITLE } from './components/AverageCostPanel';
 import { LitePhoneSetup, LiteStatusCard } from './components/LitePhoneCards';
 import { NotificationTestPanel } from './components/NotificationTestPanel';
@@ -414,7 +415,7 @@ function Dashboard() {
             </span>
           )}
           <span style={styles.rsiChip}>RSI(14D): <strong style={{ color: '#e6edf3' }}>{global?.rsi_14_1d ?? '—'}</strong></span>
-          <span style={styles.rsiChip}>RSI(5M): <strong style={{ color: '#e6edf3' }}>{global?.rsi_14 ?? '—'}</strong></span>
+          <span style={styles.rsiChip} title={RSI_ROWS_TITLE}>{RSI_ROWS_LABEL}: <strong style={{ color: '#e6edf3' }}>{global?.rsi_14 ?? '—'}</strong></span>
           {provenance && provenance.backfilled_points_count > 0 && (
             <span
               style={styles.provenanceTag}
@@ -914,9 +915,9 @@ function Dashboard() {
           </div>
         </CanvasPanel>
 
-        {/* 7. Structural Channels — Bollinger Bands on Portfolio Value */}
+        {/* 7. Structural Channels: a 20-row moving average of portfolio value with σ bands (wording: channelWording.ts, #193) */}
         {channelSeries.rows.length > 0 && (
-          <CanvasPanel title="Structural Channels (20-Period SMA ± 1σ/2σ Bands)">
+          <CanvasPanel title={CHANNEL_PANEL_TITLE}>
             <ResponsiveContainer width="100%" height={260}>
               <LineChart data={channelSeries.rows} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
                 {timeAxis(channelSeries, spansMultipleDays)}
@@ -940,7 +941,7 @@ function Dashboard() {
             </ResponsiveContainer>
             <GapCaption gaps={channelSeries.gaps} />
             <div style={{ marginTop: 8, fontSize: '0.75rem', color: '#888', textAlign: 'center' }}>
-              Regression channel over historical portfolio values — band squeezes precede volatility expansion
+              {CHANNEL_CAPTION}
             </div>
           </CanvasPanel>
         )}

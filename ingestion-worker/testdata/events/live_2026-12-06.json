@@ -1,0 +1,3525 @@
+{
+ "from": "GET /v1/snapshot/historical of the deployed worker (snapshot 2.12.0), stored 2026-12-06T11:50:10Z: the snapshot issue #193 describes (no top event, 15 quiet, 7 of them closed positions; the Aero basic pool emptied; the plan complete; NOCK LP under target). Whole data block, as stored.",
+ "meta": {
+  "generated_at": "2026-12-06T11:50:10.007889Z",
+  "snapshot_id": "0332587d-aa53-4cf8-aa97-4f1f2dfd9425",
+  "state_hash": "b9e6503031206be7d84f31da34610a1a64b070d39d35fd00c016706bb8124d6d",
+  "version": "2.12.0"
+ },
+ "data": {
+  "closed_positions": [
+   {
+    "config_id": "aero-cl-weth-usdc",
+    "evidence": [
+     {
+      "answer": "Error(\"ID\")",
+      "call": "positions(uint256)",
+      "contract": "0x4857db576ee0e45f10525ec59527bfd10beec60b",
+      "outcome": "reverted",
+      "raw": "0x08c379a0000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000024944000000000000000000000000000000000000000000000000000000000000"
+     },
+     {
+      "answer": "Error(\"ERC721: owner query for nonexistent token\")",
+      "call": "ownerOf(uint256)",
+      "contract": "0x4857db576ee0e45f10525ec59527bfd10beec60b",
+      "outcome": "reverted",
+      "raw": "0x08c379a0000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000294552433732313a206f776e657220717565727920666f72206e6f6e6578697374656e7420746f6b656e0000000000000000000000000000000000000000000000"
+     }
+    ],
+    "first_seen_closed_at": "2026-11-29T01:36:19.518941528+00:00",
+    "label": "Aero CL #3449558 (aero-cl-weth-usdc)",
+    "network": "base",
+    "nft_id": 3449558,
+    "pool_id": "0x4a7af46bc8abc00048c6c7920a1488daf568366c",
+    "position_id": "aerodrome-cl:base:3449558",
+    "position_manager": "0x4857db576ee0e45f10525ec59527bfd10beec60b",
+    "protocol": "aerodrome-cl",
+    "reason": "NFT #3449558 does not exist on position manager 0x4857db576ee0e45f10525ec59527bfd10beec60b: withdrawn and burned, or a mistyped nft_id",
+    "status": "closed"
+   },
+   {
+    "config_id": "tracked-bet-5070258",
+    "evidence": [
+     {
+      "answer": "Error(\"ID\")",
+      "call": "positions(uint256)",
+      "contract": "0x4857db576ee0e45f10525ec59527bfd10beec60b",
+      "outcome": "reverted",
+      "raw": "0x08c379a0000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000024944000000000000000000000000000000000000000000000000000000000000"
+     },
+     {
+      "answer": "Error(\"ERC721: owner query for nonexistent token\")",
+      "call": "ownerOf(uint256)",
+      "contract": "0x4857db576ee0e45f10525ec59527bfd10beec60b",
+      "outcome": "reverted",
+      "raw": "0x08c379a0000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000294552433732313a206f776e657220717565727920666f72206e6f6e6578697374656e7420746f6b656e0000000000000000000000000000000000000000000000"
+     }
+    ],
+    "first_seen_closed_at": "2026-11-27T02:41:20.301968754+00:00",
+    "label": "Aero CL #5070258 (tracked-bet-5070258)",
+    "network": "base",
+    "nft_id": 5070258,
+    "pool_id": "0x957256c98d61a714081de2ee70ae3a96c9b40874",
+    "position_id": "aerodrome-cl:base:5070258",
+    "position_manager": "0x4857db576ee0e45f10525ec59527bfd10beec60b",
+    "protocol": "aerodrome-cl",
+    "reason": "NFT #5070258 does not exist on position manager 0x4857db576ee0e45f10525ec59527bfd10beec60b: withdrawn and burned, or a mistyped nft_id",
+    "source": "tracked",
+    "status": "closed"
+   },
+   {
+    "config_id": "tracked-bet-5477100",
+    "evidence": [
+     {
+      "answer": "Error(\"ID\")",
+      "call": "positions(uint256)",
+      "contract": "0x4857db576ee0e45f10525ec59527bfd10beec60b",
+      "outcome": "reverted",
+      "raw": "0x08c379a0000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000024944000000000000000000000000000000000000000000000000000000000000"
+     },
+     {
+      "answer": "Error(\"ERC721: owner query for nonexistent token\")",
+      "call": "ownerOf(uint256)",
+      "contract": "0x4857db576ee0e45f10525ec59527bfd10beec60b",
+      "outcome": "reverted",
+      "raw": "0x08c379a0000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000294552433732313a206f776e657220717565727920666f72206e6f6e6578697374656e7420746f6b656e0000000000000000000000000000000000000000000000"
+     }
+    ],
+    "first_seen_closed_at": "2026-12-03T13:54:19.413757260+00:00",
+    "label": "Aero CL #5477100 (tracked-bet-5477100)",
+    "network": "base",
+    "nft_id": 5477100,
+    "pool_id": "0x957256c98d61a714081de2ee70ae3a96c9b40874",
+    "position_id": "aerodrome-cl:base:5477100",
+    "position_manager": "0x4857db576ee0e45f10525ec59527bfd10beec60b",
+    "protocol": "aerodrome-cl",
+    "reason": "NFT #5477100 does not exist on position manager 0x4857db576ee0e45f10525ec59527bfd10beec60b: withdrawn and burned, or a mistyped nft_id",
+    "source": "tracked",
+    "status": "closed"
+   },
+   {
+    "config_id": "tracked-bet-5560041",
+    "evidence": [
+     {
+      "answer": "Error(\"ID\")",
+      "call": "positions(uint256)",
+      "contract": "0x4857db576ee0e45f10525ec59527bfd10beec60b",
+      "outcome": "reverted",
+      "raw": "0x08c379a0000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000024944000000000000000000000000000000000000000000000000000000000000"
+     },
+     {
+      "answer": "Error(\"ERC721: owner query for nonexistent token\")",
+      "call": "ownerOf(uint256)",
+      "contract": "0x4857db576ee0e45f10525ec59527bfd10beec60b",
+      "outcome": "reverted",
+      "raw": "0x08c379a0000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000294552433732313a206f776e657220717565727920666f72206e6f6e6578697374656e7420746f6b656e0000000000000000000000000000000000000000000000"
+     }
+    ],
+    "first_seen_closed_at": "2026-12-03T13:54:19.413757260+00:00",
+    "label": "Aero CL #5560041 (tracked-bet-5560041)",
+    "network": "base",
+    "nft_id": 5560041,
+    "pool_id": "0x957256c98d61a714081de2ee70ae3a96c9b40874",
+    "position_id": "aerodrome-cl:base:5560041",
+    "position_manager": "0x4857db576ee0e45f10525ec59527bfd10beec60b",
+    "protocol": "aerodrome-cl",
+    "reason": "NFT #5560041 does not exist on position manager 0x4857db576ee0e45f10525ec59527bfd10beec60b: withdrawn and burned, or a mistyped nft_id",
+    "source": "tracked",
+    "status": "closed"
+   },
+   {
+    "config_id": "tracked-bet-5584842",
+    "evidence": [
+     {
+      "answer": "Error(\"ID\")",
+      "call": "positions(uint256)",
+      "contract": "0x4857db576ee0e45f10525ec59527bfd10beec60b",
+      "outcome": "reverted",
+      "raw": "0x08c379a0000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000024944000000000000000000000000000000000000000000000000000000000000"
+     },
+     {
+      "answer": "Error(\"ERC721: owner query for nonexistent token\")",
+      "call": "ownerOf(uint256)",
+      "contract": "0x4857db576ee0e45f10525ec59527bfd10beec60b",
+      "outcome": "reverted",
+      "raw": "0x08c379a0000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000294552433732313a206f776e657220717565727920666f72206e6f6e6578697374656e7420746f6b656e0000000000000000000000000000000000000000000000"
+     }
+    ],
+    "first_seen_closed_at": "2026-12-03T13:54:19.413757260+00:00",
+    "label": "Aero CL #5584842 (tracked-bet-5584842)",
+    "network": "base",
+    "nft_id": 5584842,
+    "pool_id": "0x957256c98d61a714081de2ee70ae3a96c9b40874",
+    "position_id": "aerodrome-cl:base:5584842",
+    "position_manager": "0x4857db576ee0e45f10525ec59527bfd10beec60b",
+    "protocol": "aerodrome-cl",
+    "reason": "NFT #5584842 does not exist on position manager 0x4857db576ee0e45f10525ec59527bfd10beec60b: withdrawn and burned, or a mistyped nft_id",
+    "source": "tracked",
+    "status": "closed"
+   },
+   {
+    "config_id": "tracked-bet-6306299",
+    "evidence": [
+     {
+      "answer": "Error(\"ID\")",
+      "call": "positions(uint256)",
+      "contract": "0x4857db576ee0e45f10525ec59527bfd10beec60b",
+      "outcome": "reverted",
+      "raw": "0x08c379a0000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000024944000000000000000000000000000000000000000000000000000000000000"
+     },
+     {
+      "answer": "Error(\"ERC721: owner query for nonexistent token\")",
+      "call": "ownerOf(uint256)",
+      "contract": "0x4857db576ee0e45f10525ec59527bfd10beec60b",
+      "outcome": "reverted",
+      "raw": "0x08c379a0000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000294552433732313a206f776e657220717565727920666f72206e6f6e6578697374656e7420746f6b656e0000000000000000000000000000000000000000000000"
+     }
+    ],
+    "first_seen_closed_at": "2026-12-04T00:59:19.530858930+00:00",
+    "label": "Aero CL #6306299 (tracked-bet-6306299)",
+    "network": "base",
+    "nft_id": 6306299,
+    "pool_id": "0x957256c98d61a714081de2ee70ae3a96c9b40874",
+    "position_id": "aerodrome-cl:base:6306299",
+    "position_manager": "0x4857db576ee0e45f10525ec59527bfd10beec60b",
+    "protocol": "aerodrome-cl",
+    "reason": "NFT #6306299 does not exist on position manager 0x4857db576ee0e45f10525ec59527bfd10beec60b: withdrawn and burned, or a mistyped nft_id",
+    "source": "tracked",
+    "status": "closed"
+   },
+   {
+    "config_id": "tracked-bet-6509593",
+    "evidence": [
+     {
+      "answer": "Error(\"ID\")",
+      "call": "positions(uint256)",
+      "contract": "0x4857db576ee0e45f10525ec59527bfd10beec60b",
+      "outcome": "reverted",
+      "raw": "0x08c379a0000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000024944000000000000000000000000000000000000000000000000000000000000"
+     },
+     {
+      "answer": "Error(\"ERC721: owner query for nonexistent token\")",
+      "call": "ownerOf(uint256)",
+      "contract": "0x4857db576ee0e45f10525ec59527bfd10beec60b",
+      "outcome": "reverted",
+      "raw": "0x08c379a0000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000294552433732313a206f776e657220717565727920666f72206e6f6e6578697374656e7420746f6b656e0000000000000000000000000000000000000000000000"
+     }
+    ],
+    "first_seen_closed_at": "2026-12-04T22:19:36.519436521+00:00",
+    "label": "Aero CL #6509593 (tracked-bet-6509593)",
+    "network": "base",
+    "nft_id": 6509593,
+    "pool_id": "0x957256c98d61a714081de2ee70ae3a96c9b40874",
+    "position_id": "aerodrome-cl:base:6509593",
+    "position_manager": "0x4857db576ee0e45f10525ec59527bfd10beec60b",
+    "protocol": "aerodrome-cl",
+    "reason": "NFT #6509593 does not exist on position manager 0x4857db576ee0e45f10525ec59527bfd10beec60b: withdrawn and burned, or a mistyped nft_id",
+    "source": "tracked",
+    "status": "closed"
+   }
+  ],
+  "concentrated_liquidity": [],
+  "contract_fees": [
+   {
+    "amount": "0.000000 USDC + 0.00000000 NOCK",
+    "amount_usd": "0.000000",
+    "claimable": false,
+    "contract_address": "0x7c5f5a4bbd8fd63184577525326123b519429bdc",
+    "fee_token_address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+    "fee_token_symbol": "USDC+NOCK (Uniswap V4 #3163450)",
+    "gas_break_even_usd": "0.0033"
+   },
+   {
+    "amount": "0.000000 USDC + 0.00000000 NOCK",
+    "amount_usd": "0.000000",
+    "claimable": false,
+    "contract_address": "0x770fe8fc9248c6382950a86e39a9391b41d59e0a",
+    "fee_token_address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+    "fee_token_symbol": "USDC+NOCK (Aerodrome)",
+    "gas_break_even_usd": "0.0033",
+    "reward": {
+     "amount": "0.000000",
+     "collect_url": "https://app.aero.xyz",
+     "collected_in": "the Aero app",
+     "gauge": "0xc82782ee66d82c4d19db0429652091a085083526",
+     "note": null,
+     "status": "read",
+     "token_address": "0x3f5bF3EdAc59d650D8fDf9657a71F2f904A3a4Ee",
+     "token_symbol": "AERO",
+     "usd": "0.00"
+    }
+   },
+   {
+    "amount": "0.00000000 WETH + 0.000000 USDC",
+    "amount_usd": "0.000000",
+    "claimable": false,
+    "contract_address": "0x03a520b32C04BF3bEEf7BEb72E919cf822Ed34f1",
+    "fee_token_address": "0x4200000000000000000000000000000000000006",
+    "fee_token_symbol": "WETH+USDC (Uniswap V3 #6607225)",
+    "gas_break_even_usd": "0.0033"
+   },
+   {
+    "amount": "0.000000 USDC + 0.00000000 NOCK",
+    "amount_usd": "0.000000",
+    "claimable": false,
+    "contract_address": "0x7c5f5a4bbd8fd63184577525326123b519429bdc",
+    "fee_token_address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+    "fee_token_symbol": "USDC+NOCK (Uniswap V4 #3244699)",
+    "gas_break_even_usd": "0.0033"
+   },
+   {
+    "amount": "0.000000 USDC + 0.00000000 NOCK",
+    "amount_usd": "0.000000",
+    "claimable": false,
+    "contract_address": "0x7c5f5a4bbd8fd63184577525326123b519429bdc",
+    "fee_token_address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+    "fee_token_symbol": "USDC+NOCK (Uniswap V4 #3244700)",
+    "gas_break_even_usd": "0.0033"
+   },
+   {
+    "amount": "0.000000 USDC + 0.00000000 NOCK",
+    "amount_usd": "0.000000",
+    "claimable": false,
+    "contract_address": "0x7c5f5a4bbd8fd63184577525326123b519429bdc",
+    "fee_token_address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+    "fee_token_symbol": "USDC+NOCK (Uniswap V4 #3244701)",
+    "gas_break_even_usd": "0.0033"
+   },
+   {
+    "amount": "0.000000 USDC + 0.00000000 NOCK",
+    "amount_usd": "0.000000",
+    "claimable": false,
+    "contract_address": "0x7c5f5a4bbd8fd63184577525326123b519429bdc",
+    "fee_token_address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+    "fee_token_symbol": "USDC+NOCK (Uniswap V4 #3249844)",
+    "gas_break_even_usd": "0.0033"
+   },
+   {
+    "amount": "not LP-claimable (staked: swap fees on staked liquidity go to the gauge); unclaimed AERO 2.492907 ($0.80)",
+    "amount_usd": "0.000000",
+    "claimable": false,
+    "contract_address": "0x3bf70c880adc8370917994ab0df68e763b7a60fd",
+    "earnings_kind": "gauge_reward",
+    "fee_token_address": "0x4200000000000000000000000000000000000006",
+    "fee_token_symbol": "WETH+NOCK (Aero CL #6543553)",
+    "gas_break_even_usd": "0.0033",
+    "lp_fees_note": "not LP-claimable (staked: swap fees on staked liquidity go to the gauge)",
+    "reward": {
+     "amount": "2.492907",
+     "collect_url": "https://app.aero.xyz",
+     "collected_in": "the Aero app",
+     "gauge": "0x3bf70c880adc8370917994ab0df68e763b7a60fd",
+     "note": null,
+     "status": "read",
+     "token_address": "0x3f5bF3EdAc59d650D8fDf9657a71F2f904A3a4Ee",
+     "token_symbol": "AERO",
+     "usd": "0.80"
+    }
+   },
+   {
+    "amount": "not LP-claimable (staked: swap fees on staked liquidity go to the gauge); unclaimed AERO 2.671401 ($0.86)",
+    "amount_usd": "0.000000",
+    "claimable": false,
+    "contract_address": "0x3bf70c880adc8370917994ab0df68e763b7a60fd",
+    "earnings_kind": "gauge_reward",
+    "fee_token_address": "0x4200000000000000000000000000000000000006",
+    "fee_token_symbol": "WETH+NOCK (Aero CL #6556250)",
+    "gas_break_even_usd": "0.0033",
+    "lp_fees_note": "not LP-claimable (staked: swap fees on staked liquidity go to the gauge)",
+    "reward": {
+     "amount": "2.671401",
+     "collect_url": "https://app.aero.xyz",
+     "collected_in": "the Aero app",
+     "gauge": "0x3bf70c880adc8370917994ab0df68e763b7a60fd",
+     "note": null,
+     "status": "read",
+     "token_address": "0x3f5bF3EdAc59d650D8fDf9657a71F2f904A3a4Ee",
+     "token_symbol": "AERO",
+     "usd": "0.86"
+    }
+   },
+   {
+    "amount": "not LP-claimable (staked: swap fees on staked liquidity go to the gauge); unclaimed AERO 0.520227 ($0.17)",
+    "amount_usd": "0.000000",
+    "claimable": false,
+    "contract_address": "0x3bf70c880adc8370917994ab0df68e763b7a60fd",
+    "earnings_kind": "gauge_reward",
+    "fee_token_address": "0x4200000000000000000000000000000000000006",
+    "fee_token_symbol": "WETH+NOCK (Aero CL #6565296)",
+    "gas_break_even_usd": "0.0033",
+    "lp_fees_note": "not LP-claimable (staked: swap fees on staked liquidity go to the gauge)",
+    "reward": {
+     "amount": "0.520227",
+     "collect_url": "https://app.aero.xyz",
+     "collected_in": "the Aero app",
+     "gauge": "0x3bf70c880adc8370917994ab0df68e763b7a60fd",
+     "note": null,
+     "status": "read",
+     "token_address": "0x3f5bF3EdAc59d650D8fDf9657a71F2f904A3a4Ee",
+     "token_symbol": "AERO",
+     "usd": "0.17"
+    }
+   }
+  ],
+  "derived_metrics": {
+   "accumulation_plan": {
+    "acquired_nock": "7717.6498",
+    "avg_price_usd": "0.012957",
+    "binding_constraint": null,
+    "budget_usdc": "100.00",
+    "cash_reserve_usdc": "950.00",
+    "fill_detection": {
+     "checked_back_to": null,
+     "detail": "the plan's budget is spent, so no further buys are looked for",
+     "dismissed": [],
+     "last_checked_at": "2026-11-18T03:11:21.445565+00:00",
+     "offers": [],
+     "status": "not_run"
+    },
+    "fills": 5,
+    "last_fill_at": "2026-11-18T03:14:39+00:00",
+    "lump_sum_nock": "7989.6710",
+    "next_due_at": null,
+    "nominal_tranche_usdc": "20.00",
+    "plan_id": "2026-11-reentry",
+    "remaining_usdc": "0.00",
+    "route_quotes": null,
+    "spent_usdc": "100.00",
+    "status": "complete",
+    "tranche_index": 5,
+    "tranche_usdc": "0.00",
+    "tranches_total": 5,
+    "venue": "Aero"
+   },
+   "asset_aggregation_series": {
+    "active_protocol_series": [
+     "108.72"
+    ],
+    "positions_nock": [
+     {
+      "position_id": "uniswap-v4:base:3163450",
+      "series": [
+       "0.00"
+      ]
+     },
+     {
+      "position_id": "aerodrome:base:0x770fe8fc9248c6382950a86e39a9391b41d59e0a",
+      "series": [
+       "0.00"
+      ]
+     },
+     {
+      "position_id": "uniswap-v4:base:3244699",
+      "series": [
+       "0.00"
+      ]
+     },
+     {
+      "position_id": "uniswap-v4:base:3244700",
+      "series": [
+       "0.00"
+      ]
+     },
+     {
+      "position_id": "uniswap-v4:base:3244701",
+      "series": [
+       "0.00"
+      ]
+     },
+     {
+      "position_id": "uniswap-v4:base:3249844",
+      "series": [
+       "0.00"
+      ]
+     },
+     {
+      "position_id": "aerodrome-cl:base:6543553",
+      "series": [
+       "2031.83"
+      ]
+     },
+     {
+      "position_id": "aerodrome-cl:base:6556250",
+      "series": [
+       "3893.36"
+      ]
+     },
+     {
+      "position_id": "aerodrome-cl:base:6565296",
+      "series": [
+       "3660.20"
+      ]
+     }
+    ],
+    "safe_haven_series": [
+     "1762.58"
+    ],
+    "time_points": [
+     "2026-12-06T11:50:10.005017098+00:00"
+    ],
+    "wallet_nock_series": [
+     "187264.2333"
+    ]
+   },
+   "bet_suggestion": {
+    "after_deposit": "After you deposit there is nothing to copy or configure. The Aero app stakes the bet in the pool's gauge (its default, rewards=aero), and NockNock reads that gauge for your wallet's stakes at the start of every cycle (CHECK NOW runs one at once). A bet your wallet deposited itself into this pool is tracked by itself; anything else it finds staked there waits for one tap.",
+    "assumptions": [
+     "Both sides are valued at the pool's price: WETH at this cycle's ETH/USD, NOCK at the pool's own NOCK per WETH.",
+     "The amounts are exact for the pool's price this cycle; the app recomputes the other side from whichever amount is typed.",
+     "Staked in the gauge, a bet earns AERO instead of swap fees: it has no LP-claimable fee figure.",
+     "A bet that leaves its range holds one token only and earns nothing more; it counts as cashed out and does not stop a new one.",
+     "The outcomes hold ETH/USD constant: a NOCK/USD move is the same NOCK/ETH move."
+    ],
+    "bets": [
+     {
+      "aero_note": null,
+      "fees_note": "not LP-claimable (staked: swap fees on staked liquidity go to the gauge)",
+      "high_usd": "0.00970078",
+      "in_bet_pool": true,
+      "line": "Bet $0.008955–$0.009701 per NOCK: in range; $37.62 now; 2.49 AERO earned ($0.80).",
+      "low_usd": "0.00895499",
+      "nock": "2031.829262",
+      "position_id": "aerodrome-cl:base:6543553",
+      "source": "tracked",
+      "staked": true,
+      "status": "in_range",
+      "tick_lower": 72800,
+      "tick_upper": 73600,
+      "unclaimed_aero": "2.492907",
+      "unclaimed_aero_usd": "0.80",
+      "value_usd": "37.62",
+      "weth": "0.013145"
+     },
+     {
+      "aero_note": null,
+      "fees_note": "not LP-claimable (staked: swap fees on staked liquidity go to the gauge)",
+      "high_usd": "0.01093754",
+      "in_bet_pool": true,
+      "line": "Bet $0.01010–$0.01094 per NOCK: out of range, cashed out: it holds only NOCK; $36.65 now; 2.67 AERO earned ($0.86).",
+      "low_usd": "0.01009666",
+      "nock": "3893.355112",
+      "position_id": "aerodrome-cl:base:6556250",
+      "source": "tracked",
+      "staked": true,
+      "status": "out_of_range",
+      "tick_lower": 71600,
+      "tick_upper": 72400,
+      "unclaimed_aero": "2.671401",
+      "unclaimed_aero_usd": "0.86",
+      "value_usd": "36.65",
+      "weth": "0.000000"
+     },
+     {
+      "aero_note": null,
+      "fees_note": "not LP-claimable (staked: swap fees on staked liquidity go to the gauge)",
+      "high_usd": "0.01161384",
+      "in_bet_pool": true,
+      "line": "Bet $0.01072–$0.01161 per NOCK: out of range, cashed out: it holds only NOCK; $34.45 now; 0.52 AERO earned ($0.17).",
+      "low_usd": "0.01072097",
+      "nock": "3660.201785",
+      "position_id": "aerodrome-cl:base:6565296",
+      "source": "tracked",
+      "staked": true,
+      "status": "out_of_range",
+      "tick_lower": 71000,
+      "tick_upper": 71800,
+      "unclaimed_aero": "0.520227",
+      "unclaimed_aero_usd": "0.17",
+      "value_usd": "34.45",
+      "weth": "0.000000"
+     }
+    ],
+    "detection": {
+     "checked_at_block": 66837126,
+     "deferred": 0,
+     "reason": null,
+     "refresh_deferred": 0,
+     "staked_in_gauge": 3,
+     "statement": "NockNock reads the bet pool's gauge for the NFTs your wallet staked there. It tracks one by itself only when your wallet sent the deposit, the NFT was minted to the Aero router and moved to the gauge in that same transaction, and the pool is the bet pool; anything else waits for one tap and is not counted until then. It never signs or sends.",
+     "status": "ok",
+     "unread": 0
+    },
+    "floor_crossing": null,
+    "found_not_counted": [],
+    "gas": {
+     "above_floor_eth": "0.136483",
+     "deposit_token": "ETH",
+     "eth_usdc_ranges": 1,
+     "eth_usdc_ranges_weth": "0.000000",
+     "gas_floor_eth": "0.005",
+     "needed_eth": "0.014050",
+     "short_by_eth": null,
+     "state": "covered",
+     "text": "Gas floor: the wallet holds 0.1358 ETH and 0.0057 WETH; 0.1365 ETH is above your 0.005 ETH gas floor, and the bet's ETH side is 0.0140 WETH. The wallet's WETH does not cover it and its ETH does, so the link deposits native ETH.",
+     "wallet_eth": "0.135818",
+     "wallet_weth": "0.005665"
+    },
+    "gates": [
+     {
+      "gate": "settings",
+      "status": "pass",
+      "text": "Settings: all set."
+     },
+     {
+      "gate": "gas_floor",
+      "status": "pass",
+      "text": "Gas floor: the wallet holds 0.1358 ETH and 0.0057 WETH; 0.1365 ETH is above your 0.005 ETH gas floor, and the bet's ETH side is 0.0140 WETH. The wallet's WETH does not cover it and its ETH does, so the link deposits native ETH."
+     },
+     {
+      "gate": "nock_floor",
+      "status": "pass",
+      "text": "NOCK floor: total NOCK held is 196,850, at or above your 100,000 NOCK floor; NOCK moved into a bet is still held."
+     },
+     {
+      "gate": "no_bet_in_range",
+      "status": "fail",
+      "text": "A bet is in range (1 of 3 tracked): it is shown instead of a new one."
+     }
+    ],
+    "headline": "Bets: a bet is in range. No new one is suggested.",
+    "id": "bet_suggestion:WETH/NOCK",
+    "invalid": [],
+    "missing": [],
+    "nock": {
+     "floor": "100000",
+     "needed_nock": "2171.6333",
+     "text": "NOCK floor: total NOCK held is 196,850, at or above your 100,000 NOCK floor; NOCK moved into a bet is still held.",
+     "total_held": "196850",
+     "wallet_nock": "187264.2333"
+    },
+    "pool": {
+     "address": "0x957256c98d61a714081de2ee70ae3a96c9b40874",
+     "block": 66837126,
+     "fee_pct": "0.97",
+     "fee_pips": 9700,
+     "gauge": "0x3bf70c880adc8370917994ab0df68e763b7a60fd",
+     "label": "the Aero CL200 WETH/NOCK 0.97% pool",
+     "liquidity": "164138446473368672283",
+     "nock_per_weth": "151026",
+     "sqrt_price_x96": "0000000000000000000000000000000000000026dd016ba10eaeed56e96ea14a",
+     "tick": 73204,
+     "tick_spacing": 200,
+     "token0": "0x4200000000000000000000000000000000000006",
+     "token1": "0x9b5e262cf9bb04869ab40b19af91d2dc85761722",
+     "usd_per_nock": "0.00931670"
+    },
+    "reason": "A bet is in range (1 of 3 tracked): it is shown instead of a new one.",
+    "settings": {
+     "bet_usd": "40.00",
+     "gas_floor_eth": "0.005",
+     "pool": "0x957256c98d61A714081DE2EE70ae3A96c9b40874",
+     "width_pct": null,
+     "width_ticks": 400,
+     "width_ticks_used": 400
+    },
+    "shown": false,
+    "statement": "A measurement from this cycle's reads of what a bet would be. NockNock does not choose its size, width or pool, builds no transaction, and signs and sends nothing.",
+    "status": "bet_in_range",
+    "suggestion": {
+     "amount0_raw": "14049785269806798",
+     "amount1_raw": "21716332941203174490",
+     "bet_usd": "40.00",
+     "deposit_token": "ETH",
+     "high_pct": "+4.1%",
+     "high_usd": "0.00970078",
+     "link": {
+      "amounts_to_enter": "Amounts to enter in the Aero app: 0.014050 ETH and 2171.63 NOCK",
+      "format_note": "The link opens the bet pool's deposit page with the range filled in. The Aero app has no amount in its link: type the amounts shown here. Check the pool and the range in the app against the figures here.",
+      "host": "app.aero.xyz",
+      "native": true,
+      "not_prefilled": [
+       "amounts"
+      ],
+      "prefilled": [
+       "pool",
+       "range ticks"
+      ],
+      "url": "https://app.aero.xyz/deposit/8453-0x957256c98d61A714081DE2EE70ae3A96c9b40874?range=custom&tickLow=72800&tickHigh=73600&native=true"
+     },
+     "liquidity": "27898758686222480441",
+     "low_pct": "-3.9%",
+     "low_usd": "0.00895499",
+     "nock": "2171.63",
+     "nock_usd": "20.23",
+     "outcomes": [
+      {
+       "kind": "fall",
+       "text": "If NOCK falls to $0.008955 (-3.9%) or below, the bet holds only NOCK: about 4,336 NOCK, its WETH spent buying NOCK."
+      },
+      {
+       "kind": "rise",
+       "text": "If NOCK rises to $0.009701 (+4.1%) or above, the bet holds only WETH: about 0.0287 WETH, its NOCK sold."
+      },
+      {
+       "kind": "staked",
+       "text": "Staked in the gauge it earns AERO while in range; its swap fees go to the gauge, so it has no LP-claimable fee."
+      }
+     ],
+     "pool_usd_per_nock": "0.00931608",
+     "range_text": "$0.008955–$0.009701 per NOCK (-3.9% to +4.1% of the pool's $0.009316), ticks 72800..73600, ±400 ticks rounded to the pool's 200-tick spacing.",
+     "staked": true,
+     "tick_lower": 72800,
+     "tick_upper": 73600,
+     "value_usd": "40.00",
+     "weth": "0.014050",
+     "weth_usd": "19.77",
+     "width": "±400 ticks"
+    },
+    "tier": "quiet"
+   },
+   "cost_basis": {
+    "plan_buys": {
+     "acquired_nock": "7717.6498",
+     "avg_cost_usd": "0.012957",
+     "excludes": [],
+     "fills": 5,
+     "first_fill_at": "2026-11-14T06:02:25+00:00",
+     "includes": [],
+     "last_fill_at": "2026-11-18T03:14:39+00:00",
+     "plans": [
+      {
+       "acquired_nock": "7717.6498",
+       "avg_cost_usd": "0.012957",
+       "fills": 5,
+       "first_fill_at": "2026-11-14T06:02:25+00:00",
+       "last_fill_at": "2026-11-18T03:14:39+00:00",
+       "plan_id": "2026-11-reentry",
+       "spent_usdc": "100.00"
+      }
+     ],
+     "reason": null,
+     "spent_usdc": "100.00",
+     "status": "ok",
+     "unrealized_pct": "-27.36",
+     "unrealized_usd": "-27.36",
+     "value_at_spot_usd": "72.64"
+    },
+    "spot_price_usd": "0.009412",
+    "whole_stack": {
+     "as_of": "2026-11-21T02:30:00+00:00",
+     "avg_cost_usd": "0.016929",
+     "basis_cost_usd": "1525.05",
+     "basis_nock": "90086.7900",
+     "bought_since_nock": "0.0000",
+     "bought_since_usdc": "0.00",
+     "excludes": [],
+     "fills_since": 0,
+     "held_nock": "196850",
+     "includes": [],
+     "ladder_buys_since": {
+      "ladders_counted": 0,
+      "nock": "0.0000",
+      "not_counted": [
+       "uniswap-v4:base:3244699: no verified deposit baseline (liquidity_changed)",
+       "uniswap-v4:base:3244700: no verified deposit baseline (liquidity_changed)",
+       "uniswap-v4:base:3244701: no verified deposit baseline (liquidity_changed)",
+       "uniswap-v4:base:3249844: no verified deposit baseline (liquidity_changed)"
+      ],
+      "usdc": "0.00"
+     },
+     "opening_avg_cost_usd": "0.016929",
+     "opening_cost_usd": "1525.05",
+     "opening_nock": "90086.7900",
+     "reason": null,
+     "source": "Uniswap portfolio page, NOCK row: 90,086.79 NOCK worth $1,181.26, unrealized -$343.79 (wallet only, pools excluded)",
+     "status": "ok",
+     "unrealized_pct": "-44.40",
+     "unrealized_usd": "-677.13",
+     "value_at_spot_usd": "847.92"
+    }
+   },
+   "events": [
+    {
+     "card": "directive",
+     "deep_link": "#event-directive",
+     "id": "directive",
+     "kind": "directive",
+     "links": [],
+     "numbers": {},
+     "since": "2026-12-04T19:09:20.635321446+00:00",
+     "source": "derived_metrics.global_status.shot_advice_action",
+     "text": "NOCK LP holds $0.00 against a $637.08 target (20% of portfolio), $637.08 short. Re-establishing ranges from NOCK and USDC already held is a reposition, not a purchase: the stable total is unchanged, only its location moves. Suggested: add 99.13 USDC + 23311 NOCK ($318.54) to v4 USDC/NOCK 3.00% #3163450 (sells all its NOCK by a 4.36x rise); add 158.47 USDC + 17007 NOCK ($318.54) to Aero USDC/NOCK 0.30% (full range). If every range sold out, 146946 NOCK would remain. Meanwhile: HOLD & ACCRETE (NOCK LP Empty) — Total NOCK held is 196850 (+96850 above the 100000 floor). 2 NOCK LP positions tracked: 1 ranged (0 in range, 1 empty), 1 full range. +1 ETH/USDC range, measured only (0 in range). +4 ladders, measured only (4 empty). +3 WETH/NOCK bets, measured only (1 in range, 2 cashed out). $0.00 of LP fees uncollected. Liquid dry powder: $165.03 (wallet USDC $1115.03 less the larger of the $159.27 cash target and the $12.16 virtual tax reserve, and no more than the $165.03 the stable balance holds above the reserve). The $950.00 protected cash reserve is measured on wallet USDC plus the $0.00 of USDC in NOCK LP: $1115.03, $165.03 above it.",
+     "tier": "quiet",
+     "title": "REBUILD LP TRANCHES (No Net Cash Change)",
+     "what_changed": "The directive is REBUILD LP TRANCHES (No Net Cash Change).",
+     "would_sign": null
+    },
+    {
+     "card": "found_positions",
+     "deep_link": "#event-found-positions",
+     "id": "found_positions",
+     "kind": "found_positions",
+     "links": [],
+     "numbers": {
+      "tracked": "13"
+     },
+     "since": "2026-12-04T19:09:20.635321446+00:00",
+     "source": "derived_metrics.position_detection",
+     "text": "13 positions tracked from the chain · checked at block 66837124",
+     "tier": "quiet",
+     "title": "FOUND ON-CHAIN",
+     "what_changed": "Nothing new to decide.",
+     "would_sign": null
+    },
+    {
+     "card": "ladder_suggestion",
+     "deep_link": "#event-ladder-suggestion-nock",
+     "id": "ladder_suggestion:NOCK",
+     "kind": "ladder_suggestion",
+     "links": [],
+     "numbers": {
+      "deployed": "0",
+      "of": "3"
+     },
+     "since": "2026-12-04T19:09:20.635321446+00:00",
+     "source": "derived_metrics.ladder_suggestion",
+     "text": "Ladder: all 0 rungs deployed",
+     "tier": "quiet",
+     "title": "LADDER",
+     "what_changed": "Nothing is left to deposit.",
+     "would_sign": null
+    },
+    {
+     "card": "bet_suggestion",
+     "deep_link": "#event-bet-suggestion-weth-nock-bet-in-range",
+     "id": "bet_suggestion:WETH/NOCK:bet_in_range",
+     "kind": "bet_suggestion",
+     "links": [],
+     "numbers": {},
+     "since": "2026-12-05T20:49:18.607842476+00:00",
+     "source": "derived_metrics.bet_suggestion",
+     "text": "Bets: a bet is in range. No new one is suggested.",
+     "tier": "quiet",
+     "title": "WETH/NOCK BET",
+     "what_changed": "A bet is in range (1 of 3 tracked): it is shown instead of a new one.",
+     "would_sign": null
+    },
+    {
+     "card": "bet_suggestion",
+     "deep_link": "#event-bet-aerodrome-cl-base-6543553",
+     "id": "bet:aerodrome-cl:base:6543553",
+     "kind": "bet",
+     "links": [],
+     "numbers": {
+      "value_usd": "37.62"
+     },
+     "since": "2026-12-04T22:19:36.520506087+00:00",
+     "source": "derived_metrics.bet_suggestion.bets",
+     "text": "Bet $0.008955–$0.009701 per NOCK: in range; $37.62 now; 2.49 AERO earned ($0.80).",
+     "tier": "quiet",
+     "title": "BET IN RANGE",
+     "what_changed": "A bet is in range.",
+     "would_sign": null
+    },
+    {
+     "card": "bet_suggestion",
+     "deep_link": "#event-bet-aerodrome-cl-base-6556250",
+     "id": "bet:aerodrome-cl:base:6556250",
+     "kind": "bet",
+     "links": [],
+     "numbers": {
+      "value_usd": "36.65"
+     },
+     "since": "2026-12-05T01:24:22.271638337+00:00",
+     "source": "derived_metrics.bet_suggestion.bets",
+     "text": "Bet $0.01010–$0.01094 per NOCK: out of range, cashed out: it holds only NOCK; $36.65 now; 2.67 AERO earned ($0.86).",
+     "tier": "quiet",
+     "title": "BET CASHED OUT",
+     "what_changed": "A bet is out of range: it counts as cashed out.",
+     "would_sign": null
+    },
+    {
+     "card": "bet_suggestion",
+     "deep_link": "#event-bet-aerodrome-cl-base-6565296",
+     "id": "bet:aerodrome-cl:base:6565296",
+     "kind": "bet",
+     "links": [],
+     "numbers": {
+      "value_usd": "34.45"
+     },
+     "since": "2026-12-05T03:54:22.610209352+00:00",
+     "source": "derived_metrics.bet_suggestion.bets",
+     "text": "Bet $0.01072–$0.01161 per NOCK: out of range, cashed out: it holds only NOCK; $34.45 now; 0.52 AERO earned ($0.17).",
+     "tier": "quiet",
+     "title": "BET CASHED OUT",
+     "what_changed": "A bet is out of range: it counts as cashed out.",
+     "would_sign": null
+    },
+    {
+     "card": "collectible",
+     "deep_link": "#event-aero-rewards",
+     "id": "aero_rewards",
+     "kind": "aero_rewards",
+     "links": [],
+     "numbers": {
+      "rewards_usd": "1.83"
+     },
+     "since": "2026-12-04T22:24:22.147647943+00:00",
+     "source": "derived_metrics.global_status.collectible_rewards_usd",
+     "text": "$1.83 of AERO rewards can be collected in the Aero app. Optional.",
+     "tier": "quiet",
+     "title": "AERO REWARDS COLLECTABLE",
+     "what_changed": "Gauge rewards are waiting in the Aero app.",
+     "would_sign": null
+    },
+    {
+     "card": "closed_positions",
+     "deep_link": "#event-closed-aerodrome-cl-base-3449558",
+     "id": "closed:aerodrome-cl:base:3449558",
+     "kind": "closed_position",
+     "links": [],
+     "numbers": {},
+     "since": "2026-12-04T19:09:20.635321446+00:00",
+     "source": "closed_positions",
+     "text": "Aero CL #3449558 (aero-cl-weth-usdc): NFT #3449558 does not exist on position manager 0x4857db576ee0e45f10525ec59527bfd10beec60b: withdrawn and burned, or a mistyped nft_id",
+     "tier": "quiet",
+     "title": "POSITION CLOSED",
+     "what_changed": "Aero CL #3449558 (aero-cl-weth-usdc) no longer exists on-chain.",
+     "would_sign": null
+    },
+    {
+     "card": "closed_positions",
+     "deep_link": "#event-closed-aerodrome-cl-base-5070258",
+     "id": "closed:aerodrome-cl:base:5070258",
+     "kind": "closed_position",
+     "links": [],
+     "numbers": {},
+     "since": "2026-12-04T19:09:20.635321446+00:00",
+     "source": "closed_positions",
+     "text": "Aero CL #5070258 (tracked-bet-5070258): NFT #5070258 does not exist on position manager 0x4857db576ee0e45f10525ec59527bfd10beec60b: withdrawn and burned, or a mistyped nft_id",
+     "tier": "quiet",
+     "title": "POSITION CLOSED",
+     "what_changed": "Aero CL #5070258 (tracked-bet-5070258) no longer exists on-chain.",
+     "would_sign": null
+    },
+    {
+     "card": "closed_positions",
+     "deep_link": "#event-closed-aerodrome-cl-base-5477100",
+     "id": "closed:aerodrome-cl:base:5477100",
+     "kind": "closed_position",
+     "links": [],
+     "numbers": {},
+     "since": "2026-12-04T19:09:20.635321446+00:00",
+     "source": "closed_positions",
+     "text": "Aero CL #5477100 (tracked-bet-5477100): NFT #5477100 does not exist on position manager 0x4857db576ee0e45f10525ec59527bfd10beec60b: withdrawn and burned, or a mistyped nft_id",
+     "tier": "quiet",
+     "title": "POSITION CLOSED",
+     "what_changed": "Aero CL #5477100 (tracked-bet-5477100) no longer exists on-chain.",
+     "would_sign": null
+    },
+    {
+     "card": "closed_positions",
+     "deep_link": "#event-closed-aerodrome-cl-base-5560041",
+     "id": "closed:aerodrome-cl:base:5560041",
+     "kind": "closed_position",
+     "links": [],
+     "numbers": {},
+     "since": "2026-12-04T19:09:20.635321446+00:00",
+     "source": "closed_positions",
+     "text": "Aero CL #5560041 (tracked-bet-5560041): NFT #5560041 does not exist on position manager 0x4857db576ee0e45f10525ec59527bfd10beec60b: withdrawn and burned, or a mistyped nft_id",
+     "tier": "quiet",
+     "title": "POSITION CLOSED",
+     "what_changed": "Aero CL #5560041 (tracked-bet-5560041) no longer exists on-chain.",
+     "would_sign": null
+    },
+    {
+     "card": "closed_positions",
+     "deep_link": "#event-closed-aerodrome-cl-base-5584842",
+     "id": "closed:aerodrome-cl:base:5584842",
+     "kind": "closed_position",
+     "links": [],
+     "numbers": {},
+     "since": "2026-12-04T19:09:20.635321446+00:00",
+     "source": "closed_positions",
+     "text": "Aero CL #5584842 (tracked-bet-5584842): NFT #5584842 does not exist on position manager 0x4857db576ee0e45f10525ec59527bfd10beec60b: withdrawn and burned, or a mistyped nft_id",
+     "tier": "quiet",
+     "title": "POSITION CLOSED",
+     "what_changed": "Aero CL #5584842 (tracked-bet-5584842) no longer exists on-chain.",
+     "would_sign": null
+    },
+    {
+     "card": "closed_positions",
+     "deep_link": "#event-closed-aerodrome-cl-base-6306299",
+     "id": "closed:aerodrome-cl:base:6306299",
+     "kind": "closed_position",
+     "links": [],
+     "numbers": {},
+     "since": "2026-12-04T19:09:20.635321446+00:00",
+     "source": "closed_positions",
+     "text": "Aero CL #6306299 (tracked-bet-6306299): NFT #6306299 does not exist on position manager 0x4857db576ee0e45f10525ec59527bfd10beec60b: withdrawn and burned, or a mistyped nft_id",
+     "tier": "quiet",
+     "title": "POSITION CLOSED",
+     "what_changed": "Aero CL #6306299 (tracked-bet-6306299) no longer exists on-chain.",
+     "would_sign": null
+    },
+    {
+     "card": "closed_positions",
+     "deep_link": "#event-closed-aerodrome-cl-base-6509593",
+     "id": "closed:aerodrome-cl:base:6509593",
+     "kind": "closed_position",
+     "links": [],
+     "numbers": {},
+     "since": "2026-12-04T22:19:36.520506087+00:00",
+     "source": "closed_positions",
+     "text": "Aero CL #6509593 (tracked-bet-6509593): NFT #6509593 does not exist on position manager 0x4857db576ee0e45f10525ec59527bfd10beec60b: withdrawn and burned, or a mistyped nft_id",
+     "tier": "quiet",
+     "title": "POSITION CLOSED",
+     "what_changed": "Aero CL #6509593 (tracked-bet-6509593) no longer exists on-chain.",
+     "would_sign": null
+    }
+   ],
+   "fee_yield": {
+    "computed_at": "2026-12-06T11:20:09Z",
+    "constants_note": "window_days, max_gap_seconds, day_min_seconds and refresh_seconds are measurement and display constants, not settings",
+    "day_min_seconds": 72000,
+    "excluded": [
+     {
+      "position_id": "aerodrome-cl:base:6543553",
+      "reason": "a WETH/NOCK pool: fees are measured only in USDC/NOCK pools, where a ladder sits"
+     },
+     {
+      "position_id": "aerodrome-cl:base:6556250",
+      "reason": "a WETH/NOCK pool: fees are measured only in USDC/NOCK pools, where a ladder sits"
+     },
+     {
+      "position_id": "aerodrome-cl:base:6565296",
+      "reason": "a WETH/NOCK pool: fees are measured only in USDC/NOCK pools, where a ladder sits"
+     },
+     {
+      "position_id": "aerodrome:base:0x770fe8fc9248c6382950a86e39a9391b41d59e0a",
+      "reason": "a full-range position (a basic Aero pool): it has no range to measure, and its claimFees reverts"
+     },
+     {
+      "position_id": "uniswap-v4:base:3244699",
+      "reason": "a tracked ladder (#167): its rungs are not the measuring range"
+     },
+     {
+      "position_id": "uniswap-v4:base:3244700",
+      "reason": "a tracked ladder (#167): its rungs are not the measuring range"
+     },
+     {
+      "position_id": "uniswap-v4:base:3244701",
+      "reason": "a tracked ladder (#167): its rungs are not the measuring range"
+     },
+     {
+      "position_id": "uniswap-v4:base:3249844",
+      "reason": "a tracked ladder (#167): its rungs are not the measuring range"
+     }
+    ],
+    "max_gap_seconds": 7200,
+    "pools": [
+     {
+      "by_day": [],
+      "covered_tick_lower": 262200,
+      "covered_tick_upper": 282300,
+      "detail_note": "by_day and spans are left out of the stored row: the latest snapshot in the worker's memory carries it, and the next cycle measures it again",
+      "fee_tier_bps": 300,
+      "from": "2026-11-14T04:38:29Z",
+      "intervals": 4876,
+      "label": "v4 USDC/NOCK 3.00% #3163450",
+      "measured_by": "uniswap-v4:base:3163450",
+      "measured_seconds": 1491486.541,
+      "nock_per_liquidity_day": "1.580861e-13",
+      "pool_id": "0x064a5df2ecfcb7c05779b147aa38e4b0e91c966267fbdbc8cf16addd83636b13",
+      "pool_price_usd": "0.00941227",
+      "reason": null,
+      "rows": 6113,
+      "skipped": {
+       "fees_fell": 9,
+       "gap": 1,
+       "liquidity_changed": 11,
+       "out_of_range": 0,
+       "pool_inactive": 0,
+       "staked": 0,
+       "unreadable": 0,
+       "zero_liquidity": 1215
+      },
+      "skipped_seconds": {
+       "fees_fell": 2676.283,
+       "gap": 14179.252,
+       "liquidity_changed": 3379.08,
+       "out_of_range": 0.0,
+       "pool_inactive": 0.0,
+       "staked": 0.0,
+       "unreadable": 0.0,
+       "zero_liquidity": 411378.784
+      },
+      "spans": [],
+      "spans_reason": null,
+      "status": "measured",
+      "tick_spacing": 300,
+      "to": "2026-12-06T10:50:09Z",
+      "usd_per_1e15_liquidity_day": "3.3427",
+      "usd_per_liquidity_day": "3.342673e-15",
+      "usdc_per_liquidity_day": "1.854723e-15",
+      "zero_fee_gap_intervals": 0
+     }
+    ],
+    "reason": null,
+    "refresh_seconds": 3600,
+    "statement": "Measured from stored snapshots of our own tracked ranges: swap fees per unit of liquidity while in range. A past measurement, not a forecast. The stored market volume of another pool is never used.",
+    "status": "measured",
+    "window_days": 30
+   },
+   "floor_breach": {
+    "assumption": "Each pool is moved by the same multiple from its own current price. WETH/NOCK ranges hold ETH/USD constant (a NOCK/USD multiple is the same NOCK/ETH multiple). Full-range pools follow x*y=k on the wallet's share and never sell out. Uncollected NOCK fees count as held. Gas-side ranges with no NOCK leg hold no NOCK.",
+    "crossing": {
+     "level_nock": "100000",
+     "multiple": null,
+     "pct_above_spot": null,
+     "price_usd": null,
+     "status": "never"
+    },
+    "fees_nock": "0",
+    "first_to_sell_out": "Aero CL WETH/NOCK 0.97% #6543553",
+    "floor_nock": "100000",
+    "largest_seller": null,
+    "nock_if_all_sold": "187264",
+    "nock_now": "196850",
+    "positions": [
+     {
+      "full_range": false,
+      "label": "v4 USDC/NOCK 3.00% #3163450",
+      "nock_at_crossing": null,
+      "nock_now": "0",
+      "note": "empty",
+      "position_id": "uniswap-v4:base:3163450",
+      "sold_out_at_multiple": null,
+      "sold_out_at_price_usd": null
+     },
+     {
+      "full_range": true,
+      "label": "Aero USDC/NOCK 0.30% (full range)",
+      "nock_at_crossing": null,
+      "nock_now": "0",
+      "note": "full range: sells gradually as price rises and never empties",
+      "position_id": "aerodrome:base:0x770fe8fc9248c6382950a86e39a9391b41d59e0a",
+      "sold_out_at_multiple": null,
+      "sold_out_at_price_usd": null
+     },
+     {
+      "full_range": false,
+      "label": "v4 USDC/NOCK 3.00% #3244699",
+      "nock_at_crossing": null,
+      "nock_now": "0",
+      "note": "empty",
+      "position_id": "uniswap-v4:base:3244699",
+      "sold_out_at_multiple": null,
+      "sold_out_at_price_usd": null
+     },
+     {
+      "full_range": false,
+      "label": "v4 USDC/NOCK 3.00% #3244700",
+      "nock_at_crossing": null,
+      "nock_now": "0",
+      "note": "empty",
+      "position_id": "uniswap-v4:base:3244700",
+      "sold_out_at_multiple": null,
+      "sold_out_at_price_usd": null
+     },
+     {
+      "full_range": false,
+      "label": "v4 USDC/NOCK 3.00% #3244701",
+      "nock_at_crossing": null,
+      "nock_now": "0",
+      "note": "empty",
+      "position_id": "uniswap-v4:base:3244701",
+      "sold_out_at_multiple": null,
+      "sold_out_at_price_usd": null
+     },
+     {
+      "full_range": false,
+      "label": "v4 USDC/NOCK 3.00% #3249844",
+      "nock_at_crossing": null,
+      "nock_now": "0",
+      "note": "empty",
+      "position_id": "uniswap-v4:base:3249844",
+      "sold_out_at_multiple": null,
+      "sold_out_at_price_usd": null
+     },
+     {
+      "full_range": false,
+      "label": "Aero CL WETH/NOCK 0.97% #6543553",
+      "nock_at_crossing": null,
+      "nock_now": "2032",
+      "note": null,
+      "position_id": "aerodrome-cl:base:6543553",
+      "sold_out_at_multiple": "1.0412",
+      "sold_out_at_price_usd": "0.009800"
+     },
+     {
+      "full_range": false,
+      "label": "Aero CL WETH/NOCK 0.97% #6556250",
+      "nock_at_crossing": null,
+      "nock_now": "3893",
+      "note": null,
+      "position_id": "aerodrome-cl:base:6556250",
+      "sold_out_at_multiple": "1.1740",
+      "sold_out_at_price_usd": "0.011050"
+     },
+     {
+      "full_range": false,
+      "label": "Aero CL WETH/NOCK 0.97% #6565296",
+      "nock_at_crossing": null,
+      "nock_now": "3660",
+      "note": null,
+      "position_id": "aerodrome-cl:base:6565296",
+      "sold_out_at_multiple": "1.2466",
+      "sold_out_at_price_usd": "0.011733"
+     }
+    ],
+    "reason": null,
+    "spot_price_usd": "0.009412",
+    "status": "never",
+    "tolerated": {
+     "level_nock": "90000",
+     "multiple": null,
+     "pct_above_spot": null,
+     "price_usd": null,
+     "status": "never"
+    },
+    "wallet_nock": "187264"
+   },
+   "global_status": {
+    "aero_note": null,
+    "aero_price_usd": "0.322149",
+    "cash_reserve_usdc": "950.00",
+    "closed_positions_count": 7,
+    "closed_positions_note": "7 configured positions are closed and are not counted in any total: Aero CL #3449558 (aero-cl-weth-usdc) (NFT #3449558 no longer exists: withdrawn and burned, or a mistyped nft_id); Aero CL #5070258 (tracked-bet-5070258) (NFT #5070258 no longer exists: withdrawn and burned, or a mistyped nft_id); Aero CL #5477100 (tracked-bet-5477100) (NFT #5477100 no longer exists: withdrawn and burned, or a mistyped nft_id); Aero CL #5560041 (tracked-bet-5560041) (NFT #5560041 no longer exists: withdrawn and burned, or a mistyped nft_id); Aero CL #5584842 (tracked-bet-5584842) (NFT #5584842 no longer exists: withdrawn and burned, or a mistyped nft_id); Aero CL #6306299 (tracked-bet-6306299) (NFT #6306299 no longer exists: withdrawn and burned, or a mistyped nft_id); Aero CL #6509593 (tracked-bet-6509593) (NFT #6509593 no longer exists: withdrawn and burned, or a mistyped nft_id). The entry of Aero CL #3449558 (aero-cl-weth-usdc) can be removed from config.yaml. Aero CL #5070258 (tracked-bet-5070258) was tracked from the chain, not from config.yaml: UNTRACK removes it from this list. Aero CL #5477100 (tracked-bet-5477100) was tracked from the chain, not from config.yaml: UNTRACK removes it from this list. Aero CL #5560041 (tracked-bet-5560041) was tracked from the chain, not from config.yaml: UNTRACK removes it from this list. Aero CL #5584842 (tracked-bet-5584842) was tracked from the chain, not from config.yaml: UNTRACK removes it from this list. Aero CL #6306299 (tracked-bet-6306299) was tracked from the chain, not from config.yaml: UNTRACK removes it from this list. Aero CL #6509593 (tracked-bet-6509593) was tracked from the chain, not from config.yaml: UNTRACK removes it from this list.",
+    "collectible_rewards_note": null,
+    "collectible_rewards_usd": "1.83",
+    "dry_powder_usdc": "165.03",
+    "eth_price_usd": "1407.06",
+    "gas_to_fee_delta_usd": "-0.01",
+    "high_water_mark_date": "2026-11-23T14:26:20.401515+00:00",
+    "high_water_mark_usd": "4179.36",
+    "ladder_bottom_usd": "0.01000000",
+    "ladder_rungs": [
+     {
+      "high": "band",
+      "low_usd": null,
+      "rung": "cap",
+      "share": null
+     },
+     {
+      "high": "spot",
+      "low_usd": "0.01100000",
+      "rung": "near",
+      "share": "0.15"
+     },
+     {
+      "high": "0.01100000",
+      "low_usd": "0.01000000",
+      "rung": "deep",
+      "share": "0.85"
+     }
+    ],
+    "lp_floor_tolerance_bps": 1000,
+    "lp_nock_budget": "97264.2333",
+    "nock_floor_delta": "96850",
+    "nock_floor_target": "100000",
+    "regime": "normal",
+    "reserve_headroom_usdc": "165.03",
+    "reserve_ladder_usdc": "0.00",
+    "reserve_stable_usdc": "1115.03",
+    "rsi_14": "26.8",
+    "rsi_14_1d": "35.6",
+    "shot_advice_action": "REBUILD LP TRANCHES (No Net Cash Change)",
+    "shot_advice_details": "NOCK LP holds $0.00 against a $637.08 target (20% of portfolio), $637.08 short. Re-establishing ranges from NOCK and USDC already held is a reposition, not a purchase: the stable total is unchanged, only its location moves. Suggested: add 99.13 USDC + 23311 NOCK ($318.54) to v4 USDC/NOCK 3.00% #3163450 (sells all its NOCK by a 4.36x rise); add 158.47 USDC + 17007 NOCK ($318.54) to Aero USDC/NOCK 0.30% (full range). If every range sold out, 146946 NOCK would remain. Meanwhile: HOLD & ACCRETE (NOCK LP Empty) — Total NOCK held is 196850 (+96850 above the 100000 floor). 2 NOCK LP positions tracked: 1 ranged (0 in range, 1 empty), 1 full range. +1 ETH/USDC range, measured only (0 in range). +4 ladders, measured only (4 empty). +3 WETH/NOCK bets, measured only (1 in range, 2 cashed out). $0.00 of LP fees uncollected. Liquid dry powder: $165.03 (wallet USDC $1115.03 less the larger of the $159.27 cash target and the $12.16 virtual tax reserve, and no more than the $165.03 the stable balance holds above the reserve). The $950.00 protected cash reserve is measured on wallet USDC plus the $0.00 of USDC in NOCK LP: $1115.03, $165.03 above it.",
+    "total_collectible_usd": "1.83",
+    "total_eth_amount": "0.154629",
+    "total_eth_usd": "217.57",
+    "total_fees_accrued_usd": "0.00",
+    "total_fees_claimable_usd": "0.00",
+    "total_native_usd": "1852.80",
+    "total_nock_amount": "196850",
+    "total_portfolio_usd": "3185.41",
+    "total_stable_usd": "1115.03",
+    "total_usdc_amount": "1115.03",
+    "unclaimed_aero_amount": "5.684534",
+    "unclaimed_aero_usd": "1.83",
+    "wallet_aero_amount": "0.000000",
+    "wallet_aero_usd": "0.00",
+    "wallet_gas_eth": "0.141483",
+    "wallet_gas_usd": "199.08"
+   },
+   "ladder_maintenance": {
+    "gap_limit_seconds": 86490,
+    "history": "The clocks (out of range since, the last suggestion, the lowest price and the most converted a deep rung saw) are carried from the previous snapshot: in memory from cycle to cycle, and from the latest stored snapshot after a restart. A gap longer than the sync window plus 90 s restarts the out-of-range clock and any standing suggestion; the lowest price and the most converted are kept, with a note that the price was not watched in the gap. No table holds them: a lost database restarts them.",
+    "rules": {
+     "deep_bottom_report": {
+      "invalid": [],
+      "needs": [],
+      "status": "on",
+      "text": "A deep rung fully converted at its bottom is reported; there is no setting."
+     },
+     "deep_pull": {
+      "invalid": [],
+      "needs": [],
+      "status": "on",
+      "text": "The deep-rung pull rule is on, with your settings."
+     },
+     "near_move": {
+      "invalid": [],
+      "needs": [],
+      "status": "on",
+      "text": "The near-rung move rule is on, with your settings."
+     }
+    },
+    "rungs": [
+     {
+      "bottom_usd": "0.01313098",
+      "clock": {
+       "above_since": null,
+       "episode": null,
+       "last_cleared_at": null,
+       "suggested_since": null
+      },
+      "event": null,
+      "fees_earned_usd": "0.00",
+      "gates": [],
+      "label": "v4 USDC/NOCK 3.00% #3244699",
+      "move": null,
+      "nock_now": "0.0000",
+      "pool_price_usd": "0.00941227",
+      "position_id": "uniswap-v4:base:3244699",
+      "pull": null,
+      "rule": "cap_statement",
+      "rung": "cap",
+      "short_label": "Cap #3244699",
+      "state": "empty",
+      "status": "not_applicable",
+      "text": "Cap #3244699: empty: the NFT holds no liquidity. No rule applies.",
+      "tick_lower": 273300,
+      "tick_upper": 273600,
+      "top_usd": "0.01353085",
+      "usdc_now": "0.00"
+     },
+     {
+      "bottom_usd": "0.01096801",
+      "clock": {
+       "above_since": null,
+       "episode": null,
+       "last_cleared_at": "2026-11-24T01:26:20.044670622+00:00",
+       "suggested_since": null
+      },
+      "event": null,
+      "fees_earned_usd": "0.00",
+      "gates": [],
+      "label": "v4 USDC/NOCK 3.00% #3244700",
+      "move": null,
+      "nock_now": "0.0000",
+      "pool_price_usd": "0.00941227",
+      "position_id": "uniswap-v4:base:3244700",
+      "pull": null,
+      "rule": "near_move",
+      "rung": "near",
+      "short_label": "Near rung #3244700",
+      "state": "empty",
+      "status": "not_applicable",
+      "text": "Near rung #3244700: empty: the NFT holds no liquidity. No rule applies.",
+      "tick_lower": 273600,
+      "tick_upper": 275400,
+      "top_usd": "0.01313098",
+      "usdc_now": "0.00"
+     },
+     {
+      "bottom_usd": "0.01002405",
+      "clock": {
+       "above_since": null,
+       "episode": null,
+       "last_cleared_at": null,
+       "suggested_since": null
+      },
+      "event": null,
+      "fees_earned_usd": "0.00",
+      "gates": [],
+      "label": "v4 USDC/NOCK 3.00% #3244701",
+      "move": null,
+      "nock_now": "0.0000",
+      "pool_price_usd": "0.00941227",
+      "position_id": "uniswap-v4:base:3244701",
+      "pull": null,
+      "rule": "deep_pull",
+      "rung": "deep",
+      "short_label": "Deep rung #3244701",
+      "state": "empty",
+      "status": "not_applicable",
+      "text": "Deep rung #3244701: empty: the NFT holds no liquidity. No rule applies.",
+      "tick_lower": 275400,
+      "tick_upper": 276300,
+      "top_usd": "0.01096801",
+      "usdc_now": "0.00"
+     },
+     {
+      "bottom_usd": "0.01313098",
+      "clock": {
+       "above_since": null,
+       "episode": null,
+       "last_cleared_at": null,
+       "suggested_since": null
+      },
+      "event": null,
+      "fees_earned_usd": "0.00",
+      "gates": [],
+      "label": "v4 USDC/NOCK 3.00% #3249844",
+      "move": null,
+      "nock_now": "0.0000",
+      "pool_price_usd": "0.00941227",
+      "position_id": "uniswap-v4:base:3249844",
+      "pull": null,
+      "rule": "cap_statement",
+      "rung": "cap",
+      "short_label": "Cap #3249844",
+      "state": "empty",
+      "status": "not_applicable",
+      "text": "Cap #3249844: empty: the NFT holds no liquidity. No rule applies.",
+      "tick_lower": 271800,
+      "tick_upper": 273600,
+      "top_usd": "0.01572049",
+      "usdc_now": "0.00"
+     }
+    ],
+    "settings": {
+     "cooldown_hours": "24",
+     "deep_pull_fill_fraction": "0.5",
+     "deep_pull_recovery_pct": "5",
+     "hysteresis_pct": "2",
+     "max_gas_payback_days": "30",
+     "min_hours_out_of_range": "24"
+    },
+    "settings_key": "operator_profile.ladder_maintenance",
+    "statement": "Measurements against your own restraint settings (operator_profile.ladder_maintenance, no defaults). NockNock builds no transaction and signs and sends nothing; whether and when is your decision.",
+    "watched_since_previous": true
+   },
+   "ladder_profile": {
+    "axis": "usd_per_nock_log",
+    "bars": [
+     {
+      "capital_basis": "value_now",
+      "capital_usd": "0.00",
+      "clip_text": "continues from $0.005501 to $0.04106",
+      "clipped_high": true,
+      "clipped_low": true,
+      "density": "0.000000",
+      "high_usd": "0.04105518",
+      "label": "v4 USDC/NOCK 3.00% #3163450",
+      "low_usd": "0.00550148",
+      "name": "#3163450",
+      "position_id": "uniswap-v4:base:3163450",
+      "role": "other",
+      "status": "measured",
+      "text": "#3163450 $0.00"
+     },
+     {
+      "capital_basis": "usdc_at_top",
+      "capital_usd": "0.00",
+      "clip_text": null,
+      "clipped_high": false,
+      "clipped_low": false,
+      "density": "0.000000",
+      "high_usd": "0.01353085",
+      "label": "v4 USDC/NOCK 3.00% #3244699",
+      "low_usd": "0.01313098",
+      "name": "cap",
+      "position_id": "uniswap-v4:base:3244699",
+      "role": "cap",
+      "status": "measured",
+      "text": "cap $0.00"
+     },
+     {
+      "capital_basis": "usdc_at_top",
+      "capital_usd": "0.00",
+      "clip_text": null,
+      "clipped_high": false,
+      "clipped_low": false,
+      "density": "0.000000",
+      "high_usd": "0.01313098",
+      "label": "v4 USDC/NOCK 3.00% #3244700",
+      "low_usd": "0.01096801",
+      "name": "near",
+      "position_id": "uniswap-v4:base:3244700",
+      "role": "near",
+      "status": "measured",
+      "text": "near $0.00"
+     },
+     {
+      "capital_basis": "usdc_at_top",
+      "capital_usd": "0.00",
+      "clip_text": null,
+      "clipped_high": false,
+      "clipped_low": false,
+      "density": "0.000000",
+      "high_usd": "0.01096801",
+      "label": "v4 USDC/NOCK 3.00% #3244701",
+      "low_usd": "0.01002405",
+      "name": "deep",
+      "position_id": "uniswap-v4:base:3244701",
+      "role": "deep",
+      "status": "measured",
+      "text": "deep $0.00"
+     },
+     {
+      "capital_basis": "usdc_at_top",
+      "capital_usd": "0.00",
+      "clip_text": null,
+      "clipped_high": false,
+      "clipped_low": false,
+      "density": "0.000000",
+      "high_usd": "0.01572049",
+      "label": "v4 USDC/NOCK 3.00% #3249844",
+      "low_usd": "0.01313098",
+      "name": "cap",
+      "position_id": "uniswap-v4:base:3249844",
+      "role": "cap",
+      "status": "measured",
+      "text": "cap $0.00"
+     }
+    ],
+    "cash_reserve_usdc": "950.00",
+    "full_range": [
+     {
+      "label": "Aero USDC/NOCK 0.30% (full range)",
+      "position_id": "aerodrome:base:0x770fe8fc9248c6382950a86e39a9391b41d59e0a",
+      "text": "Aero USDC/NOCK 0.30% (full range) $0.00: full range, no finite width, not drawn",
+      "value_usd": "0.00"
+     }
+    ],
+    "ladder_bottom_usd": "0.01000000",
+    "not_drawn": [
+     {
+      "label": "Aero CL WETH/NOCK 0.97% #6543553",
+      "position_id": "aerodrome-cl:base:6543553",
+      "reason": "not a USDC/NOCK pair: its bounds are not USD prices"
+     },
+     {
+      "label": "Aero CL WETH/NOCK 0.97% #6556250",
+      "position_id": "aerodrome-cl:base:6556250",
+      "reason": "not a USDC/NOCK pair: its bounds are not USD prices"
+     },
+     {
+      "label": "Aero CL WETH/NOCK 0.97% #6565296",
+      "position_id": "aerodrome-cl:base:6565296",
+      "reason": "not a USDC/NOCK pair: its bounds are not USD prices"
+     }
+    ],
+    "reserve_note": "$950.00 reserve kept for prices below the ladder bottom",
+    "segments": [
+     {
+      "density": "0.000000",
+      "high_usd": "0.01002405",
+      "includes_unknown": false,
+      "low_usd": "0.00550148",
+      "position_ids": [
+       "uniswap-v4:base:3163450"
+      ]
+     },
+     {
+      "density": "0.000000",
+      "high_usd": "0.01096801",
+      "includes_unknown": false,
+      "low_usd": "0.01002405",
+      "position_ids": [
+       "uniswap-v4:base:3163450",
+       "uniswap-v4:base:3244701"
+      ]
+     },
+     {
+      "density": "0.000000",
+      "high_usd": "0.01313098",
+      "includes_unknown": false,
+      "low_usd": "0.01096801",
+      "position_ids": [
+       "uniswap-v4:base:3163450",
+       "uniswap-v4:base:3244700"
+      ]
+     },
+     {
+      "density": "0.000000",
+      "high_usd": "0.01353085",
+      "includes_unknown": false,
+      "low_usd": "0.01313098",
+      "position_ids": [
+       "uniswap-v4:base:3163450",
+       "uniswap-v4:base:3244699",
+       "uniswap-v4:base:3249844"
+      ]
+     },
+     {
+      "density": "0.000000",
+      "high_usd": "0.01572049",
+      "includes_unknown": false,
+      "low_usd": "0.01353085",
+      "position_ids": [
+       "uniswap-v4:base:3163450",
+       "uniswap-v4:base:3249844"
+      ]
+     },
+     {
+      "density": "0.000000",
+      "high_usd": "0.04105518",
+      "includes_unknown": false,
+      "low_usd": "0.01572049",
+      "position_ids": [
+       "uniswap-v4:base:3163450"
+      ]
+     }
+    ],
+    "spot_usd": "0.00941227",
+    "statement": "Each bar spans a range's low to high price on a logarithmic axis; its height is capital / ln(high/low), so its area is its capital. A ladder rung's capital is its value as all USDC at its top, which does not change with the price; any other range's is its value now. A measurement of what is deployed, not a target.",
+    "view_high_usd": "0.01650651",
+    "view_low_usd": "0.00952381"
+   },
+   "ladder_shape": {
+    "cap": "sized",
+    "cap_reason": null,
+    "combined": null,
+    "computed_at": "2026-12-06T11:50:10Z",
+    "detail_note": "the grid, the full fee estimates, the floor-crossing detail, round trips and notes are left out of the stored row: the latest snapshot in the worker's memory carries it, and the next cycle measures it again",
+    "dust": {
+     "liquidity_tolerance": 1e-06,
+     "note": "display constants, not settings",
+     "usdc": 1.0
+    },
+    "fit": {
+     "allowed_rule": "the shared reserve gate's most at $0.01000000: the wallet's USDC plus the USDC every range holds there, less the $950.00 reserve, and never more than the wallet holds",
+     "allowed_usdc": "165.03",
+     "factor": null,
+     "minimum_usdc": "1.00",
+     "needed_usdc": "0.00",
+     "rule": "once a near or deep rung is deposited the cap takes only what the reserve leaves beside the near and deep rungs still to deposit; when they alone need more than the reserve allows, each deposit left is cut pro rata (by the same fraction), so the shape keeps its proportions, and the shortfall is stated",
+     "shortfall_usdc": null,
+     "status": "nothing_left"
+    },
+    "floor_breach_effect": null,
+    "gate": {
+     "cash_reserve_usdc": null,
+     "margin_usdc": null,
+     "max_usdc_total": "165.03",
+     "price_usd": "0.01000000",
+     "rule": "your ladder bottom (operator_profile.ladder_bottom_usd $0.01000000), below the deepest rung's bottom",
+     "stable_at_gate_usdc": null,
+     "status": null
+    },
+    "headroom_rule": "the shared reserve gate's most at $0.01000000: the wallet's USDC plus the USDC every range holds there, less the $950.00 reserve, and never more than the wallet holds",
+    "headroom_usdc": "165.03",
+    "nock_budget": {
+     "lp_nock_budget": null,
+     "nock_needed": null,
+     "nock_needed_by_rung": null,
+     "status": null
+    },
+    "pool": {
+     "label": "v4 USDC/NOCK 3.00% #3163450",
+     "pool_price_usd": "0.00941227",
+     "pool_tick": 276929,
+     "position_id": "uniswap-v4:base:3163450",
+     "tick_spacing": 300
+    },
+    "reason": "nothing is left to deposit: every configured rung is deployed by liquidity (or passed, found on-chain, under the minimum or with no cap, as each says)",
+    "rest_rule": "frozen by the near rung already deposited (the first deposited, by its deposit block): its $111.09 of USDC at its top is its share of $740.60, which the near and deep shares divide; it does not move with the price",
+    "rest_usdc": "740.60",
+    "rungs": [
+     {
+      "amount0_raw": null,
+      "amount1_raw": null,
+      "avg_buy_price_usd": null,
+      "cap": null,
+      "counterparts": [
+       "uniswap-v4:base:3244699"
+      ],
+      "deployed_nock": "0.0000",
+      "deployed_usdc": "0.000000",
+      "fee_estimate": {
+       "band_usd_per_day": null,
+       "detail_note": "the full estimate is left out of the stored row: the latest snapshot in the worker's memory carries it, and the next cycle measures it again",
+       "in_range_share_pct": null,
+       "intervals": null,
+       "measured_days": null,
+       "per_day_in_range_diluted_usd": null,
+       "per_day_in_range_usd": null,
+       "reason": null,
+       "replay_edge_upper_usd": null,
+       "replay_inside_upper_usd": null,
+       "status": null
+      },
+      "fit_factor": null,
+      "found": [],
+      "high_pct": null,
+      "high_rule": null,
+      "high_usd": null,
+      "in_range_now": false,
+      "index": 1,
+      "liquidity_human": null,
+      "liquidity_raw": null,
+      "low_pct": null,
+      "low_usd": null,
+      "nock": null,
+      "nock_bought_at_bottom": null,
+      "nock_held_at_bottom": null,
+      "nock_per_usdc_at_high": null,
+      "nock_per_usdc_at_low": null,
+      "nock_raw": null,
+      "note": null,
+      "out_of_range_above_now": null,
+      "over_by_usdc": null,
+      "reason": "it holds no liquidity now; it is not offered again (re-laddering is #169's)",
+      "remaining_liquidity": "0",
+      "remaining_nock": "0.0000",
+      "remaining_usdc": "0.000000",
+      "remaining_usdc_at_top": null,
+      "rung": "cap",
+      "share": null,
+      "status": "withdrawn",
+      "target_liquidity": "1595712642669859",
+      "target_nock": "0.0000",
+      "target_usdc": "0.000000",
+      "tick_lower": 273300,
+      "tick_upper": 273600,
+      "tracked_liquidity": "1595712642669859",
+      "usdc": null,
+      "usdc_raw": null
+     },
+     {
+      "amount0_raw": null,
+      "amount1_raw": null,
+      "avg_buy_price_usd": null,
+      "cap": null,
+      "counterparts": [
+       "uniswap-v4:base:3244700"
+      ],
+      "deployed_nock": null,
+      "deployed_usdc": "111.090000",
+      "fee_estimate": {
+       "band_usd_per_day": null,
+       "detail_note": "the full estimate is left out of the stored row: the latest snapshot in the worker's memory carries it, and the next cycle measures it again",
+       "in_range_share_pct": null,
+       "intervals": null,
+       "measured_days": null,
+       "per_day_in_range_diluted_usd": null,
+       "per_day_in_range_usd": null,
+       "reason": null,
+       "replay_edge_upper_usd": null,
+       "replay_inside_upper_usd": null,
+       "status": null
+      },
+      "fit_factor": null,
+      "found": [],
+      "high_pct": null,
+      "high_rule": null,
+      "high_usd": null,
+      "in_range_now": false,
+      "index": 2,
+      "liquidity_human": null,
+      "liquidity_raw": null,
+      "low_pct": null,
+      "low_usd": null,
+      "nock": null,
+      "nock_bought_at_bottom": null,
+      "nock_held_at_bottom": null,
+      "nock_per_usdc_at_high": null,
+      "nock_per_usdc_at_low": null,
+      "nock_raw": null,
+      "note": null,
+      "out_of_range_above_now": null,
+      "over_by_usdc": null,
+      "reason": "it holds no liquidity now; it is not offered again (re-laddering is #169's)",
+      "remaining_liquidity": "0",
+      "remaining_nock": "0.0000",
+      "remaining_usdc": "0.000000",
+      "remaining_usdc_at_top": "0.000000",
+      "rung": "near",
+      "share": "0.15",
+      "status": "withdrawn",
+      "target_liquidity": "1126422639810375",
+      "target_nock": null,
+      "target_usdc": "111.090000",
+      "tick_lower": 273600,
+      "tick_upper": 275400,
+      "tracked_liquidity": "1126422639810375",
+      "usdc": null,
+      "usdc_raw": null
+     },
+     {
+      "amount0_raw": null,
+      "amount1_raw": null,
+      "avg_buy_price_usd": null,
+      "cap": null,
+      "counterparts": [
+       "uniswap-v4:base:3244701"
+      ],
+      "deployed_nock": null,
+      "deployed_usdc": "629.520000",
+      "fee_estimate": {
+       "band_usd_per_day": null,
+       "detail_note": "the full estimate is left out of the stored row: the latest snapshot in the worker's memory carries it, and the next cycle measures it again",
+       "in_range_share_pct": null,
+       "intervals": null,
+       "measured_days": null,
+       "per_day_in_range_diluted_usd": null,
+       "per_day_in_range_usd": null,
+       "reason": null,
+       "replay_edge_upper_usd": null,
+       "replay_inside_upper_usd": null,
+       "status": null
+      },
+      "fit_factor": null,
+      "found": [],
+      "high_pct": null,
+      "high_rule": null,
+      "high_usd": null,
+      "in_range_now": false,
+      "index": 3,
+      "liquidity_human": null,
+      "liquidity_raw": null,
+      "low_pct": null,
+      "low_usd": null,
+      "nock": null,
+      "nock_bought_at_bottom": null,
+      "nock_held_at_bottom": null,
+      "nock_per_usdc_at_high": null,
+      "nock_per_usdc_at_low": null,
+      "nock_raw": null,
+      "note": null,
+      "out_of_range_above_now": null,
+      "over_by_usdc": null,
+      "reason": "it holds no liquidity now; it is not offered again (re-laddering is #169's)",
+      "remaining_liquidity": "0",
+      "remaining_nock": "0.0000",
+      "remaining_usdc": "0.000000",
+      "remaining_usdc_at_top": "0.000000",
+      "rung": "deep",
+      "share": "0.85",
+      "status": "withdrawn",
+      "target_liquidity": "13660995725341992",
+      "target_nock": null,
+      "target_usdc": "629.510000",
+      "tick_lower": 275400,
+      "tick_upper": 276300,
+      "tracked_liquidity": "13661212735329632",
+      "usdc": null,
+      "usdc_raw": null
+     }
+    ],
+    "source": "operator_profile.ladder_rungs",
+    "statement": "The operator's own ladder shape (operator_profile.ladder_rungs), planned from this snapshot against the ladder rungs already tracked and sized to the shared reserve gate's most. A measurement for a card with no inputs: NockNock does not choose the shape, and nothing is signed or sent.",
+    "status": "deployed",
+    "total_rule": "the near and deep rungs' USDC at their tops plus the cap's USDC now",
+    "total_usdc": "740.60",
+    "tracked_usdc": "0.00",
+    "unmatched": [
+     {
+      "deployed_usdc": "0.00",
+      "note": "it fills no configured rung; the reserve gate counts what it holds like any other range",
+      "position_id": "uniswap-v4:base:3249844",
+      "reason": "every configured cap rung already has a tracked counterpart",
+      "rung": "cap",
+      "tick_lower": 271800,
+      "tick_upper": 273600
+     }
+    ]
+   },
+   "ladder_suggestion": {
+    "after_deposit": null,
+    "assumptions": null,
+    "candidates": null,
+    "detail_note": "the deposit links, texts, limits, picture, gates and outcomes are left out of the stored row: the latest snapshot in the worker's memory carries it, and the next cycle measures it again",
+    "excluded": [],
+    "fit": null,
+    "found_note": null,
+    "freshness_rule": "Shown only while the snapshot is fresh: the dashboard's sync status is not stale, or the worker's health is ok.",
+    "gates": null,
+    "headline": "Ladder: nothing is left to deposit (3 withdrawn).",
+    "id": "ladder_suggestion:NOCK",
+    "minimum_usdc": "1.00",
+    "mint_note": null,
+    "missing": [],
+    "numbers": null,
+    "outcomes": null,
+    "picture": null,
+    "reason": "Nothing is left to deposit: of the 3 rungs of your shape, 3 withdrawn. Their readings are in the Ladders card.",
+    "rungs": [],
+    "sentence": null,
+    "shape": {
+     "below_minimum": 0,
+     "deployed": 0,
+     "found": 0,
+     "held": 0,
+     "left": 0,
+     "none": 0,
+     "of": 3,
+     "over": 0,
+     "passed": 0,
+     "rest_rule": "frozen by the near rung already deposited (the first deposited, by its deposit block): its $111.09 of USDC at its top is its share of $740.60, which the near and deep shares divide; it does not move with the price",
+     "rest_usdc": "740.60",
+     "rungs": [
+      {
+       "counterparts": [
+        "uniswap-v4:base:3244699"
+       ],
+       "found": [],
+       "index": 1,
+       "of": 3,
+       "remaining_usdc": "0.00",
+       "rung": "cap",
+       "status": "withdrawn",
+       "text": "Deposit 1 of 3 (cap): withdrawn. It holds no liquidity now; it is not offered again (re-laddering is #169's).",
+       "tick_lower": 273300,
+       "tick_upper": 273600
+      },
+      {
+       "counterparts": [
+        "uniswap-v4:base:3244700"
+       ],
+       "found": [],
+       "index": 2,
+       "of": 3,
+       "remaining_usdc": "0.00",
+       "rung": "near",
+       "status": "withdrawn",
+       "text": "Deposit 2 of 3 (near rung): withdrawn. It holds no liquidity now; it is not offered again (re-laddering is #169's).",
+       "tick_lower": 273600,
+       "tick_upper": 275400
+      },
+      {
+       "counterparts": [
+        "uniswap-v4:base:3244701"
+       ],
+       "found": [],
+       "index": 3,
+       "of": 3,
+       "remaining_usdc": "0.00",
+       "rung": "deep",
+       "status": "withdrawn",
+       "text": "Deposit 3 of 3 (deep rung): withdrawn. It holds no liquidity now; it is not offered again (re-laddering is #169's).",
+       "tick_lower": 275400,
+       "tick_upper": 276300
+      }
+     ],
+     "source": "operator_profile.ladder_rungs",
+     "status": "deployed",
+     "total_usdc": "740.60",
+     "tracked_usdc": "0.00",
+     "unmatched": [
+      {
+       "deployed_usdc": "0.00",
+       "note": "it fills no configured rung; the reserve gate counts what it holds like any other range",
+       "position_id": "uniswap-v4:base:3249844",
+       "reason": "every configured cap rung already has a tracked counterpart",
+       "rung": "cap",
+       "tick_lower": 271800,
+       "tick_upper": 273600
+      }
+     ]
+    },
+    "shown": false,
+    "stated": null,
+    "statement": "A measurement from this cycle's reads of what your ladder shape would do. NockNock does not choose the shape, the bottom or the amounts, builds no transaction, and signs and sends nothing.",
+    "status": "ladder_deployed",
+    "tier": "top",
+    "token": "NOCK",
+    "tracked": [
+     {
+      "label": "v4 USDC/NOCK 3.00% #3244699",
+      "position_id": "uniswap-v4:base:3244699",
+      "rung": "cap",
+      "source": "tracked",
+      "state": "empty"
+     },
+     {
+      "label": "v4 USDC/NOCK 3.00% #3244700",
+      "position_id": "uniswap-v4:base:3244700",
+      "rung": "near",
+      "source": "tracked",
+      "state": "empty"
+     },
+     {
+      "label": "v4 USDC/NOCK 3.00% #3244701",
+      "position_id": "uniswap-v4:base:3244701",
+      "rung": "deep",
+      "source": "tracked",
+      "state": "empty"
+     },
+     {
+      "label": "v4 USDC/NOCK 3.00% #3249844",
+      "position_id": "uniswap-v4:base:3249844",
+      "rung": "cap",
+      "source": "tracked",
+      "state": "empty"
+     }
+    ],
+    "wallet_after": null,
+    "what_changed": null
+   },
+   "lp_rebuild": {
+    "actual_usd": "0.00",
+    "excluded": [],
+    "floor_tolerance_nock": "10000",
+    "gap_usd": "637.08",
+    "status": "under_target",
+    "suggestions": [
+     {
+      "add_usd": "318.54",
+      "amount0": "99.13",
+      "amount1": "23311",
+      "current_usd": "0.00",
+      "label": "v4 USDC/NOCK 3.00% #3163450",
+      "limited_by": null,
+      "nft_id": 3163450,
+      "nock_sold_out_at_multiple": "4.36",
+      "position_id": "uniswap-v4:base:3163450",
+      "protocol": "uniswap-v4",
+      "target_usd": "318.54",
+      "token0_symbol": "USDC",
+      "token1_symbol": "NOCK",
+      "url": "https://app.uniswap.org/positions/v4/base/3163450"
+     },
+     {
+      "add_usd": "318.54",
+      "amount0": "158.47",
+      "amount1": "17007",
+      "current_usd": "0.00",
+      "label": "Aero USDC/NOCK 0.30% (full range)",
+      "limited_by": null,
+      "nft_id": 0,
+      "nock_sold_out_at_multiple": null,
+      "position_id": "aerodrome:base:0x770fe8fc9248c6382950a86e39a9391b41d59e0a",
+      "protocol": "aerodrome",
+      "target_usd": "318.54",
+      "token0_symbol": "USDC",
+      "token1_symbol": "NOCK",
+      "url": "https://app.aero.xyz/deposit/8453-0x770fe8fc9248c6382950a86e39a9391b41d59e0a"
+     }
+    ],
+    "target_usd": "637.08",
+    "target_weight_bps": 2000,
+    "worst_case_nock": "146946"
+   },
+   "portfolio_deviation_matrix": {
+    "allocations": [
+     {
+      "actual_weight_bps": 5533,
+      "bucket_name": "Sovereign Treasury",
+      "deviation_bps": -1967,
+      "status": "under_funded",
+      "target_weight_bps": 7500
+     },
+     {
+      "actual_weight_bps": 0,
+      "bucket_name": "NOCK LP (NOCK-pair positions)",
+      "deviation_bps": -2000,
+      "status": "under_funded",
+      "target_weight_bps": 2000
+     },
+     {
+      "actual_weight_bps": 3500,
+      "bucket_name": "Liquid USDC (Escrow/Vault)",
+      "deviation_bps": 3000,
+      "status": "over_funded",
+      "target_weight_bps": 500
+     },
+     {
+      "actual_weight_bps": 624,
+      "bucket_name": "Gas (wallet ETH+WETH)",
+      "deviation_bps": 624,
+      "status": "no_target",
+      "target_weight_bps": 0
+     },
+     {
+      "actual_weight_bps": 0,
+      "bucket_name": "AERO (wallet)",
+      "deviation_bps": 0,
+      "status": "no_target",
+      "target_weight_bps": 0
+     },
+     {
+      "actual_weight_bps": 341,
+      "bucket_name": "NOCK bets (measured)",
+      "deviation_bps": 341,
+      "status": "no_target",
+      "target_weight_bps": 0
+     }
+    ]
+   },
+   "position_detection": {
+    "checked_at_block": 66837124,
+    "dismissed": {
+     "count": 0,
+     "positions": [],
+     "value_note": null,
+     "value_usd": null
+    },
+    "found_not_counted": {
+     "count": 0,
+     "positions": [],
+     "value_note": null,
+     "value_usd": null
+    },
+    "ignored": {
+     "empty": 5,
+     "in_config": 1,
+     "not_whitelisted": 37
+    },
+    "last_checked_at": "2026-12-06T11:50:01.493230609+00:00",
+    "onchain_count": {
+     "held": 47,
+     "known": 47
+    },
+    "reason": null,
+    "scan": {
+     "coverage": "complete",
+     "logs_behind_blocks": 0,
+     "logs_from_block": 0,
+     "sources": {
+      "transfer_index": "not_used",
+      "transfer_logs": "used"
+     },
+     "text": "Every Uniswap v4 position NFT sent to the wallet was read from the transfer logs, from the first block to this cycle's block."
+    },
+    "statement": "NockNock reads the wallet's Uniswap v4 position NFTs from the chain. It tracks one by itself only when the wallet minted it and its pool and ticks are exactly a rung of the ladder suggestion; anything else it finds waits for one tap and is not counted until then. It never signs or sends.",
+    "status": "ok",
+    "tracked": [
+     {
+      "choices": [
+       "untrack"
+      ],
+      "config_id": "tracked-v4-3244699",
+      "deposit_liquidity": "1595712642669859",
+      "deposit_tx": "0xd959cc8388c2ff395215683ced32dccb67f79e857490bd63316901999d1a48c9",
+      "max_liquidity_seen": "1595712642669859",
+      "mint_block": 60422895,
+      "nft_id": 3244699,
+      "note": "it holds nothing (emptied; the NFT is still in the wallet). It is not a deployed rung.",
+      "position_id": "uniswap-v4:base:3244699",
+      "role": "ladder",
+      "rung": "cap",
+      "rung_note": null,
+      "source": "detected",
+      "state": "empty",
+      "tick_lower": 273300,
+      "tick_upper": 273600,
+      "tracked_at": "2026-11-21T15:30:32.840345+00:00"
+     },
+     {
+      "choices": [
+       "untrack"
+      ],
+      "config_id": "tracked-v4-3244700",
+      "deposit_liquidity": "1126422639810375",
+      "deposit_tx": "0x16d46ed19bc0e47a375b88793264f1fbbb6e6e36356a88cbc10d5687a52478c4",
+      "max_liquidity_seen": "1126422639810375",
+      "mint_block": 60423156,
+      "nft_id": 3244700,
+      "note": "it holds nothing (emptied; the NFT is still in the wallet). It is not a deployed rung.",
+      "position_id": "uniswap-v4:base:3244700",
+      "role": "ladder",
+      "rung": "near",
+      "rung_note": null,
+      "source": "detected",
+      "state": "empty",
+      "tick_lower": 273600,
+      "tick_upper": 275400,
+      "tracked_at": "2026-11-21T15:30:32.845591+00:00"
+     },
+     {
+      "choices": [
+       "untrack"
+      ],
+      "config_id": "tracked-v4-3244701",
+      "deposit_liquidity": "13661212735329633",
+      "deposit_tx": "0xa9eb576c81bc362071f78ee2e8dbe4d62dd6fbdaf3f52a7c220e5c5cb73a1b96",
+      "max_liquidity_seen": "13661212735329633",
+      "mint_block": 60423311,
+      "nft_id": 3244701,
+      "note": "it holds nothing (emptied; the NFT is still in the wallet). It is not a deployed rung.",
+      "position_id": "uniswap-v4:base:3244701",
+      "role": "ladder",
+      "rung": "deep",
+      "rung_note": null,
+      "source": "detected",
+      "state": "empty",
+      "tick_lower": 275400,
+      "tick_upper": 276300,
+      "tracked_at": "2026-11-21T15:33:09.841854+00:00"
+     },
+     {
+      "choices": [
+       "untrack"
+      ],
+      "config_id": "tracked-v4-3249844",
+      "deposit_liquidity": "1029477410647347",
+      "deposit_tx": "0xd7ca4ee3412a06337b64c4e8b24b7f916ab8c99b762d10f5c24ae5055bcbc543",
+      "max_liquidity_seen": "1029477410647347",
+      "mint_block": 61465169,
+      "nft_id": 3249844,
+      "note": "it holds nothing (emptied; the NFT is still in the wallet). It is not a deployed rung.",
+      "position_id": "uniswap-v4:base:3249844",
+      "role": "ladder",
+      "rung": "cap",
+      "rung_note": null,
+      "source": "confirmed",
+      "state": "empty",
+      "tick_lower": 271800,
+      "tick_upper": 273600,
+      "tracked_at": "2026-11-24T01:26:55.366828+00:00"
+     },
+     {
+      "choices": [
+       "untrack"
+      ],
+      "config_id": "tracked-bet-5070258",
+      "deposit_liquidity": null,
+      "deposit_tx": "0x450db03c67cc1a8d788f640242ca40f24782f19be83a6e65f89f7f95f08714c5",
+      "max_liquidity_seen": null,
+      "mint_block": 62569995,
+      "nft_id": 5070258,
+      "note": "NFT #5070258 no longer exists (withdrawn and burned): it is in no total. UNTRACK removes it from this list.",
+      "position_id": "aerodrome-cl:base:5070258",
+      "role": "bet",
+      "rung": null,
+      "rung_note": null,
+      "source": "detected",
+      "state": "closed",
+      "tick_lower": 70000,
+      "tick_upper": 70800,
+      "tracked_at": "2026-11-26T14:51:16.389707+00:00"
+     },
+     {
+      "choices": [
+       "untrack"
+      ],
+      "config_id": "tracked-bet-5477100",
+      "deposit_liquidity": null,
+      "deposit_tx": "0x411d8b10713e812e4f07380d5c66119b07ed249081b227bfb7f38a11011171bf",
+      "max_liquidity_seen": null,
+      "mint_block": 63654115,
+      "nft_id": 5477100,
+      "note": "NFT #5477100 no longer exists (withdrawn and burned): it is in no total. UNTRACK removes it from this list.",
+      "position_id": "aerodrome-cl:base:5477100",
+      "role": "bet",
+      "rung": null,
+      "rung_note": null,
+      "source": "detected",
+      "state": "closed",
+      "tick_lower": 70800,
+      "tick_upper": 71600,
+      "tracked_at": "2026-11-29T03:01:16.456404+00:00"
+     },
+     {
+      "choices": [
+       "untrack"
+      ],
+      "config_id": "tracked-bet-5560041",
+      "deposit_liquidity": null,
+      "deposit_tx": "0x47d33c9cfedb51953d10aa3251a1e14b4addf35e484eaca6498fe356127bcaac",
+      "max_liquidity_seen": null,
+      "mint_block": 63882522,
+      "nft_id": 5560041,
+      "note": "NFT #5560041 no longer exists (withdrawn and burned): it is in no total. UNTRACK removes it from this list.",
+      "position_id": "aerodrome-cl:base:5560041",
+      "role": "bet",
+      "rung": null,
+      "rung_note": null,
+      "source": "detected",
+      "state": "closed",
+      "tick_lower": 70400,
+      "tick_upper": 71200,
+      "tracked_at": "2026-11-29T15:46:16.176544+00:00"
+     },
+     {
+      "choices": [
+       "untrack"
+      ],
+      "config_id": "tracked-bet-5584842",
+      "deposit_liquidity": null,
+      "deposit_tx": "0x5b80e8296ec2438fc75a3f5b517efa292651ec586a694cfa6edfc1d11db70ea3",
+      "max_liquidity_seen": null,
+      "mint_block": 63944427,
+      "nft_id": 5584842,
+      "note": "NFT #5584842 no longer exists (withdrawn and burned): it is in no total. UNTRACK removes it from this list.",
+      "position_id": "aerodrome-cl:base:5584842",
+      "role": "bet",
+      "rung": null,
+      "rung_note": null,
+      "source": "detected",
+      "state": "closed",
+      "tick_lower": 69600,
+      "tick_upper": 70400,
+      "tracked_at": "2026-11-29T19:11:16.274818+00:00"
+     },
+     {
+      "choices": [
+       "untrack"
+      ],
+      "config_id": "tracked-bet-6306299",
+      "deposit_liquidity": null,
+      "deposit_tx": "0x63ebf27a8be1bb11c10b7af43f8205cf7e58295fe61ddf6f1b58a48172641bf9",
+      "max_liquidity_seen": null,
+      "mint_block": 65578713,
+      "nft_id": 6306299,
+      "note": "NFT #6306299 no longer exists (withdrawn and burned): it is in no total. UNTRACK removes it from this list.",
+      "position_id": "aerodrome-cl:base:6306299",
+      "role": "bet",
+      "rung": null,
+      "rung_note": null,
+      "source": "detected",
+      "state": "closed",
+      "tick_lower": 70400,
+      "tick_upper": 73200,
+      "tracked_at": "2026-12-03T13:59:15.199960+00:00"
+     },
+     {
+      "choices": [
+       "untrack"
+      ],
+      "config_id": "tracked-bet-6509593",
+      "deposit_liquidity": null,
+      "deposit_tx": "0xc3017fb9e21a86884a10454494f1df8cc772c9cadf428e809744f1d464ba94e8",
+      "max_liquidity_seen": null,
+      "mint_block": 66069038,
+      "nft_id": 6509593,
+      "note": "NFT #6509593 no longer exists (withdrawn and burned): it is in no total. UNTRACK removes it from this list.",
+      "position_id": "aerodrome-cl:base:6509593",
+      "role": "bet",
+      "rung": null,
+      "rung_note": null,
+      "source": "detected",
+      "state": "closed",
+      "tick_lower": 72000,
+      "tick_upper": 72800,
+      "tracked_at": "2026-12-04T17:14:15.074345+00:00"
+     },
+     {
+      "choices": [
+       "untrack"
+      ],
+      "config_id": "tracked-bet-6543553",
+      "deposit_liquidity": null,
+      "deposit_tx": "0xe923e0c8df746a5881dcc7f1fb0d4a5839a89ab44ecb0db7b9f9db1904bae7a8",
+      "max_liquidity_seen": null,
+      "mint_block": 66161168,
+      "nft_id": 6543553,
+      "note": null,
+      "position_id": "aerodrome-cl:base:6543553",
+      "role": "bet",
+      "rung": null,
+      "rung_note": null,
+      "source": "detected",
+      "state": "counted",
+      "tick_lower": 72800,
+      "tick_upper": 73600,
+      "tracked_at": "2026-12-04T22:19:17.093261+00:00"
+     },
+     {
+      "choices": [
+       "untrack"
+      ],
+      "config_id": "tracked-bet-6556250",
+      "deposit_liquidity": null,
+      "deposit_tx": "0x1f7547aaf23d6d8933ee9772f94e2b5321bda1c00eba097d7eda602c1fda0186",
+      "max_liquidity_seen": null,
+      "mint_block": 66216259,
+      "nft_id": 6556250,
+      "note": null,
+      "position_id": "aerodrome-cl:base:6556250",
+      "role": "bet",
+      "rung": null,
+      "rung_note": null,
+      "source": "detected",
+      "state": "counted",
+      "tick_lower": 71600,
+      "tick_upper": 72400,
+      "tracked_at": "2026-12-05T01:24:15.404539+00:00"
+     },
+     {
+      "choices": [
+       "untrack"
+      ],
+      "config_id": "tracked-bet-6565296",
+      "deposit_liquidity": null,
+      "deposit_tx": "0x20f03eafadad9128988dbfeaa83c55d0a27f060023ec038e2825d90198cb648d",
+      "max_liquidity_seen": null,
+      "mint_block": 66260924,
+      "nft_id": 6565296,
+      "note": null,
+      "position_id": "aerodrome-cl:base:6565296",
+      "role": "bet",
+      "rung": null,
+      "rung_note": null,
+      "source": "detected",
+      "state": "counted",
+      "tick_lower": 71000,
+      "tick_upper": 71800,
+      "tracked_at": "2026-12-05T03:54:15.298184+00:00"
+     }
+    ]
+   },
+   "sovereign_ledger": {
+    "cumulative_harvested_usd": "30.40",
+    "growth_dry_powder_usd": "18.24",
+    "harvest_count": 13,
+    "last_harvest_at": "2026-11-25T18:59:47.198043+00:00",
+    "tax_reserve_ratio": "0.40",
+    "tax_reserve_usd": "12.16",
+    "unpriced_count": 0
+   },
+   "strategy_counterfactual": {
+    "active_portfolio_series": [
+     "3448.58"
+    ],
+    "passive_baseline_series": [
+     "1983.45"
+    ],
+    "time_points": [
+     "2026-12-05T03:39:21.143524+00:00"
+    ]
+   },
+   "structural_channels": {
+    "channels": []
+   },
+   "tick_bracket_hypervisor": {
+    "brackets": [
+     {
+      "distance_bps": -4155,
+      "full_range": false,
+      "in_range": true,
+      "liquidity_usd": "0.00",
+      "lower_price": "0.00550148",
+      "position_id": "uniswap-v4:base:3163450",
+      "upper_price": "0.04106"
+     },
+     {
+      "distance_bps": null,
+      "full_range": true,
+      "in_range": true,
+      "liquidity_usd": "0.00",
+      "lower_price": "0",
+      "position_id": "aerodrome:base:0x770fe8fc9248c6382950a86e39a9391b41d59e0a",
+      "upper_price": "0"
+     },
+     {
+      "distance_bps": null,
+      "full_range": false,
+      "in_range": false,
+      "liquidity_usd": "0.00",
+      "lower_price": "0.000338833",
+      "position_id": "uniswap-v3:base:6607225",
+      "upper_price": "0.000675513"
+     },
+     {
+      "distance_bps": 3951,
+      "full_range": false,
+      "in_range": false,
+      "liquidity_usd": "0.00",
+      "lower_price": "0.01313",
+      "position_id": "uniswap-v4:base:3244699",
+      "upper_price": "0.01353"
+     },
+     {
+      "distance_bps": 1653,
+      "full_range": false,
+      "in_range": false,
+      "liquidity_usd": "0.00",
+      "lower_price": "0.01097",
+      "position_id": "uniswap-v4:base:3244700",
+      "upper_price": "0.01313"
+     },
+     {
+      "distance_bps": 650,
+      "full_range": false,
+      "in_range": false,
+      "liquidity_usd": "0.00",
+      "lower_price": "0.01002",
+      "position_id": "uniswap-v4:base:3244701",
+      "upper_price": "0.01097"
+     },
+     {
+      "distance_bps": 3951,
+      "full_range": false,
+      "in_range": false,
+      "liquidity_usd": "0.00",
+      "lower_price": "0.01313",
+      "position_id": "uniswap-v4:base:3249844",
+      "upper_price": "0.01572"
+     },
+     {
+      "distance_bps": null,
+      "full_range": false,
+      "in_range": true,
+      "liquidity_usd": "37.62",
+      "lower_price": "0.00000636433",
+      "position_id": "aerodrome-cl:base:6543553",
+      "upper_price": "0.00000689436"
+     },
+     {
+      "distance_bps": null,
+      "full_range": false,
+      "in_range": false,
+      "liquidity_usd": "36.65",
+      "lower_price": "0.00000717571",
+      "position_id": "aerodrome-cl:base:6556250",
+      "upper_price": "0.00000777333"
+     },
+     {
+      "distance_bps": null,
+      "full_range": false,
+      "in_range": false,
+      "liquidity_usd": "34.45",
+      "lower_price": "0.00000761941",
+      "position_id": "aerodrome-cl:base:6565296",
+      "upper_price": "0.00000825398"
+     }
+    ],
+    "current_price": "0.00941"
+   },
+   "total_value_vs_baseline": {
+    "high_water_mark_series": [
+     "4179.36"
+    ],
+    "portfolio_value_series": [
+     "3185.41"
+    ],
+    "time_points": [
+     "2026-12-06T11:50:10.005017098+00:00"
+    ],
+    "token_price_series": [
+     "0.00941"
+    ]
+   },
+   "velocity_gas_sandbox": {
+    "contracts": [
+     {
+      "claimable_usd": "0.00",
+      "contract_address": "0x7c5f5a4bbd8fd63184577525326123b519429bdc",
+      "contract_name": "Uniswap V4 (USDC/NOCK 3.00%, #3163450)",
+      "efficiency_ratio": 0.0,
+      "gas_break_even_usd": "0.0033",
+      "recommended_action": "accumulate"
+     },
+     {
+      "claimable_usd": "0.00",
+      "contract_address": "0x770fe8fc9248c6382950a86e39a9391b41d59e0a",
+      "contract_name": "Aero USDC/NOCK 0.30% (full range)",
+      "efficiency_ratio": 0.0,
+      "gas_break_even_usd": "0.0033",
+      "recommended_action": "accumulate"
+     },
+     {
+      "claimable_usd": "0.00",
+      "contract_address": "0x03a520b32C04BF3bEEf7BEb72E919cf822Ed34f1",
+      "contract_name": "Uniswap V3 (WETH/USDC 0.05%, #6607225)",
+      "efficiency_ratio": 0.0,
+      "gas_break_even_usd": "0.0033",
+      "recommended_action": "accumulate"
+     },
+     {
+      "claimable_usd": "0.00",
+      "contract_address": "0x7c5f5a4bbd8fd63184577525326123b519429bdc",
+      "contract_name": "Uniswap V4 (USDC/NOCK 3.00%, #3244699)",
+      "efficiency_ratio": 0.0,
+      "gas_break_even_usd": "0.0033",
+      "recommended_action": "accumulate"
+     },
+     {
+      "claimable_usd": "0.00",
+      "contract_address": "0x7c5f5a4bbd8fd63184577525326123b519429bdc",
+      "contract_name": "Uniswap V4 (USDC/NOCK 3.00%, #3244700)",
+      "efficiency_ratio": 0.0,
+      "gas_break_even_usd": "0.0033",
+      "recommended_action": "accumulate"
+     },
+     {
+      "claimable_usd": "0.00",
+      "contract_address": "0x7c5f5a4bbd8fd63184577525326123b519429bdc",
+      "contract_name": "Uniswap V4 (USDC/NOCK 3.00%, #3244701)",
+      "efficiency_ratio": 0.0,
+      "gas_break_even_usd": "0.0033",
+      "recommended_action": "accumulate"
+     },
+     {
+      "claimable_usd": "0.00",
+      "contract_address": "0x7c5f5a4bbd8fd63184577525326123b519429bdc",
+      "contract_name": "Uniswap V4 (USDC/NOCK 3.00%, #3249844)",
+      "efficiency_ratio": 0.0,
+      "gas_break_even_usd": "0.0033",
+      "recommended_action": "accumulate"
+     },
+     {
+      "claimable_usd": "0.00",
+      "contract_address": "0x3bf70c880adc8370917994ab0df68e763b7a60fd",
+      "contract_name": "Aero CL WETH/NOCK 0.97% #6543553",
+      "earnings_kind": "gauge_reward",
+      "efficiency_ratio": 0.0,
+      "gas_break_even_usd": "0.0033",
+      "lp_fees_note": "not LP-claimable (staked: swap fees on staked liquidity go to the gauge)",
+      "note": "not LP-claimable (staked: swap fees on staked liquidity go to the gauge); unclaimed AERO 2.492907 ($0.80)",
+      "recommended_action": "not_claimable",
+      "reward": {
+       "amount": "2.492907",
+       "collect_url": "https://app.aero.xyz",
+       "collected_in": "the Aero app",
+       "gauge": "0x3bf70c880adc8370917994ab0df68e763b7a60fd",
+       "note": null,
+       "status": "read",
+       "token_address": "0x3f5bF3EdAc59d650D8fDf9657a71F2f904A3a4Ee",
+       "token_symbol": "AERO",
+       "usd": "0.80"
+      }
+     },
+     {
+      "claimable_usd": "0.00",
+      "contract_address": "0x3bf70c880adc8370917994ab0df68e763b7a60fd",
+      "contract_name": "Aero CL WETH/NOCK 0.97% #6556250",
+      "earnings_kind": "gauge_reward",
+      "efficiency_ratio": 0.0,
+      "gas_break_even_usd": "0.0033",
+      "lp_fees_note": "not LP-claimable (staked: swap fees on staked liquidity go to the gauge)",
+      "note": "not LP-claimable (staked: swap fees on staked liquidity go to the gauge); unclaimed AERO 2.671401 ($0.86)",
+      "recommended_action": "not_claimable",
+      "reward": {
+       "amount": "2.671401",
+       "collect_url": "https://app.aero.xyz",
+       "collected_in": "the Aero app",
+       "gauge": "0x3bf70c880adc8370917994ab0df68e763b7a60fd",
+       "note": null,
+       "status": "read",
+       "token_address": "0x3f5bF3EdAc59d650D8fDf9657a71F2f904A3a4Ee",
+       "token_symbol": "AERO",
+       "usd": "0.86"
+      }
+     },
+     {
+      "claimable_usd": "0.00",
+      "contract_address": "0x3bf70c880adc8370917994ab0df68e763b7a60fd",
+      "contract_name": "Aero CL WETH/NOCK 0.97% #6565296",
+      "earnings_kind": "gauge_reward",
+      "efficiency_ratio": 0.0,
+      "gas_break_even_usd": "0.0033",
+      "lp_fees_note": "not LP-claimable (staked: swap fees on staked liquidity go to the gauge)",
+      "note": "not LP-claimable (staked: swap fees on staked liquidity go to the gauge); unclaimed AERO 0.520227 ($0.17)",
+      "recommended_action": "not_claimable",
+      "reward": {
+       "amount": "0.520227",
+       "collect_url": "https://app.aero.xyz",
+       "collected_in": "the Aero app",
+       "gauge": "0x3bf70c880adc8370917994ab0df68e763b7a60fd",
+       "note": null,
+       "status": "read",
+       "token_address": "0x3f5bF3EdAc59d650D8fDf9657a71F2f904A3a4Ee",
+       "token_symbol": "AERO",
+       "usd": "0.17"
+      }
+     }
+    ]
+   }
+  },
+  "ladders": [
+   {
+    "config_id": "tracked-v4-3244699",
+    "fees_usd": "0.00",
+    "high_pct_of_spot": "+43.76",
+    "high_price_usd": "0.01353085",
+    "label": "v4 USDC/NOCK 3.00% #3244699",
+    "low_pct_of_spot": "+39.51",
+    "low_price_usd": "0.01313098",
+    "nock_now": "0.0000",
+    "open_end": null,
+    "pool_price_usd": "0.00941227",
+    "position_id": "uniswap-v4:base:3244699",
+    "rung": "cap",
+    "rung_note": null,
+    "since_deposit": {
+     "avg_buy_price_usd": null,
+     "current_liquidity": "0",
+     "deposit_block": 60422895,
+     "deposit_liquidity": "1595712642669859",
+     "deposit_tx": "0xd959cc8388c2ff395215683ced32dccb67f79e857490bd63316901999d1a48c9",
+     "deposited_at": "2026-11-21T15:29:14+00:00",
+     "deposited_nock": "86.7731",
+     "deposited_usdc": "26.46",
+     "net_nock_bought": null,
+     "net_usdc_spent": null,
+     "reason": "liquidity was added or partly withdrawn since the deposit (deposited 1595712642669859, now 0): that receipt is no longer the whole baseline, so nothing bought is reported",
+     "status": "liquidity_changed"
+    },
+    "source": "tracked",
+    "spot_price_usd": "0.00941227",
+    "state": "empty",
+    "state_text": "empty: the NFT holds no liquidity",
+    "usdc_now": "0.00",
+    "value_usd": "0.00",
+    "vs_top": {
+     "converted_pct": null,
+     "curve_avg_price_usd": null,
+     "nock_at_bottom": "0.0000",
+     "nock_held_vs_top": "0.0000",
+     "usdc_at_top": "0.00",
+     "usdc_converted_vs_top": "0.00"
+    }
+   },
+   {
+    "config_id": "tracked-v4-3244700",
+    "fees_usd": "0.00",
+    "high_pct_of_spot": "+39.51",
+    "high_price_usd": "0.01313098",
+    "label": "v4 USDC/NOCK 3.00% #3244700",
+    "low_pct_of_spot": "+16.53",
+    "low_price_usd": "0.01096801",
+    "nock_now": "0.0000",
+    "open_end": null,
+    "pool_price_usd": "0.00941227",
+    "position_id": "uniswap-v4:base:3244700",
+    "rung": "near",
+    "rung_note": null,
+    "since_deposit": {
+     "avg_buy_price_usd": null,
+     "current_liquidity": "0",
+     "deposit_block": 60423156,
+     "deposit_liquidity": "1126422639810375",
+     "deposit_tx": "0x16d46ed19bc0e47a375b88793264f1fbbb6e6e36356a88cbc10d5687a52478c4",
+     "deposited_at": "2026-11-21T15:30:06+00:00",
+     "deposited_nock": "0.0000",
+     "deposited_usdc": "111.09",
+     "net_nock_bought": null,
+     "net_usdc_spent": null,
+     "reason": "liquidity was added or partly withdrawn since the deposit (deposited 1126422639810375, now 0): that receipt is no longer the whole baseline, so nothing bought is reported",
+     "status": "liquidity_changed"
+    },
+    "source": "tracked",
+    "spot_price_usd": "0.00941227",
+    "state": "empty",
+    "state_text": "empty: the NFT holds no liquidity",
+    "usdc_now": "0.00",
+    "value_usd": "0.00",
+    "vs_top": {
+     "converted_pct": null,
+     "curve_avg_price_usd": null,
+     "nock_at_bottom": "0.0000",
+     "nock_held_vs_top": "0.0000",
+     "usdc_at_top": "0.00",
+     "usdc_converted_vs_top": "0.00"
+    }
+   },
+   {
+    "config_id": "tracked-v4-3244701",
+    "fees_usd": "0.00",
+    "high_pct_of_spot": "+16.53",
+    "high_price_usd": "0.01096801",
+    "label": "v4 USDC/NOCK 3.00% #3244701",
+    "low_pct_of_spot": "+6.50",
+    "low_price_usd": "0.01002405",
+    "nock_now": "0.0000",
+    "open_end": null,
+    "pool_price_usd": "0.00941227",
+    "position_id": "uniswap-v4:base:3244701",
+    "rung": "deep",
+    "rung_note": null,
+    "since_deposit": {
+     "avg_buy_price_usd": null,
+     "current_liquidity": "0",
+     "deposit_block": 60423311,
+     "deposit_liquidity": "13661212735329633",
+     "deposit_tx": "0xa9eb576c81bc362071f78ee2e8dbe4d62dd6fbdaf3f52a7c220e5c5cb73a1b96",
+     "deposited_at": "2026-11-21T15:30:37+00:00",
+     "deposited_nock": "0.0000",
+     "deposited_usdc": "629.52",
+     "net_nock_bought": null,
+     "net_usdc_spent": null,
+     "reason": "liquidity was added or partly withdrawn since the deposit (deposited 13661212735329633, now 0): that receipt is no longer the whole baseline, so nothing bought is reported",
+     "status": "liquidity_changed"
+    },
+    "source": "tracked",
+    "spot_price_usd": "0.00941227",
+    "state": "empty",
+    "state_text": "empty: the NFT holds no liquidity",
+    "usdc_now": "0.00",
+    "value_usd": "0.00",
+    "vs_top": {
+     "converted_pct": null,
+     "curve_avg_price_usd": null,
+     "nock_at_bottom": "0.0000",
+     "nock_held_vs_top": "0.0000",
+     "usdc_at_top": "0.00",
+     "usdc_converted_vs_top": "0.00"
+    }
+   },
+   {
+    "config_id": "tracked-v4-3249844",
+    "fees_usd": "0.00",
+    "high_pct_of_spot": "+67.02",
+    "high_price_usd": "0.01572049",
+    "label": "v4 USDC/NOCK 3.00% #3249844",
+    "low_pct_of_spot": "+39.51",
+    "low_price_usd": "0.01313098",
+    "nock_now": "0.0000",
+    "open_end": null,
+    "pool_price_usd": "0.00941227",
+    "position_id": "uniswap-v4:base:3249844",
+    "rung": "cap",
+    "rung_note": null,
+    "since_deposit": {
+     "avg_buy_price_usd": null,
+     "current_liquidity": "0",
+     "deposit_block": 61465169,
+     "deposit_liquidity": "1029477410647347",
+     "deposit_tx": "0xd7ca4ee3412a06337b64c4e8b24b7f916ab8c99b762d10f5c24ae5055bcbc543",
+     "deposited_at": "2026-11-24T01:23:29+00:00",
+     "deposited_nock": "0.0000",
+     "deposited_usdc": "111.09",
+     "net_nock_bought": null,
+     "net_usdc_spent": null,
+     "reason": "liquidity was added or partly withdrawn since the deposit (deposited 1029477410647347, now 0): that receipt is no longer the whole baseline, so nothing bought is reported",
+     "status": "liquidity_changed"
+    },
+    "source": "tracked",
+    "spot_price_usd": "0.00941227",
+    "state": "empty",
+    "state_text": "empty: the NFT holds no liquidity",
+    "usdc_now": "0.00",
+    "value_usd": "0.00",
+    "vs_top": {
+     "converted_pct": null,
+     "curve_avg_price_usd": null,
+     "nock_at_bottom": "0.0000",
+     "nock_held_vs_top": "0.0000",
+     "usdc_at_top": "0.00",
+     "usdc_converted_vs_top": "0.00"
+    }
+   }
+  ],
+  "pool_mechanics": [
+   {
+    "active_liquidity_raw": "127984308895643766",
+    "fee_accrued_usd": "0.000000",
+    "fee_tier_bps": 300,
+    "liquidity_usd": "0.00",
+    "platform": "UniswapV4",
+    "pool_id": "0x064a5df2ecfcb7c05779b147aa38e4b0e91c966267fbdbc8cf16addd83636b13",
+    "pool_type": "concentrated",
+    "sqrt_price_x96": "00000000000000000000000000000000000fba5c83536623e2e158a422647422",
+    "tick_current": 276929,
+    "volatile_assets": [
+     {
+      "reserve_amount": "0.000000",
+      "reserve_usd": "0.00",
+      "token_address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      "token_symbol": "USDC"
+     },
+     {
+      "reserve_amount": "0.000000",
+      "reserve_usd": "0.00",
+      "token_address": "0x9B5E262cF9bb04869ab40b19AF91D2dc85761722",
+      "token_symbol": "NOCK"
+     }
+    ]
+   },
+   {
+    "active_liquidity_raw": "613546063242343",
+    "fee_accrued_usd": "0.000000",
+    "fee_tier_bps": 30,
+    "liquidity_usd": "0.00",
+    "platform": "Aerodrome",
+    "pool_id": "0x770fe8fc9248c6382950a86e39a9391b41d59e0a",
+    "pool_type": "concentrated",
+    "sqrt_price_x96": "00000000000000000000000000000000000fceaae1d8f1980000000000000000",
+    "tick_current": 277030,
+    "volatile_assets": [
+     {
+      "reserve_amount": "0.000000",
+      "reserve_usd": "0.00",
+      "token_address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      "token_symbol": "USDC"
+     },
+     {
+      "reserve_amount": "0.000000",
+      "reserve_usd": "0.00",
+      "token_address": "0x9B5E262cF9bb04869ab40b19AF91D2dc85761722",
+      "token_symbol": "NOCK"
+     }
+    ]
+   },
+   {
+    "active_liquidity_raw": "256784415192557323",
+    "fee_accrued_usd": "0.000000",
+    "fee_tier_bps": 5,
+    "liquidity_usd": "0.00",
+    "platform": "UniswapV3",
+    "pool_id": "0xd0b53d9277642d899df5c87a3966a349a798f224",
+    "pool_type": "concentrated",
+    "sqrt_price_x96": "0000000000000000000000000000000000000000000275538f0415bca1e9c1bb",
+    "tick_current": -203828,
+    "volatile_assets": [
+     {
+      "reserve_amount": "0.000000",
+      "reserve_usd": "0.00",
+      "token_address": "0x4200000000000000000000000000000000000006",
+      "token_symbol": "WETH"
+     },
+     {
+      "reserve_amount": "0.000000",
+      "reserve_usd": "0.00",
+      "token_address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      "token_symbol": "USDC"
+     }
+    ]
+   },
+   {
+    "active_liquidity_raw": "127984308895643766",
+    "fee_accrued_usd": "0.000000",
+    "fee_tier_bps": 300,
+    "liquidity_usd": "0.00",
+    "platform": "UniswapV4",
+    "pool_id": "0x064a5df2ecfcb7c05779b147aa38e4b0e91c966267fbdbc8cf16addd83636b13",
+    "pool_type": "concentrated",
+    "sqrt_price_x96": "00000000000000000000000000000000000fba5c83536623e2e158a422647422",
+    "tick_current": 276929,
+    "volatile_assets": [
+     {
+      "reserve_amount": "0.000000",
+      "reserve_usd": "0.00",
+      "token_address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      "token_symbol": "USDC"
+     },
+     {
+      "reserve_amount": "0.000000",
+      "reserve_usd": "0.00",
+      "token_address": "0x9B5E262cF9bb04869ab40b19AF91D2dc85761722",
+      "token_symbol": "NOCK"
+     }
+    ]
+   },
+   {
+    "active_liquidity_raw": "127984308895643766",
+    "fee_accrued_usd": "0.000000",
+    "fee_tier_bps": 300,
+    "liquidity_usd": "0.00",
+    "platform": "UniswapV4",
+    "pool_id": "0x064a5df2ecfcb7c05779b147aa38e4b0e91c966267fbdbc8cf16addd83636b13",
+    "pool_type": "concentrated",
+    "sqrt_price_x96": "00000000000000000000000000000000000fba5c83536623e2e158a422647422",
+    "tick_current": 276929,
+    "volatile_assets": [
+     {
+      "reserve_amount": "0.000000",
+      "reserve_usd": "0.00",
+      "token_address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      "token_symbol": "USDC"
+     },
+     {
+      "reserve_amount": "0.000000",
+      "reserve_usd": "0.00",
+      "token_address": "0x9B5E262cF9bb04869ab40b19AF91D2dc85761722",
+      "token_symbol": "NOCK"
+     }
+    ]
+   },
+   {
+    "active_liquidity_raw": "127984308895643766",
+    "fee_accrued_usd": "0.000000",
+    "fee_tier_bps": 300,
+    "liquidity_usd": "0.00",
+    "platform": "UniswapV4",
+    "pool_id": "0x064a5df2ecfcb7c05779b147aa38e4b0e91c966267fbdbc8cf16addd83636b13",
+    "pool_type": "concentrated",
+    "sqrt_price_x96": "00000000000000000000000000000000000fba5c83536623e2e158a422647422",
+    "tick_current": 276929,
+    "volatile_assets": [
+     {
+      "reserve_amount": "0.000000",
+      "reserve_usd": "0.00",
+      "token_address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      "token_symbol": "USDC"
+     },
+     {
+      "reserve_amount": "0.000000",
+      "reserve_usd": "0.00",
+      "token_address": "0x9B5E262cF9bb04869ab40b19AF91D2dc85761722",
+      "token_symbol": "NOCK"
+     }
+    ]
+   },
+   {
+    "active_liquidity_raw": "127984308895643766",
+    "fee_accrued_usd": "0.000000",
+    "fee_tier_bps": 300,
+    "liquidity_usd": "0.00",
+    "platform": "UniswapV4",
+    "pool_id": "0x064a5df2ecfcb7c05779b147aa38e4b0e91c966267fbdbc8cf16addd83636b13",
+    "pool_type": "concentrated",
+    "sqrt_price_x96": "00000000000000000000000000000000000fba5c83536623e2e158a422647422",
+    "tick_current": 276929,
+    "volatile_assets": [
+     {
+      "reserve_amount": "0.000000",
+      "reserve_usd": "0.00",
+      "token_address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      "token_symbol": "USDC"
+     },
+     {
+      "reserve_amount": "0.000000",
+      "reserve_usd": "0.00",
+      "token_address": "0x9B5E262cF9bb04869ab40b19AF91D2dc85761722",
+      "token_symbol": "NOCK"
+     }
+    ]
+   },
+   {
+    "active_liquidity_raw": "164138446473368672283",
+    "fee_accrued_usd": "0.000000",
+    "fee_tier_bps": 97,
+    "liquidity_usd": "37.62",
+    "platform": "Aerodrome",
+    "pool_id": "0x957256c98d61a714081de2ee70ae3a96c9b40874",
+    "pool_type": "concentrated",
+    "sqrt_price_x96": "0000000000000000000000000000000000000026dd016ba10eaeed56e96ea14a",
+    "tick_current": 73204,
+    "volatile_assets": [
+     {
+      "reserve_amount": "0.013145",
+      "reserve_usd": "18.50",
+      "token_address": "0x4200000000000000000000000000000000000006",
+      "token_symbol": "WETH"
+     },
+     {
+      "reserve_amount": "2031.829262",
+      "reserve_usd": "19.12",
+      "token_address": "0x9B5E262cF9bb04869ab40b19AF91D2dc85761722",
+      "token_symbol": "NOCK"
+     }
+    ]
+   },
+   {
+    "active_liquidity_raw": "164138446473368672283",
+    "fee_accrued_usd": "0.000000",
+    "fee_tier_bps": 97,
+    "liquidity_usd": "36.65",
+    "platform": "Aerodrome",
+    "pool_id": "0x957256c98d61a714081de2ee70ae3a96c9b40874",
+    "pool_type": "concentrated",
+    "sqrt_price_x96": "0000000000000000000000000000000000000026dd016ba10eaeed56e96ea14a",
+    "tick_current": 73204,
+    "volatile_assets": [
+     {
+      "reserve_amount": "0.000000",
+      "reserve_usd": "0.00",
+      "token_address": "0x4200000000000000000000000000000000000006",
+      "token_symbol": "WETH"
+     },
+     {
+      "reserve_amount": "3893.355112",
+      "reserve_usd": "36.65",
+      "token_address": "0x9B5E262cF9bb04869ab40b19AF91D2dc85761722",
+      "token_symbol": "NOCK"
+     }
+    ]
+   },
+   {
+    "active_liquidity_raw": "164138446473368672283",
+    "fee_accrued_usd": "0.000000",
+    "fee_tier_bps": 97,
+    "liquidity_usd": "34.45",
+    "platform": "Aerodrome",
+    "pool_id": "0x957256c98d61a714081de2ee70ae3a96c9b40874",
+    "pool_type": "concentrated",
+    "sqrt_price_x96": "0000000000000000000000000000000000000026dd016ba10eaeed56e96ea14a",
+    "tick_current": 73204,
+    "volatile_assets": [
+     {
+      "reserve_amount": "0.000000",
+      "reserve_usd": "0.00",
+      "token_address": "0x4200000000000000000000000000000000000006",
+      "token_symbol": "WETH"
+     },
+     {
+      "reserve_amount": "3660.201785",
+      "reserve_usd": "34.45",
+      "token_address": "0x9B5E262cF9bb04869ab40b19AF91D2dc85761722",
+      "token_symbol": "NOCK"
+     }
+    ]
+   }
+  ],
+  "positions": [
+   {
+    "amount0": "0.000000",
+    "amount1": "0.000000",
+    "amount_usd": "0.00",
+    "fee_raw": 30000,
+    "fee_tier_bps": 300,
+    "fees_usd": "0.000000",
+    "full_range": false,
+    "hooks": "0x0000000000000000000000000000000000000000",
+    "in_range": true,
+    "is_price_source": true,
+    "liquidity_amount": "0",
+    "lower_price": "0.00550148",
+    "lower_tick": 262200,
+    "network": "base",
+    "nft_id": 3163450,
+    "pool_active": true,
+    "pool_id": "0x064a5df2ecfcb7c05779b147aa38e4b0e91c966267fbdbc8cf16addd83636b13",
+    "position_id": "uniswap-v4:base:3163450",
+    "protocol": "uniswap-v4",
+    "tick_spacing": 300,
+    "token0": {
+     "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+     "decimals": 6,
+     "symbol": "USDC"
+    },
+    "token1": {
+     "address": "0x9B5E262cF9bb04869ab40b19AF91D2dc85761722",
+     "decimals": 16,
+     "symbol": "NOCK"
+    },
+    "tokens_owed_0": "0.000000",
+    "tokens_owed_1": "0.000000",
+    "upper_price": "0.04106",
+    "upper_tick": 282300,
+    "wallet": "0xeE114cC97eC5adeB34bA5645e315B497D8487a45"
+   },
+   {
+    "amount0": "0.000000",
+    "amount1": "0.000000",
+    "amount_usd": "0.00",
+    "collectible_reward": {
+     "amount": "0.000000",
+     "collect_url": "https://app.aero.xyz",
+     "collected_in": "the Aero app",
+     "gauge": "0xc82782ee66d82c4d19db0429652091a085083526",
+     "note": null,
+     "status": "read",
+     "token_address": "0x3f5bF3EdAc59d650D8fDf9657a71F2f904A3a4Ee",
+     "token_symbol": "AERO",
+     "usd": "0.00"
+    },
+    "fee_tier_bps": 30,
+    "fees_usd": "0.000000",
+    "full_range": true,
+    "in_range": true,
+    "is_price_source": false,
+    "liquidity_amount": "0",
+    "lower_price": "0",
+    "lower_tick": -887272,
+    "network": "base",
+    "nft_id": 0,
+    "pool_active": true,
+    "pool_id": "0x770fe8fc9248c6382950a86e39a9391b41d59e0a",
+    "position_id": "aerodrome:base:0x770fe8fc9248c6382950a86e39a9391b41d59e0a",
+    "protocol": "aerodrome",
+    "token0": {
+     "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+     "decimals": 6,
+     "symbol": "USDC"
+    },
+    "token1": {
+     "address": "0x9B5E262cF9bb04869ab40b19AF91D2dc85761722",
+     "decimals": 16,
+     "symbol": "NOCK"
+    },
+    "tokens_owed_0": "0.000000",
+    "tokens_owed_1": "0.000000",
+    "unclaimed_aero": "0.000000",
+    "unclaimed_aero_usd": "0.00",
+    "upper_price": "0",
+    "upper_tick": 887272,
+    "wallet": "0xeE114cC97eC5adeB34bA5645e315B497D8487a45"
+   },
+   {
+    "amount0": "0.000000",
+    "amount1": "0.000000",
+    "amount_usd": "0.00",
+    "fee_tier_bps": 5,
+    "fees_usd": "0.000000",
+    "full_range": false,
+    "in_range": false,
+    "is_price_source": false,
+    "liquidity_amount": "0",
+    "lower_price": "0.000338833",
+    "lower_tick": -203320,
+    "network": "base",
+    "nft_id": 6607225,
+    "npm_address": "0x03a520b32C04BF3bEEf7BEb72E919cf822Ed34f1",
+    "pool_active": true,
+    "pool_id": "0xd0b53d9277642d899df5c87a3966a349a798f224",
+    "position_id": "uniswap-v3:base:6607225",
+    "protocol": "uniswap-v3",
+    "token0": {
+     "address": "0x4200000000000000000000000000000000000006",
+     "decimals": 18,
+     "symbol": "WETH"
+    },
+    "token1": {
+     "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+     "decimals": 6,
+     "symbol": "USDC"
+    },
+    "tokens_owed_0": "0.000000",
+    "tokens_owed_1": "0.000000",
+    "upper_price": "0.000675513",
+    "upper_tick": -196420,
+    "wallet": "0xeE114cC97eC5adeB34bA5645e315B497D8487a45"
+   },
+   {
+    "amount0": "0.000000",
+    "amount1": "0.000000",
+    "amount_usd": "0.00",
+    "fee_raw": 30000,
+    "fee_tier_bps": 300,
+    "fees_usd": "0.000000",
+    "full_range": false,
+    "hooks": "0x0000000000000000000000000000000000000000",
+    "in_range": false,
+    "is_price_source": false,
+    "liquidity_amount": "0",
+    "lower_price": "0.01313",
+    "lower_tick": 273300,
+    "network": "base",
+    "nft_id": 3244699,
+    "pool_active": true,
+    "pool_id": "0x064a5df2ecfcb7c05779b147aa38e4b0e91c966267fbdbc8cf16addd83636b13",
+    "position_id": "uniswap-v4:base:3244699",
+    "protocol": "uniswap-v4",
+    "role": "ladder",
+    "rung": "cap",
+    "source": "tracked",
+    "tick_spacing": 300,
+    "token0": {
+     "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+     "decimals": 6,
+     "symbol": "USDC"
+    },
+    "token1": {
+     "address": "0x9B5E262cF9bb04869ab40b19AF91D2dc85761722",
+     "decimals": 16,
+     "symbol": "NOCK"
+    },
+    "tokens_owed_0": "0.000000",
+    "tokens_owed_1": "0.000000",
+    "upper_price": "0.01353",
+    "upper_tick": 273600,
+    "wallet": "0xeE114cC97eC5adeB34bA5645e315B497D8487a45"
+   },
+   {
+    "amount0": "0.000000",
+    "amount1": "0.000000",
+    "amount_usd": "0.00",
+    "fee_raw": 30000,
+    "fee_tier_bps": 300,
+    "fees_usd": "0.000000",
+    "full_range": false,
+    "hooks": "0x0000000000000000000000000000000000000000",
+    "in_range": false,
+    "is_price_source": false,
+    "liquidity_amount": "0",
+    "lower_price": "0.01097",
+    "lower_tick": 273600,
+    "network": "base",
+    "nft_id": 3244700,
+    "pool_active": true,
+    "pool_id": "0x064a5df2ecfcb7c05779b147aa38e4b0e91c966267fbdbc8cf16addd83636b13",
+    "position_id": "uniswap-v4:base:3244700",
+    "protocol": "uniswap-v4",
+    "role": "ladder",
+    "rung": "near",
+    "source": "tracked",
+    "tick_spacing": 300,
+    "token0": {
+     "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+     "decimals": 6,
+     "symbol": "USDC"
+    },
+    "token1": {
+     "address": "0x9B5E262cF9bb04869ab40b19AF91D2dc85761722",
+     "decimals": 16,
+     "symbol": "NOCK"
+    },
+    "tokens_owed_0": "0.000000",
+    "tokens_owed_1": "0.000000",
+    "upper_price": "0.01313",
+    "upper_tick": 275400,
+    "wallet": "0xeE114cC97eC5adeB34bA5645e315B497D8487a45"
+   },
+   {
+    "amount0": "0.000000",
+    "amount1": "0.000000",
+    "amount_usd": "0.00",
+    "fee_raw": 30000,
+    "fee_tier_bps": 300,
+    "fees_usd": "0.000000",
+    "full_range": false,
+    "hooks": "0x0000000000000000000000000000000000000000",
+    "in_range": false,
+    "is_price_source": false,
+    "liquidity_amount": "0",
+    "lower_price": "0.01002",
+    "lower_tick": 275400,
+    "network": "base",
+    "nft_id": 3244701,
+    "pool_active": true,
+    "pool_id": "0x064a5df2ecfcb7c05779b147aa38e4b0e91c966267fbdbc8cf16addd83636b13",
+    "position_id": "uniswap-v4:base:3244701",
+    "protocol": "uniswap-v4",
+    "role": "ladder",
+    "rung": "deep",
+    "source": "tracked",
+    "tick_spacing": 300,
+    "token0": {
+     "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+     "decimals": 6,
+     "symbol": "USDC"
+    },
+    "token1": {
+     "address": "0x9B5E262cF9bb04869ab40b19AF91D2dc85761722",
+     "decimals": 16,
+     "symbol": "NOCK"
+    },
+    "tokens_owed_0": "0.000000",
+    "tokens_owed_1": "0.000000",
+    "upper_price": "0.01097",
+    "upper_tick": 276300,
+    "wallet": "0xeE114cC97eC5adeB34bA5645e315B497D8487a45"
+   },
+   {
+    "amount0": "0.000000",
+    "amount1": "0.000000",
+    "amount_usd": "0.00",
+    "fee_raw": 30000,
+    "fee_tier_bps": 300,
+    "fees_usd": "0.000000",
+    "full_range": false,
+    "hooks": "0x0000000000000000000000000000000000000000",
+    "in_range": false,
+    "is_price_source": false,
+    "liquidity_amount": "0",
+    "lower_price": "0.01313",
+    "lower_tick": 271800,
+    "network": "base",
+    "nft_id": 3249844,
+    "pool_active": true,
+    "pool_id": "0x064a5df2ecfcb7c05779b147aa38e4b0e91c966267fbdbc8cf16addd83636b13",
+    "position_id": "uniswap-v4:base:3249844",
+    "protocol": "uniswap-v4",
+    "role": "ladder",
+    "rung": "cap",
+    "source": "tracked",
+    "tick_spacing": 300,
+    "token0": {
+     "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+     "decimals": 6,
+     "symbol": "USDC"
+    },
+    "token1": {
+     "address": "0x9B5E262cF9bb04869ab40b19AF91D2dc85761722",
+     "decimals": 16,
+     "symbol": "NOCK"
+    },
+    "tokens_owed_0": "0.000000",
+    "tokens_owed_1": "0.000000",
+    "upper_price": "0.01572",
+    "upper_tick": 273600,
+    "wallet": "0xeE114cC97eC5adeB34bA5645e315B497D8487a45"
+   },
+   {
+    "amount0": "0.013145",
+    "amount1": "2031.829262",
+    "amount_usd": "37.62",
+    "collectible_reward": {
+     "amount": "2.492907",
+     "collect_url": "https://app.aero.xyz",
+     "collected_in": "the Aero app",
+     "gauge": "0x3bf70c880adc8370917994ab0df68e763b7a60fd",
+     "note": null,
+     "status": "read",
+     "token_address": "0x3f5bF3EdAc59d650D8fDf9657a71F2f904A3a4Ee",
+     "token_symbol": "AERO",
+     "usd": "0.80"
+    },
+    "fee_tier_bps": 97,
+    "fees_note": "not LP-claimable (staked: swap fees on staked liquidity go to the gauge)",
+    "fees_usd": "0.000000",
+    "full_range": false,
+    "in_range": true,
+    "is_price_source": false,
+    "liquidity_amount": "26102710080293564378",
+    "lower_price": "0.00000636433",
+    "lower_tick": 72800,
+    "network": "base",
+    "nft_id": 6543553,
+    "npm_address": "0x4857db576ee0e45f10525ec59527bfd10beec60b",
+    "pool_active": true,
+    "pool_id": "0x957256c98d61a714081de2ee70ae3a96c9b40874",
+    "position_id": "aerodrome-cl:base:6543553",
+    "protocol": "aerodrome-cl",
+    "role": "bet",
+    "source": "tracked",
+    "staked_in_gauge": "0x3bf70c880adc8370917994ab0df68e763b7a60fd",
+    "tick_spacing": 200,
+    "token0": {
+     "address": "0x4200000000000000000000000000000000000006",
+     "decimals": 18,
+     "symbol": "WETH"
+    },
+    "token1": {
+     "address": "0x9B5E262cF9bb04869ab40b19AF91D2dc85761722",
+     "decimals": 16,
+     "symbol": "NOCK"
+    },
+    "tokens_owed_0": "0.000000",
+    "tokens_owed_1": "0.000000",
+    "unclaimed_aero": "2.492907",
+    "unclaimed_aero_usd": "0.80",
+    "upper_price": "0.00000689436",
+    "upper_tick": 73600,
+    "wallet": "0xeE114cC97eC5adeB34bA5645e315B497D8487a45"
+   },
+   {
+    "amount0": "0.000000",
+    "amount1": "3893.355112",
+    "amount_usd": "36.65",
+    "collectible_reward": {
+     "amount": "2.671401",
+     "collect_url": "https://app.aero.xyz",
+     "collected_in": "the Aero app",
+     "gauge": "0x3bf70c880adc8370917994ab0df68e763b7a60fd",
+     "note": null,
+     "status": "read",
+     "token_address": "0x3f5bF3EdAc59d650D8fDf9657a71F2f904A3a4Ee",
+     "token_symbol": "AERO",
+     "usd": "0.86"
+    },
+    "fee_tier_bps": 97,
+    "fees_note": "not LP-claimable (staked: swap fees on staked liquidity go to the gauge)",
+    "fees_usd": "0.000000",
+    "full_range": false,
+    "in_range": false,
+    "is_price_source": false,
+    "liquidity_amount": "26599582686539369864",
+    "lower_price": "0.00000717571",
+    "lower_tick": 71600,
+    "network": "base",
+    "nft_id": 6556250,
+    "npm_address": "0x4857db576ee0e45f10525ec59527bfd10beec60b",
+    "pool_active": true,
+    "pool_id": "0x957256c98d61a714081de2ee70ae3a96c9b40874",
+    "position_id": "aerodrome-cl:base:6556250",
+    "protocol": "aerodrome-cl",
+    "role": "bet",
+    "source": "tracked",
+    "staked_in_gauge": "0x3bf70c880adc8370917994ab0df68e763b7a60fd",
+    "tick_spacing": 200,
+    "token0": {
+     "address": "0x4200000000000000000000000000000000000006",
+     "decimals": 18,
+     "symbol": "WETH"
+    },
+    "token1": {
+     "address": "0x9B5E262cF9bb04869ab40b19AF91D2dc85761722",
+     "decimals": 16,
+     "symbol": "NOCK"
+    },
+    "tokens_owed_0": "0.000000",
+    "tokens_owed_1": "0.000000",
+    "unclaimed_aero": "2.671401",
+    "unclaimed_aero_usd": "0.86",
+    "upper_price": "0.00000777333",
+    "upper_tick": 72400,
+    "wallet": "0xeE114cC97eC5adeB34bA5645e315B497D8487a45"
+   },
+   {
+    "amount0": "0.000000",
+    "amount1": "3660.201785",
+    "amount_usd": "34.45",
+    "collectible_reward": {
+     "amount": "0.520227",
+     "collect_url": "https://app.aero.xyz",
+     "collected_in": "the Aero app",
+     "gauge": "0x3bf70c880adc8370917994ab0df68e763b7a60fd",
+     "note": null,
+     "status": "read",
+     "token_address": "0x3f5bF3EdAc59d650D8fDf9657a71F2f904A3a4Ee",
+     "token_symbol": "AERO",
+     "usd": "0.17"
+    },
+    "fee_tier_bps": 97,
+    "fees_note": "not LP-claimable (staked: swap fees on staked liquidity go to the gauge)",
+    "fees_usd": "0.000000",
+    "full_range": false,
+    "in_range": false,
+    "is_price_source": false,
+    "liquidity_amount": "25768196123404702127",
+    "lower_price": "0.00000761941",
+    "lower_tick": 71000,
+    "network": "base",
+    "nft_id": 6565296,
+    "npm_address": "0x4857db576ee0e45f10525ec59527bfd10beec60b",
+    "pool_active": true,
+    "pool_id": "0x957256c98d61a714081de2ee70ae3a96c9b40874",
+    "position_id": "aerodrome-cl:base:6565296",
+    "protocol": "aerodrome-cl",
+    "role": "bet",
+    "source": "tracked",
+    "staked_in_gauge": "0x3bf70c880adc8370917994ab0df68e763b7a60fd",
+    "tick_spacing": 200,
+    "token0": {
+     "address": "0x4200000000000000000000000000000000000006",
+     "decimals": 18,
+     "symbol": "WETH"
+    },
+    "token1": {
+     "address": "0x9B5E262cF9bb04869ab40b19AF91D2dc85761722",
+     "decimals": 16,
+     "symbol": "NOCK"
+    },
+    "tokens_owed_0": "0.000000",
+    "tokens_owed_1": "0.000000",
+    "unclaimed_aero": "0.520227",
+    "unclaimed_aero_usd": "0.17",
+    "upper_price": "0.00000825398",
+    "upper_tick": 71800,
+    "wallet": "0xeE114cC97eC5adeB34bA5645e315B497D8487a45"
+   }
+  ],
+  "wallet_balances": [
+   {
+    "amount": "187264.2333",
+    "amount_usd": "1762.58",
+    "token_address": "0x9B5E262cF9bb04869ab40b19AF91D2dc85761722",
+    "token_symbol": "NOCK",
+    "updated_at": "2026-12-06T11:50:07.828844233+00:00",
+    "wallet_address": "0xeE114cC97eC5adeB34bA5645e315B497D8487a45"
+   },
+   {
+    "amount": "1115.0346",
+    "amount_usd": "1115.03",
+    "token_address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+    "token_symbol": "USDC",
+    "updated_at": "2026-12-06T11:50:07.828844233+00:00",
+    "wallet_address": "0xeE114cC97eC5adeB34bA5645e315B497D8487a45"
+   },
+   {
+    "amount": "0.135818",
+    "amount_usd": "191.10",
+    "token_address": "0x0000000000000000000000000000000000000000",
+    "token_symbol": "ETH",
+    "updated_at": "2026-12-06T11:50:07.828844233+00:00",
+    "wallet_address": "0xeE114cC97eC5adeB34bA5645e315B497D8487a45"
+   },
+   {
+    "amount": "0.005665",
+    "amount_usd": "7.97",
+    "token_address": "0x4200000000000000000000000000000000000006",
+    "token_symbol": "WETH",
+    "updated_at": "2026-12-06T11:50:07.828844233+00:00",
+    "wallet_address": "0xeE114cC97eC5adeB34bA5645e315B497D8487a45"
+   },
+   {
+    "amount": "0.000000",
+    "amount_usd": "0.00",
+    "token_address": "0x3f5bF3EdAc59d650D8fDf9657a71F2f904A3a4Ee",
+    "token_symbol": "AERO",
+    "updated_at": "2026-12-06T11:50:07.828844233+00:00",
+    "wallet_address": "0xeE114cC97eC5adeB34bA5645e315B497D8487a45"
+   }
+  ]
+ }
+}

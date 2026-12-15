@@ -158,7 +158,10 @@ describe('Found on-chain block (v0.9.0)', () => {
     const lite = phone.indexOf('<LadderSuggestionLiteCard');
     const foundLite = phone.indexOf('<FoundPositionsLiteCard detection={positionDetectionOf(snapshot.data)} onChanged={refetch}');
     expect(foundLite).toBeGreaterThan(lite);
-    expect(foundLite).toBeLessThan(phone.indexOf('<AccumulationPlanPanel'));
+    // The plan card is its own component since #193; this is where the cockpit mounts it.
+    const planLite = phone.indexOf('<LitePlanSection metrics={metrics}');
+    expect(planLite).toBeGreaterThan(0);
+    expect(foundLite).toBeLessThan(planLite);
   });
 });
 

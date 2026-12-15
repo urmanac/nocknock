@@ -1203,7 +1203,8 @@ fn test_the_cycle_stamps_the_reward_where_it_stamps_unclaimed_aero() {
     // maintenance and the events (2.11.0, #169).
     // The bets (2.12.0, #181); below the ladder bottom (2.15.0, #198); the exit preview and
     // the bet field (2.16.0, #196).
-    assert_eq!(SNAPSHOT_SPEC_VERSION, "2.16.0");
+    // #193 moved it to 2.16.1: the closed positions are one quiet event.
+    assert_eq!(SNAPSHOT_SPEC_VERSION, "2.16.1");
 }
 
 // ------------------------------------------------------------------
