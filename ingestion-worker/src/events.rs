@@ -263,6 +263,19 @@ pub(crate) fn reserve_event(data: &SnapshotData) -> Option<Value> {
             "source": "derived_metrics.global_status",
         }));
     }
+    // The note beside it (#204): the reserve holds at the ladder bottom, the shortfall
+    // below it by price, and what a tracked cap hands back above its top. A measurement:
+    // the tier and the text above do not change with it.
+    let path = crate::reserve_path::reserve_path(data, reserve, wallet);
+    let (note, below_path) = match path {
+        Some(p) => {
+            for (k, v) in p.numbers {
+                numbers.insert(k, v);
+            }
+            (json!(p.note), json!(p.path))
+        }
+        None => (Value::Null, Value::Null),
+    };
     Some(json!({
         "id": "reserve_below",
         "kind": "reserve_below",
@@ -270,6 +283,8 @@ pub(crate) fn reserve_event(data: &SnapshotData) -> Option<Value> {
         "title": "WALLET USDC BELOW THE STANDING RESERVE",
         "what_changed": "Wallet USDC alone is below your standing reserve.",
         "text": text,
+        "note": note,
+        "below_bottom_path": below_path,
         "numbers": Value::Object(numbers),
         "links": [],
         "would_sign": Value::Null,

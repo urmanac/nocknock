@@ -128,6 +128,7 @@ use exit_quotes::*;
 mod below_bottom;
 use below_bottom::*;
 mod below_bottom_text;
+mod reserve_path;
 
 // ============================================================
 // Configuration
@@ -2408,7 +2409,7 @@ struct LadderRungSetting {
 }
 
 /// Snapshot spec version the worker emits (specs/core/snapshot.yaml info.version).
-const SNAPSHOT_SPEC_VERSION: &str = "2.16.1";
+const SNAPSHOT_SPEC_VERSION: &str = "2.17.0";
 
 /// The gas (wallet ETH + WETH) and ETH pillar figures, each None when it cannot be
 /// measured: unread wallet balances or an unpriced ETH. Never a zero stand-in.
@@ -3041,3 +3042,5 @@ mod tests_exit;
 mod tests_below_bottom;
 #[cfg(test)]
 mod tests_closed_events;
+#[cfg(test)]
+mod tests_reserve_path;
