@@ -35,6 +35,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **"LADDER: DEEP PULL CANNOT FIRE" no longer appears when the price simply enters a deep
+  rung (#207, worker; snapshot spec 2.17.0).** On 2026-12-15 at 20:48 UTC the price came
+  down into deep rung #3356096 ($0.01002 to $0.01097, 9.42% wide) at $0.01083, and the
+  top of the page said a 5% recovery "cannot fire", while advising a recovery under
+  9.42%, which 5% already is. The check measured the recovery from the lowest price seen,
+  and the first low of a rung entered from above is always just under its top. Now the
+  event is about the setting: it is raised only when the recovery is at least the rung's
+  width, and says the low under the bottom (`top / (1 + recovery)`, new
+  `numbers.low_needed_usd`) that would let it fire; once the price has made that low it
+  goes. With a recovery under the width, a low not deep enough yet is one sentence in the
+  rung's own text: on that rung, "a pull can be stated only after a low at or under
+  $0.01045, about 55% of its USDC converted". No gate, amount, directive or push changes.
+
 Issue #193: four dashboard defects found on 2026-12-06. Each is reproduced on the snapshot
 the deployed worker stored that day at 11:50 UTC
 (`ingestion-worker/testdata/events/live_2026-12-06.json`): no top event, 15 quiet ones.
