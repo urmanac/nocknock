@@ -584,6 +584,36 @@ paths:
         '500':
           description: DB_ERROR. Nothing changed.
 
+  /positions/untrack-many:
+    post:
+      tags: [Execution]
+      summary: Stop counting several positions tracked from the database at once (v0.12.0, #202)
+      operationId: untrackPositions
+      description: |
+        Each id by /positions/untrack's own rules, in the order given; blank and repeated
+        ids are dropped. A refused id (NOT_TRACKED, CONFIG_POSITION, DB_ERROR) is listed
+        with its reason and does not stop the others. One cycle runs after the last
+        write, and none when nothing was untracked (`cycle` then says so).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [position_ids]
+              properties:
+                position_ids:
+                  type: array
+                  maxItems: 100
+                  items: { type: string, description: 'e.g. aerodrome-cl:base:5584842' }
+      responses:
+        '200':
+          description: |
+            {status: untracked | partial | nothing_untracked, untracked[] {position_id,
+            nft_id}, refused[] {position_id, error, detail}, note, cycle}.
+        '400':
+          description: NO_POSITIONS (no id given) or TOO_MANY (over 100). Nothing changed.
+
   /positions/dismiss:
     post:
       tags: [Execution]
