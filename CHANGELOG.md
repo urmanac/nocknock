@@ -35,6 +35,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Bets are labelled as bets, and the rows that hold nothing go in one tap (#202).**
+  The tracked-from-the-chain list called every WETH/NOCK bet "LP, never a rebuild target;
+  tracked by itself: it matched a suggested rung". A bet is found staked in the bet gauge
+  and matches no rung. It now reads "WETH/NOCK bet; tracked by itself: found staked in the
+  bet gauge" on the dashboard, the phone and both MCP transports. Untracking twelve closed
+  bets took twelve taps, each waiting about 8 s for its own cycle, and "UNTRACK ALL N
+  CLOSED" still ran one request and one cycle per row. The new
+  `POST /v1/positions/untrack-many` takes a list, applies UNTRACK's own rules to each, lists
+  what it refused with the reason, and runs one cycle after the last write (none when
+  nothing changed). "UNTRACK ALL N CLOSED" uses it, and the tracked list gains "UNTRACK ALL
+  N CLOSED OR EMPTY" for two or more rows that hold nothing; a counted row is never in it.
+  Database rows only, as before: a config.yaml entry is refused.
+
 - **An emptied ladder is offered again (#187, worker and dashboard; snapshot spec 2.17.0).**
   Once every rung of a ladder was withdrawn, NockNock never offered it again: the emptied
   rungs kept the plan frozen and blocked the cap, and ladder maintenance has no rule for an

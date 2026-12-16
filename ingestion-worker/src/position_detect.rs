@@ -2067,6 +2067,53 @@ pub(crate) async fn set_aside_emptied_rungs(store: &PositionStore, wallet: &str,
     done
 }
 
+/// The most position ids one UNTRACK-many request takes (#202).
+pub(crate) const UNTRACK_MANY_MAX: usize = 100;
+
+/// UNTRACK many (#202): each id by `untrack_position`'s own rules, in the order given,
+/// blank and repeated ids dropped. A refused id (not tracked, a config.yaml entry, a
+/// database error) is reported with its reason and does not stop the others. The caller
+/// runs one cycle after it, and only when something was untracked. Pure of chain reads.
+pub(crate) async fn untrack_positions(store: &PositionStore, wallet: &str, config_positions: &[PositionConfig], ids: &[String]) -> std::result::Result<Value, TapRefusal> {
+    let mut seen = HashSet::new();
+    let ids: Vec<&str> = ids.iter().map(|i| i.trim()).filter(|i| !i.is_empty()).filter(|i| seen.insert(*i)).collect();
+    if ids.is_empty() {
+        return Err((StatusCode::BAD_REQUEST, "NO_POSITIONS", "No position id was given. Nothing changed.".to_string()));
+    }
+    if ids.len() > UNTRACK_MANY_MAX {
+        return Err((StatusCode::BAD_REQUEST, "TOO_MANY", format!("{} position ids were given; one request takes at most {UNTRACK_MANY_MAX}. Nothing changed.", ids.len())));
+    }
+    let mut untracked = Vec::new();
+    let mut refused = Vec::new();
+    for id in &ids {
+        match untrack_position(store, wallet, config_positions, id).await {
+            Ok(v) => untracked.push(json!({ "position_id": id, "nft_id": v["nft_id"] })),
+            Err((_, code, detail)) => refused.push(json!({ "position_id": id, "error": code, "detail": detail })),
+        }
+    }
+    let (n, r) = (untracked.len(), refused.len());
+    let status = match (n, r) {
+        (_, 0) => "untracked",
+        (0, _) => "nothing_untracked",
+        _ => "partial",
+    };
+    let plural = |k: usize| if k == 1 { "position" } else { "positions" };
+    let mut note = if n > 0 {
+        format!("Untracked {n} {}: each NFT is still in your wallet, no longer counted, listed as set aside and can be tracked again.", plural(n))
+    } else {
+        "Nothing was untracked.".to_string()
+    };
+    if r > 0 {
+        note.push_str(&format!(" {r} {} refused, each with its reason.", if r == 1 { "was" } else { "were" }));
+    }
+    Ok(json!({
+        "status": status,
+        "untracked": untracked,
+        "refused": refused,
+        "note": note,
+    }))
+}
+
 /// NOT NOW / RESTORE: set a found position aside, or put it back on offer. Neither counts
 /// it or stops counting it: a tracked position is refused (untrack it instead).
 #[cfg(test)]
@@ -2184,6 +2231,25 @@ pub(crate) async fn untrack_position_handler(Extension(state): Extension<Arc<App
     let Some(wallet) = state.config.tracked_wallets.first().cloned() else { return no_wallet() };
     let result = untrack_position(&PositionStore::of(&state), &wallet, &state.config.positions, req.position_id.trim()).await;
     with_cycle(state, result).await
+}
+
+#[derive(Deserialize)]
+pub(crate) struct UntrackManyRequest {
+    position_ids: Vec<String>,
+}
+
+/// POST /v1/positions/untrack-many {position_ids} (#202): database rows only, one cycle
+/// after the last write, and none when nothing changed.
+pub(crate) async fn untrack_many_handler(Extension(state): Extension<Arc<AppState>>, Json(req): Json<UntrackManyRequest>) -> Response {
+    let Some(wallet) = state.config.tracked_wallets.first().cloned() else { return no_wallet() };
+    let result = untrack_positions(&PositionStore::of(&state), &wallet, &state.config.positions, &req.position_ids).await;
+    match result {
+        Ok(mut body) if body["untracked"].as_array().map_or(true, |a| a.is_empty()) => {
+            body["cycle"] = json!("not run: nothing changed");
+            Json(body).into_response()
+        }
+        other => with_cycle(state, other).await,
+    }
 }
 
 /// POST /v1/positions/dismiss {nft_id}: set a found position aside (NOT NOW).

@@ -158,23 +158,36 @@ describe('closed positions fold into one line, with one way out (v0.10.0)', () =
     expect(renderToStaticMarkup(<ClosedPositionsCard data={V4_SOURCE_DATA} />)).toMatch(/<details data-testid="closed-positions"[^>]* open/);
   });
 
-  it('untracks the database rows one at a time and leaves the config entry', async () => {
-    const sent: string[] = [];
-    const r = await untrackAllClosed(closed, { untrackPosition: async (id) => { sent.push(id); } });
-    expect(sent).toEqual(untrackableClosed(closed).map((c) => c.position_id));
-    expect(sent).not.toContain('aerodrome-cl:base:3449558');
+  it('untracks the database rows in one request and leaves the config entry (#202)', async () => {
+    const calls: string[][] = [];
+    const r = await untrackAllClosed(closed, {
+      untrackPositions: async (ids) => {
+        calls.push(ids);
+        return { status: 'untracked', untracked: ids.map((id) => ({ position_id: id, nft_id: null })), refused: [], note: '', cycle: 'ok' };
+      },
+    });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toEqual(untrackableClosed(closed).map((c) => c.position_id));
+    expect(calls[0]).not.toContain('aerodrome-cl:base:3449558');
     expect(r).toEqual({ ok: true, done: 6, text: 'Untracked 6 closed positions: no total changed.' });
   });
 
-  it('stops at the first failure and says how far it got', async () => {
-    let n = 0;
-    const r = await untrackAllClosed(closed, {
-      untrackPosition: async () => { n += 1; if (n === 3) throw new Error('SIGN_IN_REQUIRED'); },
+  it('names a refused row with the worker\'s reason, and a failed request untracks nothing', async () => {
+    const ids = untrackableClosed(closed).map((c) => c.position_id as string);
+    const partial = await untrackAllClosed(closed, {
+      untrackPositions: async () => ({
+        status: 'partial',
+        untracked: ids.slice(1).map((id) => ({ position_id: id, nft_id: null })),
+        refused: [{ position_id: ids[0], error: 'NOT_TRACKED', detail: `${ids[0]} is not a position tracked from the chain. Nothing changed.` }],
+        note: '',
+        cycle: 'ok',
+      }),
     });
-    expect(r.ok).toBe(false);
-    expect(r.done).toBe(2);
-    expect(r.text).toBe('Untracked 2 of 6; stopped at Aero CL #5560041 (tracked-bet-5560041): SIGN_IN_REQUIRED');
-    expect(n).toBe(3);
+    expect(partial.ok).toBe(false);
+    expect(partial.done).toBe(5);
+    expect(partial.text).toMatch(/^Untracked 5 of 6; refused Aero CL #\d+ \(tracked-bet-\d+\): .* is not a position tracked from the chain\. Nothing changed\.$/);
+    const failed = await untrackAllClosed(closed, { untrackPositions: async () => { throw new Error('SIGN_IN_REQUIRED'); } });
+    expect(failed).toEqual({ ok: false, done: 0, text: 'Nothing was untracked: SIGN_IN_REQUIRED' });
   });
 });
 

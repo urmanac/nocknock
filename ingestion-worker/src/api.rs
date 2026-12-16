@@ -547,6 +547,10 @@ pub(crate) fn api_router(state: Arc<AppState>) -> axum::Router {
             axum::routing::post(untrack_position_handler),
         )
         .route(
+            "/v1/positions/untrack-many",
+            axum::routing::post(untrack_many_handler),
+        )
+        .route(
             "/v1/positions/dismiss",
             axum::routing::post(dismiss_position_handler),
         )
