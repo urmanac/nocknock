@@ -189,3 +189,25 @@ describe('the ladder card after a deposit (v0.9.0)', () => {
     expect(renderToStaticMarkup(<LadderSuggestionCard suggestion={old} syncStatus="fresh" />)).toContain('A minted rung is tracked only from a config.yaml entry');
   });
 });
+
+describe('UNTRACK ALL for the rows that hold nothing (#202)', () => {
+  const base = DETECTION_TRACKED_BY_TAP.tracked[0];
+  const row = (nft: number, role: string, state: string) => ({ ...base, source: 'detected', position_id: `x:base:${nft}`, nft_id: nft, role, rung: role === 'ladder' ? 'deep' : null, state, choices: ['untrack'] });
+  const withRows = (rows: ReturnType<typeof row>[]): PositionDetection => ({ ...DETECTION_TRACKED_BY_TAP, tracked: rows });
+
+  it('shows one button for two or more closed or empty rows, beside the per-row buttons', () => {
+    const html = renderToStaticMarkup(<FoundPositionsCard detection={withRows([row(5584842, 'bet', 'closed'), row(6306299, 'bet', 'closed'), row(3244701, 'ladder', 'empty'), row(8301529, 'bet', 'counted')])} />);
+    expect(html).toContain('data-testid="untrack-idle"');
+    expect(buttons(html)).toContain('UNTRACK ALL 3 CLOSED OR EMPTY');
+    expect(buttons(html).filter((b) => b === 'UNTRACK')).toHaveLength(4);
+    expect(html).toContain('NFT #5584842: WETH/NOCK bet; tracked by itself: found staked in the bet gauge');
+    expect(html).not.toMatch(NO_TYPED_INPUT);
+    const lite = renderToStaticMarkup(<FoundPositionsLiteCard detection={withRows([row(1, 'bet', 'closed'), row(2, 'bet', 'empty')])} />);
+    expect(buttons(lite)).toContain('UNTRACK ALL 2 CLOSED OR EMPTY');
+  });
+
+  it('no button for one such row (its own UNTRACK does it) or when every row is counted', () => {
+    expect(renderToStaticMarkup(<FoundPositionsCard detection={withRows([row(1, 'bet', 'closed'), row(2, 'bet', 'counted')])} />)).not.toContain('untrack-idle');
+    expect(renderToStaticMarkup(<FoundPositionsCard detection={withRows([row(2, 'bet', 'counted')])} />)).not.toContain('untrack-idle');
+  });
+});
