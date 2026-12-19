@@ -133,7 +133,10 @@ positions:
   #   role        unset (the default meaning since #151: classified by its pair),
   #               "ladder", or "bet" (#181: an aerodrome-cl WETH/NOCK bet, counted in every
   #               total and the floor-crossing price, never NOCK LP; normally tracked from
-  #               the gauge by itself, see operator_profile.nock_bets). Nothing else is
+  #               the gauge by itself, see operator_profile.nock_bets; from #211 also a
+  #               uniswap-v3 WETH/NOCK range, which is only ever an entry here, earns the
+  #               pool's swap fees instead of AERO and is valued on the bet field at its
+  #               own pool's price). Nothing else is
   #               accepted: any other value fails every cycle with a configuration error,
   #               exactly like an unknown protocol.
   #   rung        optional, ladder only: "cap" (the tick band containing spot, holding the
