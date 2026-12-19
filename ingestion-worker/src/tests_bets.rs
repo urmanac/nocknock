@@ -899,7 +899,9 @@ fn test_the_live_card_rebuilds_from_the_recording_with_the_bet_field_added() {
     for (b, w) in bets.iter().zip(was) {
         // Every 2.13.0 field is unchanged: the four new ones are added, nothing else moves.
         let mut old = b.clone();
-        for k in ["nock_per_weth_low", "nock_per_weth_high", "nock_usd", "weth_usd"] {
+        // 2.18.0 (#211) adds where a bet is, what it earns and whose price valued it.
+        assert_eq!((b["venue"].clone(), b["earns"].clone(), b["fees_usd"].clone(), b["price_from"].clone()), (json!("Aero CL"), json!("aero"), Value::Null, json!("bet_pool")));
+        for k in ["nock_per_weth_low", "nock_per_weth_high", "nock_usd", "weth_usd", "venue", "earns", "fees_usd", "price_from"] {
             assert!(old.as_object_mut().unwrap().remove(k).is_some(), "{k} on {}", b["position_id"]);
         }
         assert_eq!(&old, w);

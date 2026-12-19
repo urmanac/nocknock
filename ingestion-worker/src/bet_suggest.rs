@@ -57,8 +57,10 @@ pub(crate) fn is_bet_config(c: &PositionConfig) -> bool {
 /// The checks of a `role: bet` config entry, before any read. `Err` is what the entry does
 /// wrong, completed by validate_role_config into a configuration error. Pure.
 pub(crate) fn validate_bet_role_config(c: &PositionConfig) -> std::result::Result<(), String> {
-    if Protocol::parse(&c.protocol) != Some(Protocol::AeroCl) {
-        return Err(format!("is role: bet on protocol {}: a bet is an Aero CL position ({AERO_CL_PROTOCOL})", c.protocol));
+    // An Aero CL position staked in the bet gauge (#181), or a Uniswap v3 WETH/NOCK range
+    // (#211), which earns swap fees instead of AERO and is only ever a config.yaml entry.
+    if !matches!(Protocol::parse(&c.protocol), Some(Protocol::AeroCl) | Some(Protocol::UniswapV3)) {
+        return Err(format!("is role: bet on protocol {}: a bet is an Aero CL position ({AERO_CL_PROTOCOL}) or a Uniswap v3 position (uniswap-v3)", c.protocol));
     }
     if c.rung.is_some() {
         return Err("sets rung, which applies only to role: ladder".to_string());
@@ -389,7 +391,9 @@ fn wallet_amount(data: &SnapshotData, symbol: &str) -> Option<f64> {
 }
 
 /// One tracked bet as the card lists it.
-fn bet_line(p: &Position, pool: Option<&BetPoolRead>, eth_usd: Option<f64>) -> Value {
+/// One bet of the card. `own_tick` is the tick of the bet's own pool this cycle
+/// (`pool_mechanics`), which values a bet outside the bet pool (#211).
+fn bet_line(p: &Position, pool: Option<&BetPoolRead>, eth_usd: Option<f64>, own_tick: Option<i32>) -> Value {
     let weth0 = p.token0.symbol == "WETH";
     let (d0, d1) = (p.token0.decimals, p.token1.decimals);
     let range_usd = eth_usd.map(|e| {
@@ -405,10 +409,21 @@ fn bet_line(p: &Position, pool: Option<&BetPoolRead>, eth_usd: Option<f64>) -> V
     } else {
         "out of range, cashed out: it holds only WETH".to_string()
     };
-    let aero = match (p.unclaimed_aero.as_deref(), p.unclaimed_aero_usd.as_deref()) {
-        (Some(a), Some(u)) => format!("{} AERO earned (${u})", fx(num(a).unwrap_or(0.0), 2)),
-        (Some(a), None) => format!("{} AERO earned (unpriced)", fx(num(a).unwrap_or(0.0), 2)),
-        _ => p.unclaimed_aero_note.clone().map(|n| format!("AERO not read: {n}")).unwrap_or_else(|| "AERO not read".to_string()),
+    // What it earns (#211): an Aero CL bet is staked for AERO; a Uniswap v3 bet earns the
+    // pool's swap fees, which are LP-claimable and read with the position.
+    let swap_fees = Protocol::parse(&p.protocol) == Some(Protocol::UniswapV3);
+    let venue = if swap_fees { format!("Uniswap v3 {:.2}%", p.fee_tier_bps as f64 / 100.0) } else { "Aero CL".to_string() };
+    let aero = if swap_fees {
+        match &p.fees_note {
+            Some(n) => format!("swap fees not read: {n}"),
+            None => format!("${} of swap fees uncollected (WETH and NOCK, not AERO)", p.fees_usd),
+        }
+    } else {
+        match (p.unclaimed_aero.as_deref(), p.unclaimed_aero_usd.as_deref()) {
+            (Some(a), Some(u)) => format!("{} AERO earned (${u})", fx(num(a).unwrap_or(0.0), 2)),
+            (Some(a), None) => format!("{} AERO earned (unpriced)", fx(num(a).unwrap_or(0.0), 2)),
+            _ => p.unclaimed_aero_note.clone().map(|n| format!("AERO not read: {n}")).unwrap_or_else(|| "AERO not read".to_string()),
+        }
     };
     let range_text = range_usd.map(|(lo, hi)| format!("${}–${} per NOCK", price4(lo), price4(hi))).unwrap_or_else(|| format!("ticks {}..{}", p.lower_tick, p.upper_tick));
     let in_bet_pool = pool.is_none_or(|b| lc(&p.pool_id) == b.pool);
@@ -432,8 +447,22 @@ fn bet_line(p: &Position, pool: Option<&BetPoolRead>, eth_usd: Option<f64>) -> V
             }
             _ => None,
         },
+        // A bet in another pool (#211): the same two legs at its own pool's price.
+        (_, Some(e)) if !in_bet_pool => own_tick.and_then(|t| {
+            let u = usd_per_nock_at(t as f64, weth0, d0, d1, e);
+            match (num(&nock), num(&weth)) {
+                (Some(n), Some(w)) if u.is_finite() => Some((n * u, w * e)),
+                _ => None,
+            }
+        }),
         _ => None,
     };
+    let price_from = match (legs.is_some(), in_bet_pool) {
+        (false, _) => None,
+        (true, true) => Some("bet_pool"),
+        (true, false) => Some("own_pool"),
+    };
+    let on = if swap_fees { format!(" on {venue}") } else { String::new() };
     json!({
         "position_id": p.position_id,
         "source": p.source,
@@ -455,7 +484,11 @@ fn bet_line(p: &Position, pool: Option<&BetPoolRead>, eth_usd: Option<f64>) -> V
         "fees_note": p.fees_note,
         "staked": p.staked_in_gauge.is_some(),
         "in_bet_pool": in_bet_pool,
-        "line": format!("Bet {range_text}: {holds}; ${} now; {aero}.", p.amount_usd),
+        "venue": venue,
+        "earns": if swap_fees { "swap_fees" } else { "aero" },
+        "fees_usd": if swap_fees && p.fees_note.is_none() { json!(p.fees_usd) } else { Value::Null },
+        "price_from": price_from,
+        "line": format!("Bet {range_text}{on}: {holds}; ${} now; {aero}.", p.amount_usd),
     })
 }
 
@@ -635,7 +668,14 @@ pub(crate) fn bet_suggestion(data: &SnapshotData, profile: &OperatorProfile, cfg
 
     // The bets the cycle counts, and what the gauge holds for the wallet that is not counted.
     let bets: Vec<&Position> = data.positions.iter().filter(|p| p.role.as_deref() == Some(BET_ROLE)).collect();
-    out["bets"] = Value::Array(bets.iter().map(|p| bet_line(p, pool, eth_usd)).collect());
+    // Each bet's own pool tick this cycle: the row at its index, else the row of its pool.
+    let own_tick = |p: &Position| {
+        let i = data.positions.iter().position(|q| q.position_id == p.position_id);
+        i.and_then(|i| data.pool_mechanics.get(i).filter(|m| m.pool_id == p.pool_id))
+            .or_else(|| data.pool_mechanics.iter().find(|m| m.pool_id == p.pool_id))
+            .and_then(|m| m.tick_current)
+    };
+    out["bets"] = Value::Array(bets.iter().map(|p| bet_line(p, pool, eth_usd, own_tick(p))).collect());
     // The field's split and its heavy-side levels (#196) are `heavy_side`, attached with the
     // events (attach_bet_field), because a crossing is measured against the previous snapshot.
     let offers: Vec<&FoundBet> = detection.found.iter().filter(|f| !f.dismissed).collect();

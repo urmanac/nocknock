@@ -28,6 +28,8 @@ pub(crate) const BET_KEY_HEAVY_LEVELS: &str = "operator_profile.nock_bets.heavy_
 /// The bet field section on the dashboard and the phone (BetFieldSection, BetFieldLite).
 pub(crate) const BET_FIELD_ANCHOR: &str = "#bet-field";
 pub(crate) const HEAVY_FIELD_ONLY_NOTE: &str = "The levels are read on the whole field, never on one bet: a bet out of its range holds one token only by construction, so on its own it is always 100% one side.";
+/// The same statement when the field counts a bet outside the bet pool (#211).
+pub(crate) const HEAVY_STATEMENT_OWN_POOLS: &str = "A measurement of the bet field, each bet at its own pool's price. NockNock states the split and, when it crosses one of your levels between two snapshots, the level and the direction, once. It builds no transaction and does not say what to do.";
 pub(crate) const HEAVY_STATEMENT: &str = "A measurement of the bet field at the bet pool's price. NockNock states the split and, when it crosses one of your levels between two snapshots, the level and the direction, once. It builds no transaction and does not say what to do.";
 
 fn num(s: &str) -> Option<f64> {
@@ -75,7 +77,8 @@ pub(crate) fn heavy_side_levels(cfg: &NockBetsConfig) -> std::result::Result<Vec
     Ok(levels.clone())
 }
 
-/// One bet's two legs in cents at its card's bet pool price: the worker's `nock_usd` /
+/// One bet's two legs in cents at its pool's price (the bet pool's, or its own pool's for a
+/// bet outside it, #211): the worker's `nock_usd` /
 /// `weth_usd` from 2.16.0; before it, nock × pool.usd_per_nock and weth × the cycle's
 /// ETH/USD, each to the cent. None when not known. Pure.
 fn legs_cents(b: &Value, usd_per_nock: Option<f64>, eth_usd: Option<f64>) -> Option<(i64, i64)> {
@@ -230,16 +233,26 @@ pub(crate) fn bet_field_block(card: &Value, eth_usd: Option<f64>, cfg: &NockBets
     let now = field_split(card, eth_usd);
     let (nock_c, weth_c) = (now.nock_c(), now.weth_c());
     let shares = now.shares();
+    let all_bets: &[Value] = card.get("bets").and_then(|v| v.as_array()).map(Vec::as_slice).unwrap_or(&[]);
+    let outside = |id: &str| all_bets.iter().any(|b| b.get("position_id").and_then(|v| v.as_str()) == Some(id) && b.get("in_bet_pool").and_then(|v| v.as_bool()) == Some(false));
+    let own_pools = now.counted.iter().any(|c| c.0.get("price_from").and_then(|v| v.as_str()) == Some("own_pool"));
     let left_out_text = if now.left_out.is_empty() {
         String::new()
     } else {
         let ids: Vec<String> = now.left_out.iter().map(|p| format!("#{}", nft_tail(p))).collect();
         format!(
-            " {} bet{} left out ({}): {} NOCK and WETH were not valued at the bet pool's price this cycle.",
+            " {} bet{} left out ({}): {} NOCK and WETH were not valued at {} this cycle.",
             now.left_out.len(),
             if now.left_out.len() == 1 { "" } else { "s" },
             ids.join(", "),
             if now.left_out.len() == 1 { "its" } else { "their" },
+            // A bet outside the bet pool is valued at its own pool's price (#211).
+            match (now.left_out.iter().all(|id| outside(id)), now.left_out.len()) {
+                (true, 1) => "its own pool's price",
+                (true, _) => "their own pools' prices",
+                _ if now.left_out.iter().any(|id| outside(id)) => "the price of the pool each is in",
+                _ => "the bet pool's price",
+            },
         )
     };
     // The previous share, or why it is not known.
@@ -371,7 +384,7 @@ pub(crate) fn bet_field_block(card: &Value, eth_usd: Option<f64>, cfg: &NockBets
         "anchor": BET_FIELD_ANCHOR,
         "text": text,
         "field_only_note": HEAVY_FIELD_ONLY_NOTE,
-        "statement": HEAVY_STATEMENT,
+        "statement": if own_pools { HEAVY_STATEMENT_OWN_POOLS } else { HEAVY_STATEMENT },
     })
 }
 
