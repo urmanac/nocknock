@@ -9,6 +9,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A Uniswap v3 WETH/NOCK range can be a bet, and the bet field counts it (#211).** On
+  2026-12-19 the operator opened NFT #6991992 in the Uniswap v3 1% WETH/NOCK pool
+  (0x71a4…ad9a, ticks 70400..74200) over the range the Aero CL bets had covered, to earn
+  swap fees in WETH and NOCK instead of AERO. It was in no total. Now:
+  - `role: bet` is accepted on `uniswap-v3` in `config.yaml` (it was Aero CL only). The
+    other rules of a bet are unchanged: a WETH/NOCK pair, counted in every total, never
+    NOCK LP, never a price source or a rebuild template.
+  - A bet outside the bet pool has its NOCK and WETH valued at its own pool's tick this
+    cycle, so the field's split and the heavy-side levels count it. That day: $105.79 NOCK
+    and $120.88 WETH; the field with the two Aero CL bets was 50.4% NOCK, 49.6% WETH,
+    $312.62. If its pool was not read it is left out and named, never priced at the bet
+    pool instead.
+  - Each `bet_suggestion.bets[]` line gains `venue`, `earns` (`aero` | `swap_fees`),
+    `fees_usd` and `price_from` (`bet_pool` | `own_pool`), additive in snapshot 2.17.0. Its
+    text says "on Uniswap v3 1.00%" and states its uncollected swap fees where an Aero CL
+    bet states its AERO. The dashboard's bet field labels it and says whose price valued it.
+  - Nothing suggests, detects or builds a link for a v3 bet: the suggestion is still an
+    Aero CL bet in the bet pool. A bet in range, wherever it is, still holds back a new
+    suggestion.
+
+  Tests on the deployed worker's own snapshot of that day
+  (`testdata/bets/live_v3_bet_2026-12-19.json`, copied by `frontend/src/betFieldV3.fixture.ts`).
+
 - **A note beside the reserve alert: what happens below the ladder bottom (#204, snapshot
   spec 2.17.0).** "WALLET USDC BELOW THE STANDING RESERVE" stays at the top of the page,
   red, as the operator's rule of 2026-11-21 sets. Under its text a softer line now says:
