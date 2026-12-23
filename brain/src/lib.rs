@@ -437,7 +437,8 @@ fn compute_derived_metrics(raw: &RawOnChainData) -> DerivedMetrics {
     // - Total value vs baseline (dual axis)
     // - Tick bracket hypervisor (current price vs range bounds)
     // - Portfolio deviation matrix (target vs actual weights)
-    // - Structural channels (regression corridors)
+    // - Structural channels (a 20-row moving average with 1 sigma and 2 sigma bands;
+    //   no regression is fitted and no breakout is detected, #200)
     // - Strategy counterfactual (active vs passive)
     // - Velocity gas sandbox (claimable vs gas breakeven)
     DerivedMetrics::default()

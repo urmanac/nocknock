@@ -99,6 +99,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   goes. With a recovery under the width, a low not deep enough yet is one sentence in the
   rung's own text: on that rung, "a pull can be stated only after a low at or under
   $0.01045, about 55% of its USDC converted". No gate, amount, directive or push changes.
+- **The structural channel no longer reports a breakout that nothing measures (#200,
+  worker and spec; snapshot spec 2.17.0).** `structural_channels.channels[0].break_point`
+  was the time of the last centre-line point, every cycle, and the spec called it the
+  time the price broke out; `is_active` was true beside it, whatever the latest value did.
+  No value is compared with a band, and there is never a second channel. Now `break_point`
+  is always null, and the spec says what is published: one channel or none, a 20-row
+  moving average of total portfolio value with 1 sigma and 2 sigma bands, no regression
+  fitted, and `is_active` (true), `end_time` (null) and `break_point` (null) as constants.
+  The words "old trends ghosted on break" and "freezing this channel" are gone. Nothing is
+  removed: the three fields stay and the schema is still named `RegressionChannel`, for
+  the consumers that key on them. A snapshot stored before this keeps the old time in
+  `break_point`. The dashboard read none of the three fields, so the chart does not
+  change; `break_point` is left out of the state hash, so the hash does not move, and the
+  golden snapshots are byte for byte the same. This does not build breakout detection.
 
 Issue #193: four dashboard defects found on 2026-12-06. Each is reproduced on the snapshot
 the deployed worker stored that day at 11:50 UTC
