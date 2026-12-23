@@ -110,9 +110,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   The words "old trends ghosted on break" and "freezing this channel" are gone. Nothing is
   removed: the three fields stay and the schema is still named `RegressionChannel`, for
   the consumers that key on them. A snapshot stored before this keeps the old time in
-  `break_point`. The dashboard read none of the three fields, so the chart does not
-  change; `break_point` is left out of the state hash, so the hash does not move, and the
-  golden snapshots are byte for byte the same. This does not build breakout detection.
+  `break_point`, and that includes snapshots marked 2.17.0: builds of `main` have
+  published that version with the old time since 2026-12-15, so `meta.version` does not
+  tell the two apart and a `break_point` that is not null does. The dashboard read none
+  of the three fields, so the chart does not change; `break_point` is left out of the
+  state hash, so the hash does not move, and the golden snapshots are byte for byte the
+  same. This does not build breakout detection, and it is not what was decided on #200:
+  the decision recorded there on 2026-12-15 is to build the detection (NOCK's USD price
+  on hourly closes, two consecutive closes outside the 2 sigma band ending the channel,
+  `operator_profile.structural_channels` with no defaults). None of that is built, and
+  #200 stays open for it. The recorded rule has `break_point` null until its settings
+  are set, so this is the state the detection would start from.
 
 Issue #193: four dashboard defects found on 2026-12-06. Each is reproduced on the snapshot
 the deployed worker stored that day at 11:50 UTC
@@ -170,9 +178,10 @@ Tests: 940 worker (885 + 55 MCP; five new in `tests_closed_events.rs`) and 733 f
 were changed on purpose: the one that kept the hash field on a complete plan, and the
 source-order check that looked for the plan panel inside the cockpit's own function.
 
-Split out, not fixed here: the channel's `is_active` is always true and its `break_point` is
-always the last point's time, while the spec describes a breakout that freezes the channel.
-Whether to build that or remove the two fields is a decision, so it has its own issue (#200).
+Split out of #193 as its own issue (#200): the channel's `is_active` was always true and
+its `break_point` was always the last point's time, while the spec described a breakout
+that freezes the channel. The #200 entry above says what this release does about it:
+`break_point` is null and the spec's claim is gone; the breakout detection is not built.
 
 Seen and not changed: the worker's record endpoint still accepts a hash on a complete plan
 (the fallback is documented; only the page stopped asking), and the "LP Positions / Range

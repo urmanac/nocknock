@@ -148,6 +148,10 @@ fn test_the_spec_states_constants_and_no_breakout() {
 
     let props = &channel["properties"];
     assert!(describe(&props["break_point"]).starts_with("Always null"), "{}", describe(&props["break_point"]));
+    // Builds of main published 2.17.0 with the old time before this change, so the spec
+    // must not date the null by the version.
+    assert!(!describe(&props["break_point"]).contains("since 2.17.0"), "{}", describe(&props["break_point"]));
+    assert!(describe(&props["break_point"]).contains("2.17.0 snapshots"), "{}", describe(&props["break_point"]));
     assert!(describe(&props["is_active"]).starts_with("Always true"), "{}", describe(&props["is_active"]));
     assert!(describe(&props["end_time"]).starts_with("Always null"), "{}", describe(&props["end_time"]));
     assert!(describe(&schemas["StructuralChannels"]["properties"]["channels"]).contains("no breakout is detected"));

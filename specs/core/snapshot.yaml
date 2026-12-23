@@ -51,7 +51,10 @@ info:
     `is_active` (true) and `end_time` (null) keep their values and are stated as the
     constants they are. No field is removed and the schema keeps its name, though no
     regression is fitted: the channel is a 20-row moving average with 1 sigma and 2 sigma
-    bands. A snapshot stored before this carries the old time in break_point.
+    bands. A snapshot stored before this carries the old time in break_point. The
+    version does not tell the two apart: builds made between issue #204 (2026-12-15) and
+    this change published 2.17.0 with the old time, so a 2.17.0 snapshot with a time in
+    break_point was stored by one of them. From the release of v0.12.0 on it is null.
     break_point is left out of the state hash, so the hash does not move.
 
     2.16.1 (dashboard defects of 2026-12-06, issue #193), one change to an event's id:
@@ -3375,7 +3378,7 @@ components:
           description: >-
             One channel, or none before 20 rows are stored. There is never a second
             channel and never an ended one: no breakout is detected and no earlier
-            channel is kept (2.17.0, issue #200). In GET /v1/snapshot/historical the
+            channel is kept (issue #200, v0.12.0). In GET /v1/snapshot/historical the
             array is empty.
 
     RegressionChannel:
@@ -3387,7 +3390,7 @@ components:
         it. The five lines have one point per stored row from the 20th on, each at that
         row's own time, so the points are as far apart as the cycles were. No value is
         compared with a band: `is_active`, `end_time` and `break_point` are constants,
-        not measurements (2.17.0, issue #200).
+        not measurements (issue #200, v0.12.0).
       required: [start_time, end_time, center_line, upper_1sd, lower_1sd, upper_2sd, lower_2sd, is_active, break_point]
       properties:
         start_time:
@@ -3462,10 +3465,12 @@ components:
           format: date-time
           nullable: true
           description: >-
-            Always null since 2.17.0 (issue #200). No breakout is detected, so there is
-            no time to state. Before, it was the time of the last centre-line point,
-            every cycle (null with one point); a snapshot stored then still carries it,
-            and it never marked a breakout.
+            Always null since issue #200 (released in v0.12.0). No breakout is detected,
+            so there is no time to state. Before, it was the time of the last centre-line
+            point, every cycle (null with one point); a snapshot stored then still
+            carries it, and it never marked a breakout. That includes 2.17.0 snapshots
+            stored by builds made before this change, so the version alone does not say
+            which one a snapshot is: a time here does.
 
     StrategyCounterfactual:
       type: object
