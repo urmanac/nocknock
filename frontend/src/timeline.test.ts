@@ -16,6 +16,7 @@ import {
   withGapBreaks,
   type HistoryEntry,
 } from './timeline.ts';
+import type { LinePoint, RegressionChannel } from './types/snapshot';
 
 describe('finiteOrNull', () => {
   it('parses finite numbers and numeric strings, keeping a real 0', () => {
@@ -493,5 +494,35 @@ describe('structural channel', () => {
     ]);
     expect((r.channel.rows[1] as any).lower2).toBeNull();
     expect((r.channel.rows[3] as any).isolated).toBe(true);
+  });
+
+  it('draws the same rows whatever is_active, end_time and break_point say (#200)', () => {
+    // The worker publishes them as constants (true, null, null) and detects no breakout.
+    // A snapshot stored before #200 carries a time in break_point. The chart reads none
+    // of the three, so both draw alike.
+    const pts = (vals: string[]): LinePoint[] =>
+      ['2026-12-06T11:40:00Z', '2026-12-06T11:45:00Z', '2026-12-06T11:50:00Z'].map((time, i) => ({ time, value: vals[i] }));
+    const lines = {
+      start_time: '2026-12-06T11:40:00Z',
+      center_line: pts(['2411.88', '2413.12', '2414.38']),
+      upper_1sd: pts(['2419.09', '2420.32', '2421.59']),
+      lower_1sd: pts(['2404.67', '2405.92', '2407.17']),
+      upper_2sd: pts(['2426.30', '2427.52', '2428.80']),
+      lower_2sd: pts(['2397.46', '2398.72', '2399.96']),
+    };
+    const since200: RegressionChannel = { ...lines, end_time: null, is_active: true, break_point: null };
+    const before200: RegressionChannel = { ...lines, end_time: null, is_active: true, break_point: '2026-12-06T11:50:00Z' };
+    const neverPublished: RegressionChannel = { ...lines, end_time: '2026-12-06T11:50:00Z', is_active: false, break_point: '2026-12-06T11:45:00Z' };
+    const rowsOf = (channel: RegressionChannel) =>
+      buildChartRows([], latestData({ structural_channels: { channels: [channel] } })).channel.rows;
+
+    expect(rowsOf(since200)).toHaveLength(3);
+    expect(rowsOf(since200).some((row) => isGapRow(row))).toBe(false);
+    expect(rowsOf(before200)).toEqual(rowsOf(since200));
+    expect(rowsOf(neverPublished)).toEqual(rowsOf(since200));
+  });
+
+  it('reads the first channel only: the worker publishes one or none (#200)', () => {
+    expect(buildChartRows([], latestData({ structural_channels: { channels: [] } })).channel.rows).toEqual([]);
   });
 });

@@ -570,15 +570,27 @@ export interface StructuralChannels {
   channels: RegressionChannel[];
 }
 
+/**
+ * A 20-row moving average of total portfolio value with 1σ and 2σ bands. The name is the
+ * spec's: no regression is fitted. The worker publishes one channel or none and detects
+ * no breakout (#200), so three of its fields are constants. The dashboard reads none of
+ * the three; it draws the five lines.
+ */
 export interface RegressionChannel {
   start_time: string;
+  /** Always null: the one channel never ends. */
   end_time: string | null;
   center_line: LinePoint[];
   upper_1sd: LinePoint[];
   lower_1sd: LinePoint[];
   upper_2sd: LinePoint[];
   lower_2sd: LinePoint[];
+  /** Always true, a constant and not a measurement. */
   is_active: boolean;
+  /**
+   * Always null since #200. A snapshot stored before it carries the time of its last
+   * centre-line point here, which never marked a breakout.
+   */
   break_point: string | null;
 }
 
