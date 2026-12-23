@@ -2493,16 +2493,22 @@ struct StructuralChannels {
     channels: Vec<RegressionChannel>,
 }
 
+/// A 20-row moving average with 1 sigma and 2 sigma bands (`advice::compute_structural_channels_sync`).
+/// The name is the schema's and is kept for its consumers: no regression is fitted.
 #[derive(Serialize, Deserialize, Debug, Clone)]
 struct RegressionChannel {
     start_time: String,
+    /// Always null: the one published channel never ends (`advice::CHANNEL_END_TIME`).
     end_time: Option<String>,
     center_line: Vec<LinePoint>,
     upper_1sd: Vec<LinePoint>,
     lower_1sd: Vec<LinePoint>,
     upper_2sd: Vec<LinePoint>,
     lower_2sd: Vec<LinePoint>,
+    /// Always true, a constant and not a measurement (`advice::CHANNEL_IS_ACTIVE`).
     is_active: bool,
+    /// Always null since #200: no breakout is detected (`advice::CHANNEL_BREAK_POINT`).
+    /// A snapshot stored before #200 carries the time of its last centre-line point here.
     break_point: Option<String>,
 }
 
@@ -3050,3 +3056,5 @@ mod tests_reserve_path;
 mod tests_untrack_many;
 #[cfg(test)]
 mod tests_ladder_reoffer;
+#[cfg(test)]
+mod tests_structural_channels;

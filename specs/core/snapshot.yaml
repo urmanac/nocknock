@@ -44,6 +44,15 @@ info:
     which raised it whenever the price entered the rung from above. New `numbers`:
     low_needed_usd, that low. With a recovery under the width a low not deep enough yet
     is one sentence in the rung's text (status holding), never an event.
+    Also in 2.17.0 (issue #200), one value and wording: RegressionChannel.break_point is
+    always null. It was the time of the last centre-line point, every cycle, while this
+    spec described it as the time of a breakout. No breakout is detected: no value is
+    compared with a band, and structural_channels.channels holds one channel or none.
+    `is_active` (true) and `end_time` (null) keep their values and are stated as the
+    constants they are. No field is removed and the schema keeps its name, though no
+    regression is fitted: the channel is a 20-row moving average with 1 sigma and 2 sigma
+    bands. A snapshot stored before this carries the old time in break_point.
+    break_point is left out of the state hash, so the hash does not move.
 
     2.16.1 (dashboard defects of 2026-12-06, issue #193), one change to an event's id:
     - DerivedMetrics.events[]: the closed positions are ONE quiet entry, id
@@ -3363,20 +3372,33 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/RegressionChannel'
-          description: Standard-deviation corridors; old trends ghosted on break
+          description: >-
+            One channel, or none before 20 rows are stored. There is never a second
+            channel and never an ended one: no breakout is detected and no earlier
+            channel is kept (2.17.0, issue #200). In GET /v1/snapshot/historical the
+            array is empty.
 
     RegressionChannel:
       type: object
+      description: >-
+        A 20-row moving average of the stored total portfolio value (USD) with bands at
+        1 and 2 standard deviations of the same 20 rows, over the last 50 stored rows.
+        No regression is fitted; the schema keeps its name for the consumers that key on
+        it. The five lines have one point per stored row from the 20th on, each at that
+        row's own time, so the points are as far apart as the cycles were. No value is
+        compared with a band: `is_active`, `end_time` and `break_point` are constants,
+        not measurements (2.17.0, issue #200).
       required: [start_time, end_time, center_line, upper_1sd, lower_1sd, upper_2sd, lower_2sd, is_active, break_point]
       properties:
         start_time:
           type: string
           format: date-time
+          description: The time of the first centre-line point.
         end_time:
           type: string
           format: date-time
           nullable: true
-          description: Null if channel is still active
+          description: Always null, a constant. The one published channel never ends, because no breakout is detected.
         center_line:
           type: array
           items:
@@ -3434,11 +3456,16 @@ components:
                 type: string
         is_active:
           type: boolean
+          description: Always true, a constant and not a measurement. It does not say where the latest value is against a band.
         break_point:
           type: string
           format: date-time
           nullable: true
-          description: Timestamp where price broke out, freezing this channel
+          description: >-
+            Always null since 2.17.0 (issue #200). No breakout is detected, so there is
+            no time to state. Before, it was the time of the last centre-line point,
+            every cycle (null with one point); a snapshot stored then still carries it,
+            and it never marked a breakout.
 
     StrategyCounterfactual:
       type: object

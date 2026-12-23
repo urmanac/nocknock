@@ -32,6 +32,20 @@ pub(crate) fn bracket_distance_bps(spot: f64, lower: f64, upper: f64) -> i32 {
     (((nearest_edge - spot) / spot) * 10000.0).round() as i32
 }
 
+/// What the one published channel says about a breakout: nothing (#200). No value is
+/// compared with a band and no breakout is detected, so these three are constants, not
+/// measurements: the channel is always the live one, it has no end and no break point.
+pub(crate) const CHANNEL_IS_ACTIVE: bool = true;
+pub(crate) const CHANNEL_END_TIME: Option<String> = None;
+pub(crate) const CHANNEL_BREAK_POINT: Option<String> = None;
+
+/// The structural channel: a 20-row moving average of the rows given (the stored total
+/// portfolio value, oldest first) with bands at 1 and 2 standard deviations of the same
+/// 20 rows. No regression is fitted. With fewer than 20 rows there is no channel; with
+/// 20 or more there is exactly one, never a second and never an ended one. Its
+/// `is_active`, `end_time` and `break_point` are the constants above. Before #200
+/// `break_point` was the time of the last centre-line point, every cycle, which read as
+/// a breakout at the latest row.
 pub(crate) fn compute_structural_channels_sync(history: &[(DateTime<Utc>, f64)]) -> StructuralChannels {
     let mut channels = Vec::new();
 
@@ -64,23 +78,16 @@ pub(crate) fn compute_structural_channels_sync(history: &[(DateTime<Utc>, f64)])
         }
 
         if !center_line.is_empty() {
-            let last_idx = center_line.len() - 1;
-            let break_point = if last_idx > 0 {
-                Some(center_line[last_idx].time.clone())
-            } else {
-                None
-            };
-
             channels.push(RegressionChannel {
                 start_time: center_line.first().map(|p| p.time.clone()).unwrap_or_else(|| Utc::now().to_rfc3339()),
-                end_time: None,
+                end_time: CHANNEL_END_TIME,
                 center_line,
                 upper_1sd,
                 lower_1sd,
                 upper_2sd,
                 lower_2sd,
-                is_active: true,
-                break_point,
+                is_active: CHANNEL_IS_ACTIVE,
+                break_point: CHANNEL_BREAK_POINT,
             });
         }
     }

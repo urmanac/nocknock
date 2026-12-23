@@ -157,7 +157,8 @@ pub(crate) async fn run_ingestion_cycle(state: &Arc<AppState>) -> Result<()> {
     let prev_hwm: f64 = prev_peak.map(|(v, _)| v).unwrap_or(0.0);
 
     // Compute structural channels from historical data — most recent 50 snapshots,
-    // oldest first, with their real snapshot timestamps
+    // oldest first, with their real snapshot timestamps. One channel or none: a moving
+    // average with bands, no breakout detection (#200).
     let historical_rows = sqlx::query(
         r#"SELECT generated_at, (data->'derived_metrics'->'global_status'->>'total_portfolio_usd')::float8 as portfolio_usd FROM snapshots ORDER BY generated_at DESC LIMIT 50"#
     )
@@ -582,6 +583,7 @@ pub(crate) fn strip_volatile_time_fields(value: &mut serde_json::Value) {
         "time",
         "start_time",
         "end_time",
+        // Null in every channel published since #200; a constant, so it stays out.
         "break_point",
     ];
     match value {
