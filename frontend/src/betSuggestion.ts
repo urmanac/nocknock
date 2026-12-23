@@ -39,6 +39,12 @@ export interface BetLine {
   nock_usd?: string | null;
   weth_usd?: string | null;
   in_bet_pool?: boolean;
+  /** 2.17.0 (#211): "Aero CL" or "Uniswap v3 1.00%"; what the bet earns; a swap-fee
+   *  bet's uncollected fees; and whose price valued its legs (null when they are null). */
+  venue?: string;
+  earns?: 'aero' | 'swap_fees';
+  fees_usd?: string | null;
+  price_from?: 'bet_pool' | 'own_pool' | null;
   unclaimed_aero?: string | null;
   unclaimed_aero_usd?: string | null;
   aero_note?: string | null;

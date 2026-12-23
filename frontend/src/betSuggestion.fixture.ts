@@ -356,7 +356,9 @@ export const BET_IN_RANGE: BetSuggestion = {
   "bets": [
     {
       "aero_note": null,
+      "earns": "aero",
       "fees_note": "not LP-claimable (staked: swap fees on staked liquidity go to the gauge)",
+      "fees_usd": null,
       "high_usd": "0.01504899",
       "in_bet_pool": true,
       "line": "Bet $0.01389\u2013$0.01505 per NOCK: in range; $39.82 now; 0.41 AERO earned ($0.15).",
@@ -366,6 +368,7 @@ export const BET_IN_RANGE: BetSuggestion = {
       "nock_per_weth_low": "111839",
       "nock_usd": "19.97",
       "position_id": "aerodrome-cl:base:3500001",
+      "price_from": "bet_pool",
       "source": "tracked",
       "staked": true,
       "status": "in_range",
@@ -374,12 +377,15 @@ export const BET_IN_RANGE: BetSuggestion = {
       "unclaimed_aero": "0.412345",
       "unclaimed_aero_usd": "0.15",
       "value_usd": "39.82",
+      "venue": "Aero CL",
       "weth": "0.011500",
       "weth_usd": "19.36"
     },
     {
       "aero_note": null,
+      "earns": "aero",
       "fees_note": "not LP-claimable (staked: swap fees on staked liquidity go to the gauge)",
+      "fees_usd": null,
       "high_usd": "0.01092798",
       "in_bet_pool": true,
       "line": "Bet $0.009500\u2013$0.01093 per NOCK: out of range, cashed out: it holds only NOCK; $42.37 now; 0.41 AERO earned ($0.15).",
@@ -389,6 +395,7 @@ export const BET_IN_RANGE: BetSuggestion = {
       "nock_per_weth_low": "154015",
       "nock_usd": "42.40",
       "position_id": "aerodrome-cl:base:3400001",
+      "price_from": "bet_pool",
       "source": "tracked",
       "staked": true,
       "status": "out_of_range",
@@ -397,6 +404,7 @@ export const BET_IN_RANGE: BetSuggestion = {
       "unclaimed_aero": "0.412345",
       "unclaimed_aero_usd": "0.15",
       "value_usd": "42.37",
+      "venue": "Aero CL",
       "weth": "0.000000",
       "weth_usd": "0.00"
     }

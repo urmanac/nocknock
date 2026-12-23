@@ -44,6 +44,21 @@ export function nockPerWethAtTick(tick: number, wethIsToken0: boolean, d0 = weth
   return wethIsToken0 ? raw : 1 / raw;
 }
 
+/** " · Uniswap v3 1.00%" for a bet that is not an Aero CL bet (#211); "" otherwise. */
+export function venueTag(l: BetLine): string {
+  return l.earns === 'swap_fees' && typeof l.venue === 'string' ? ` · ${l.venue}` : '';
+}
+
+/** The bets of the card valued at their own pool's price, not the bet pool's (#211). */
+export function ownPoolBets(b: BetSuggestion): BetLine[] {
+  return b.bets.filter((l) => l.price_from === 'own_pool');
+}
+
+/** What the split's legend says the field is priced at. */
+export function fieldPricedAt(b: BetSuggestion): string {
+  return ownPoolBets(b).length > 0 ? "each bet at its own pool's price" : "at the bet pool's price";
+}
+
 function wethIsToken0(b: BetSuggestion): boolean | null {
   const t0 = b.pool?.token0;
   if (typeof t0 !== 'string') return null;
@@ -99,7 +114,7 @@ export function betRanges(b: BetSuggestion): BetRanges {
       continue;
     }
     const inRange = l.status === 'in_range';
-    const label = `#${id} · $${l.value_usd}`;
+    const label = `#${id}${venueTag(l)} · $${l.value_usd}`;
     bars.push({
       positionId: l.position_id,
       nftId: id,
@@ -108,7 +123,7 @@ export function betRanges(b: BetSuggestion): BetRanges {
       inRange,
       valueUsd: l.value_usd,
       label,
-      text: `${whole(r[0])}–${whole(r[1])} NOCK per WETH · ${inRange ? 'in range' : 'out of range'} · $${l.value_usd}`,
+      text: `${whole(r[0])}–${whole(r[1])} NOCK per WETH · ${inRange ? 'in range' : 'out of range'} · $${l.value_usd}${l.earns === 'swap_fees' ? `${venueTag(l)}, earns the pool's fees, not AERO` : ''}`,
     });
   }
   return { bars, price: num(b.pool?.nock_per_weth), block: num(b.pool?.block), notDrawn };
@@ -180,7 +195,7 @@ export function betSplit(b: BetSuggestion, ethUsd: number | null): BetSplit {
     const id = nftIdOf(l.position_id);
     const legs = betLegs(l, b, ethUsd);
     if (!legs) {
-      notSplit.push(`#${id}: its NOCK and WETH were not valued at the bet pool's price this cycle`);
+      notSplit.push(`#${id}: its NOCK and WETH were not valued at ${l.in_bet_pool === false ? "its own pool's" : "the bet pool's"} price this cycle`);
       continue;
     }
     rows.push(splitRow(l.position_id, `#${id}`, legs.nockUsd, legs.wethUsd, l.status === 'in_range'));
@@ -210,7 +225,14 @@ export function splitBasisText(b: BetSuggestion, ethUsd: number | null): string 
   const at = block !== null ? ` at block ${block}` : '';
   const nock = u !== null ? `NOCK at the bet pool's $${u.toFixed(8).replace(/0+$/, '')}` : "NOCK at the bet pool's price";
   const weth = ethUsd !== null ? `WETH at the cycle's ETH/USD ${usd2(ethUsd)}` : "WETH at the cycle's ETH/USD";
-  return `Valued${at}: ${nock}, ${weth}. Each bet's own value on the card prices NOCK at the price source's spot, so the two totals can differ.`;
+  const own = ownPoolBets(b);
+  const ownText =
+    own.length > 0
+      ? ` Not in the bet pool, so valued at ${own.length === 1 ? "its own pool's price" : "their own pools' prices"}: ${own
+          .map((l) => `#${nftIdOf(l.position_id)}${typeof l.venue === 'string' ? ` (${l.venue})` : ''}`)
+          .join(', ')}.`
+      : '';
+  return `Valued${at}: ${nock}, ${weth}.${ownText} Each bet's own value on the card prices NOCK at the price source's spot, so the two totals can differ.`;
 }
 
 // ---------------------------------------------------------------------------

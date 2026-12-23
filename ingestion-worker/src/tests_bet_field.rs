@@ -132,7 +132,8 @@ fn test_the_live_field_is_the_sum_of_the_bets_legs() {
 #[test]
 fn test_a_bet_whose_legs_are_unknown_is_left_out_and_counted() {
     // The same real recording, with bet #6556250 read in another pool: the worker does not
-    // price it at the bet pool, so its legs are null (tests_bets proves that).
+    // price it at the bet pool, and that other pool was not read (no pool_mechanics row),
+    // so its legs are null (tests_bets proves that).
     let rec = live_bets();
     let mut data = live_data();
     data.derived_metrics.global_status.eth_price_usd = Some(rec["eth_price_usd"].as_str().unwrap().to_string());
@@ -149,7 +150,7 @@ fn test_a_bet_whose_legs_are_unknown_is_left_out_and_counted() {
     assert_eq!((h["nock_usd"].clone(), h["weth_usd"].clone(), h["nock_pct"].clone(), h["weth_pct"].clone()), (json!("39.11"), json!("80.10"), json!("32.8"), json!("67.2")));
     assert_eq!(
         t(&h),
-        "Bet field: 32.8% NOCK, 67.2% WETH; next levels 70% WETH (up) and 65% WETH (down); no crossing is measured this cycle: there is no previous snapshot to compare with. 1 bet left out (#6556250): its NOCK and WETH were not valued at the bet pool's price this cycle."
+        "Bet field: 32.8% NOCK, 67.2% WETH; next levels 70% WETH (up) and 65% WETH (down); no crossing is measured this cycle: there is no previous snapshot to compare with. 1 bet left out (#6556250): its NOCK and WETH were not valued at its own pool's price this cycle."
     );
 }
 

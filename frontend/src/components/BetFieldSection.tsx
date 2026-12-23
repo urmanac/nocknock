@@ -32,6 +32,7 @@ import {
   pct1,
   splitBasisText,
   splitText,
+  fieldPricedAt,
   usd2,
   whole,
   type BetSplitRow,
@@ -237,7 +238,7 @@ export function BetFieldLite({ data }: { data: any }) {
         <div key={t} style={small}>Not in the split: {t}.</div>
       ))}
       <div style={small}>
-        <span style={{ color: NOCK }}>■</span> NOCK <span style={{ color: WETH }}>■</span> WETH, at the bet pool's price.
+        <span style={{ color: NOCK }}>■</span> NOCK <span style={{ color: WETH }}>■</span> WETH, {fieldPricedAt(b)}.
       </div>
       {heavy ? <HeavySideLine heavy={heavy} levelsText={null} compact /> : null}
     </div>

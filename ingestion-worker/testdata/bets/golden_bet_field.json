@@ -2,7 +2,9 @@
   "bets": [
     {
       "aero_note": null,
+      "earns": "aero",
       "fees_note": "not LP-claimable (staked: swap fees on staked liquidity go to the gauge)",
+      "fees_usd": null,
       "high_usd": "0.01003599",
       "in_bet_pool": true,
       "line": "Bet $0.009264–$0.01004 per NOCK: out of range, cashed out: it holds only WETH; $39.12 now; 3.42 AERO earned ($1.12).",
@@ -12,6 +14,7 @@
       "nock_per_weth_low": "145046",
       "nock_usd": "0.00",
       "position_id": "aerodrome-cl:base:6543553",
+      "price_from": "bet_pool",
       "source": "tracked",
       "staked": true,
       "status": "out_of_range",
@@ -20,12 +23,15 @@
       "unclaimed_aero": "3.419925",
       "unclaimed_aero_usd": "1.12",
       "value_usd": "39.12",
+      "venue": "Aero CL",
       "weth": "0.026873",
       "weth_usd": "39.12"
     },
     {
       "aero_note": null,
+      "earns": "aero",
       "fees_note": "not LP-claimable (staked: swap fees on staked liquidity go to the gauge)",
+      "fees_usd": null,
       "high_usd": "0.01131548",
       "in_bet_pool": true,
       "line": "Bet $0.01045–$0.01132 per NOCK: in range; $40.38 now; 2.95 AERO earned ($0.97).",
@@ -35,6 +41,7 @@
       "nock_per_weth_low": "128645",
       "nock_usd": "29.72",
       "position_id": "aerodrome-cl:base:6556250",
+      "price_from": "bet_pool",
       "source": "tracked",
       "staked": true,
       "status": "in_range",
@@ -43,12 +50,15 @@
       "unclaimed_aero": "2.951028",
       "unclaimed_aero_usd": "0.97",
       "value_usd": "40.38",
+      "venue": "Aero CL",
       "weth": "0.008069",
       "weth_usd": "11.75"
     },
     {
       "aero_note": null,
+      "earns": "aero",
       "fees_note": "not LP-claimable (staked: swap fees on staked liquidity go to the gauge)",
+      "fees_usd": null,
       "high_usd": "0.01201515",
       "in_bet_pool": true,
       "line": "Bet $0.01109–$0.01202 per NOCK: out of range, cashed out: it holds only NOCK; $37.68 now; 0.52 AERO earned ($0.17).",
@@ -58,6 +68,7 @@
       "nock_per_weth_low": "121154",
       "nock_usd": "39.11",
       "position_id": "aerodrome-cl:base:6565296",
+      "price_from": "bet_pool",
       "source": "tracked",
       "staked": true,
       "status": "out_of_range",
@@ -66,12 +77,15 @@
       "unclaimed_aero": "0.520227",
       "unclaimed_aero_usd": "0.17",
       "value_usd": "37.68",
+      "venue": "Aero CL",
       "weth": "0.000000",
       "weth_usd": "0.00"
     },
     {
       "aero_note": null,
+      "earns": "aero",
       "fees_note": "not LP-claimable (staked: swap fees on staked liquidity go to the gauge)",
+      "fees_usd": null,
       "high_usd": "0.01065655",
       "in_bet_pool": true,
       "line": "Bet $0.009837–$0.01066 per NOCK: out of range, cashed out: it holds only WETH; $40.98 now; 0.01 AERO earned ($0.00).",
@@ -81,6 +95,7 @@
       "nock_per_weth_low": "136600",
       "nock_usd": "0.00",
       "position_id": "aerodrome-cl:base:6727969",
+      "price_from": "bet_pool",
       "source": "tracked",
       "staked": true,
       "status": "out_of_range",
@@ -89,6 +104,7 @@
       "unclaimed_aero": "0.010656",
       "unclaimed_aero_usd": "0.00",
       "value_usd": "40.98",
+      "venue": "Aero CL",
       "weth": "0.028153",
       "weth_usd": "40.98"
     }
