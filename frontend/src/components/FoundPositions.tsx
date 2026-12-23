@@ -35,6 +35,9 @@ import {
   tapFound,
   tapTracked,
   trackedLine,
+  idleTracked,
+  untrackIdle,
+  untrackIdleLabel,
   trackedState,
   whyNotAutomatic,
 } from '../foundPositions';
@@ -165,9 +168,10 @@ function Body({
     restoreFound: typeof restoreFound;
     tapTracked: typeof tapTracked;
     checkNow: typeof checkNow;
+    untrackIdle?: typeof untrackIdle;
   };
 }) {
-  const act = actions ?? { tapFound, restoreFound, tapTracked, checkNow };
+  const act = { untrackIdle, ...(actions ?? { tapFound, restoreFound, tapTracked, checkNow }) };
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<TapResult | null>(null);
   const run = async (action: () => Promise<TapResult>) => {
@@ -184,6 +188,7 @@ function Body({
   const ignored = ignoredLine(d);
   const offers = d.found_not_counted?.positions ?? [];
   const dismissed = d.dismissed?.positions ?? [];
+  const idle = idleTracked(d.tracked);
   const small: CSSProperties = { color: MUTED, fontSize: compact ? 11 : '0.72rem' };
   return (
     <>
@@ -200,6 +205,20 @@ function Body({
       {d.tracked.length > 0 && (
         <>
           <div style={{ ...small, letterSpacing: 1, marginBottom: 4 }}>TRACKED FROM THE CHAIN</div>
+          {idle.length > 1 && (
+            <div style={{ ...small, marginBottom: 8, ...WRAP }}>
+              <button
+                data-testid="untrack-idle"
+                onClick={() => run(() => act.untrackIdle(d.tracked))}
+                disabled={busy}
+                style={{ ...button(false, busy, compact), marginRight: 8 }}
+                title="Untracks every row below that holds nothing, in one request and one cycle. Each NFT stays in your wallet and is listed as set aside."
+              >
+                {busy ? 'WORKING…' : untrackIdleLabel(idle.length)}
+              </button>
+              they hold nothing, so no total changes.
+            </div>
+          )}
           {d.tracked.map((t) => (
             <TrackedRow key={t.position_id} t={t} busy={busy} compact={compact} onTap={(c) => run(() => act.tapTracked(t, c))} />
           ))}

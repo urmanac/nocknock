@@ -12,6 +12,8 @@
  * closed position) yields an empty list, so it renders exactly as before.
  */
 
+import { untrackMany, type UntrackManyClient } from './foundPositions';
+
 export interface ClosedPositionLike {
   config_id?: string;
   position_id?: string;
@@ -130,29 +132,19 @@ export function untrackAllLabel(n: number): string {
   return n === 1 ? 'UNTRACK THE CLOSED ONE' : `UNTRACK ALL ${n} CLOSED`;
 }
 
-export interface UntrackClient {
-  untrackPosition: (positionId: string) => Promise<unknown>;
-}
+export type UntrackClient = UntrackManyClient;
 
 /**
- * Untrack every closed database row, one at a time. A closed position is counted in no
- * total, so this changes no figure: it only shortens the list. It stops at the first
- * failure and says how many went. Never throws.
+ * Untrack every closed database row in one request (#202): the worker applies UNTRACK's
+ * rules to each and runs one cycle after the last. A closed position is counted in no
+ * total, so this changes no figure: it only shortens the list. A refused row is named
+ * with the worker's reason. Never throws.
  */
 export async function untrackAllClosed(
   list: ClosedPositionLike[],
   client: UntrackClient,
 ): Promise<{ ok: boolean; done: number; text: string }> {
   const rows = untrackableClosed(list);
-  let done = 0;
-  for (const c of rows) {
-    try {
-      await client.untrackPosition(c.position_id as string);
-      done += 1;
-    } catch (e) {
-      const why = e instanceof Error && e.message ? e.message : 'the request failed';
-      return { ok: false, done, text: `Untracked ${done} of ${rows.length}; stopped at ${closedPositionName(c)}: ${why}` };
-    }
-  }
-  return { ok: true, done, text: `Untracked ${done} closed position${done === 1 ? '' : 's'}: no total changed.` };
+  const byId = new Map(rows.map((c) => [c.position_id as string, c]));
+  return untrackMany(rows.map((c) => c.position_id as string), client, 'closed position', (id) => (byId.has(id) ? closedPositionName(byId.get(id)!) : id));
 }

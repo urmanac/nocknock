@@ -122,10 +122,13 @@ pub fn position_detection_lines(data: &Value) -> String {
         let what = match (s(t, "/role"), s(t, "/rung")) {
             (Some("ladder"), Some(rung)) => format!("as a ladder ({rung} rung)"),
             (Some("ladder"), None) => "as a ladder (rung not set)".to_string(),
+            // A bet (#181) is found staked in the bet gauge, never matched to a rung (#202).
+            (Some("bet"), _) => "as a WETH/NOCK bet".to_string(),
             _ => "as LP (never a rebuild target)".to_string(),
         };
-        let how = match s(t, "/source") {
-            Some("detected") => "tracked by itself: it matched a suggested rung",
+        let how = match (s(t, "/source"), s(t, "/role")) {
+            (Some("detected"), Some("bet")) => "tracked by itself: found staked in the bet gauge",
+            (Some("detected"), _) => "tracked by itself: it matched a suggested rung",
             _ => "tracked by your tap",
         };
         let mint = s(t, "/deposit_tx").map(|tx| format!(" (mint {})", short(tx))).unwrap_or_default();

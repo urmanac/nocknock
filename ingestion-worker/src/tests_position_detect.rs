@@ -1582,6 +1582,7 @@ async fn test_every_position_write_sits_behind_the_cross_site_guard_and_takes_a_
     let writes = [
         ("/v1/positions/track", json!({ "nft_id": 3163450, "as": "ladder:middle" })),
         ("/v1/positions/untrack", json!({ "position_id": "" })),
+        ("/v1/positions/untrack-many", json!({ "position_ids": [] })),
         ("/v1/positions/dismiss", json!({ "nft_id": 3163450 })),
         ("/v1/positions/restore", json!({ "nft_id": 3163450 })),
     ];
@@ -1623,7 +1624,7 @@ async fn test_every_position_write_sits_behind_the_cross_site_guard_and_takes_a_
     // The read is a GET and is never refused as cross-site (it answers 503 here: the
     // database is unreachable, and it says so rather than list nothing).
     let router = include_str!("api.rs");
-    for route in ["/v1/positions/found", "/v1/positions/track", "/v1/positions/untrack", "/v1/positions/dismiss", "/v1/positions/restore"] {
+    for route in ["/v1/positions/found", "/v1/positions/track", "/v1/positions/untrack", "/v1/positions/untrack-many", "/v1/positions/dismiss", "/v1/positions/restore"] {
         let at = router.find(&format!("\"{route}\"")).unwrap_or_else(|| panic!("{route} is routed"));
         assert!(at < router.find(".layer(axum::middleware::from_fn(refuse_cross_site_writes))").unwrap(), "{route} is inside the guard");
     }

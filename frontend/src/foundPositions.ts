@@ -11,6 +11,7 @@
  * - When the worker could not check, this says so; it never shows that as "none found".
  */
 import { api } from './api/client';
+import type { UntrackManyResponse } from './api/client';
 import { refreshWithin } from './fillOffers';
 
 export interface FoundToken {
@@ -208,9 +209,59 @@ export function choiceTitle(choice: string): string {
 
 /** One tracked row as a line: what it is tracked as and how it came to be. */
 export function trackedLine(t: TrackedFromChain): string {
-  const what = t.role === 'ladder' ? (t.rung ? `ladder, ${t.rung} rung` : 'ladder, rung not set') : 'LP, never a rebuild target';
-  const how = t.source === 'detected' ? 'tracked by itself: it matched a suggested rung' : 'tracked by your tap';
+  // A bet (#181) is found staked in the bet gauge, never matched to a ladder rung (#202).
+  const what =
+    t.role === 'ladder' ? (t.rung ? `ladder, ${t.rung} rung` : 'ladder, rung not set') : t.role === 'bet' ? 'WETH/NOCK bet' : 'LP, never a rebuild target';
+  const how =
+    t.source !== 'detected'
+      ? 'tracked by your tap'
+      : t.role === 'bet'
+        ? 'tracked by itself: found staked in the bet gauge'
+        : 'tracked by itself: it matched a suggested rung';
   return `NFT #${t.nft_id}: ${what}; ${how}`;
+}
+
+/** The tracked rows that hold nothing (closed: the NFT is gone; empty: no liquidity) and
+ *  can be untracked: what UNTRACK ALL takes (#202). Never a counted row. */
+export function idleTracked(rows: TrackedFromChain[]): TrackedFromChain[] {
+  return rows.filter((t) => (t.state === 'closed' || t.state === 'empty') && t.choices.includes('untrack'));
+}
+
+/** "UNTRACK ALL 12 CLOSED OR EMPTY". */
+export function untrackIdleLabel(n: number): string {
+  return `UNTRACK ALL ${n} CLOSED OR EMPTY`;
+}
+
+export interface UntrackManyClient {
+  untrackPositions: (positionIds: string[]) => Promise<UntrackManyResponse>;
+}
+
+/**
+ * Untrack several rows in one request (#202): the worker applies UNTRACK's rules to each,
+ * lists what it refused, and runs one cycle after the last write. `noun` names the rows
+ * ("closed position"). `nameOf` names a refused row. Never throws.
+ */
+export async function untrackMany(
+  ids: string[],
+  client: UntrackManyClient,
+  noun: string,
+  nameOf: (positionId: string) => string,
+): Promise<{ ok: boolean; done: number; text: string }> {
+  let r: UntrackManyResponse;
+  try {
+    r = await client.untrackPositions(ids);
+  } catch (e) {
+    const why = e instanceof Error && e.message ? e.message : 'the request failed';
+    return { ok: false, done: 0, text: `Nothing was untracked: ${why}` };
+  }
+  const done = r.untracked.length;
+  const plural = (k: number) => `${noun}${k === 1 ? '' : 's'}`;
+  const cycle = r.cycle && r.cycle !== 'ok' && !r.cycle.startsWith('not run') ? ` (${r.cycle})` : '';
+  if (r.refused.length === 0) {
+    return { ok: true, done, text: `Untracked ${done} ${plural(done)}: no total changed.${cycle}` };
+  }
+  const why = r.refused.map((x) => `${nameOf(x.position_id)}: ${x.detail}`).join('; ');
+  return { ok: false, done, text: `Untracked ${done} of ${ids.length}; refused ${why}${cycle}` };
 }
 
 /** The state of a tracked row in words, and whether it is counted. */
@@ -307,6 +358,14 @@ export async function tapTracked(t: Pick<TrackedFromChain, 'nft_id' | 'position_
   } catch (e) {
     return failure(e, 'That did not go through; nothing changed.');
   }
+}
+
+/** UNTRACK ALL: every closed or empty tracked row in one request (#202). Never throws. */
+export async function untrackIdle(rows: TrackedFromChain[], client: UntrackManyClient = api): Promise<TapResult> {
+  const idle = idleTracked(rows);
+  const byId = new Map(idle.map((t) => [t.position_id, t]));
+  const r = await untrackMany(idle.map((t) => t.position_id), client, 'position', (id) => (byId.has(id) ? `NFT #${byId.get(id)!.nft_id}` : id));
+  return { ok: r.ok, text: r.text };
 }
 
 /** CHECK NOW: one ingestion cycle, which looks for new positions before it reads. */

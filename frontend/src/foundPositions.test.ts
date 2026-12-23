@@ -18,6 +18,9 @@ import {
   tapFound,
   tapTracked,
   trackedLine,
+  idleTracked,
+  untrackIdle,
+  untrackIdleLabel,
   trackedState,
   whyNotAutomatic,
 } from './foundPositions';
@@ -181,6 +184,11 @@ describe('positions found on-chain (v0.9.0)', () => {
     expect(trackedLine(tap)).toBe('NFT #3163450: ladder, deep rung; tracked by your tap');
     expect(tap.choices).toEqual(['untrack']);
     expect(trackedLine({ ...tap, role: null, rung: null })).toBe('NFT #3163450: LP, never a rebuild target; tracked by your tap');
+    // A bet (#181) is a bet, found in the bet gauge: never "LP" and never "a suggested rung" (#202).
+    expect(trackedLine({ ...tap, nft_id: 5584842, role: 'bet', rung: null, source: 'detected' })).toBe(
+      'NFT #5584842: WETH/NOCK bet; tracked by itself: found staked in the bet gauge',
+    );
+    expect(trackedLine({ ...tap, nft_id: 5584842, role: 'bet', rung: null, source: 'confirmed' })).toBe('NFT #5584842: WETH/NOCK bet; tracked by your tap');
     // Every state that is not "counted" says so, with the worker's reason.
     expect(trackedState({ ...tap, state: 'empty', note: 'it holds nothing (emptied; the NFT is still in the wallet). It is not a deployed rung.' })).toEqual({
       counted: false,
@@ -287,5 +295,50 @@ describe('surfaces a tracked position changes', () => {
     expect(ladderRungText(base)).toBe('rung near');
     expect(ladderRungText({ ...base, source: 'tracked' })).toBe('rung near · found on-chain');
     expect(ladderRungText({ rung: null, source: 'tracked' } as any)).toBe('rung unset · found on-chain');
+  });
+});
+
+describe('untrack every row that holds nothing, in one request (#202)', () => {
+  const base = DETECTION_TRACKED_BY_TAP.tracked[0];
+  const rows = [
+    { ...base, position_id: 'aerodrome-cl:base:5584842', nft_id: 5584842, role: 'bet', rung: null, state: 'closed', choices: ['untrack'] },
+    { ...base, position_id: 'aerodrome-cl:base:6306299', nft_id: 6306299, role: 'bet', rung: null, state: 'closed', choices: ['untrack'] },
+    { ...base, position_id: 'uniswap-v4:base:3244701', nft_id: 3244701, role: 'ladder', rung: 'deep', state: 'empty', choices: ['untrack'] },
+    { ...base, position_id: 'aerodrome-cl:base:8301529', nft_id: 8301529, role: 'bet', rung: null, state: 'counted', choices: ['untrack'] },
+    { ...base, position_id: 'uniswap-v4:base:1', nft_id: 1, role: null, rung: null, state: 'not_read', choices: ['untrack'] },
+  ];
+
+  it('takes closed and empty rows only, never a counted or unread one', () => {
+    expect(idleTracked(rows).map((t) => t.nft_id)).toEqual([5584842, 6306299, 3244701]);
+    expect(idleTracked([{ ...rows[0], choices: [] }])).toEqual([]);
+    expect(untrackIdleLabel(3)).toBe('UNTRACK ALL 3 CLOSED OR EMPTY');
+  });
+
+  it('sends one request with those ids and words the answer', async () => {
+    const calls: string[][] = [];
+    const ok = await untrackIdle(rows, {
+      untrackPositions: async (ids) => {
+        calls.push(ids);
+        return { status: 'untracked', untracked: ids.map((id) => ({ position_id: id, nft_id: null })), refused: [], note: '', cycle: 'ok' };
+      },
+    });
+    expect(calls).toEqual([['aerodrome-cl:base:5584842', 'aerodrome-cl:base:6306299', 'uniswap-v4:base:3244701']]);
+    expect(ok).toEqual({ ok: true, text: 'Untracked 3 positions: no total changed.' });
+    // A refusal names the NFT and the worker's reason; a failed cycle is stated after.
+    const partial = await untrackIdle(rows, {
+      untrackPositions: async (ids) => ({
+        status: 'partial',
+        untracked: ids.slice(1).map((id) => ({ position_id: id, nft_id: null })),
+        refused: [{ position_id: ids[0], error: 'DB_ERROR', detail: 'The detection tables could not be read or written; nothing changed.' }],
+        note: '',
+        cycle: 'the write is stored; the cycle after it failed: rpc timeout',
+      }),
+    });
+    expect(partial).toEqual({
+      ok: false,
+      text: 'Untracked 2 of 3; refused NFT #5584842: The detection tables could not be read or written; nothing changed. (the write is stored; the cycle after it failed: rpc timeout)',
+    });
+    const failed = await untrackIdle(rows, { untrackPositions: async () => { throw new Error('CROSS_SITE_REFUSED'); } });
+    expect(failed).toEqual({ ok: false, text: 'Nothing was untracked: CROSS_SITE_REFUSED' });
   });
 });

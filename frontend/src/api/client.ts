@@ -409,6 +409,13 @@ export const api = {
       body: JSON.stringify({ position_id: positionId }),
     }),
 
+  // Several rows at once (#202): one request and one cycle after the last write.
+  untrackPositions: (positionIds: string[]) =>
+    request<UntrackManyResponse>('/positions/untrack-many', {
+      method: 'POST',
+      body: JSON.stringify({ position_ids: positionIds }),
+    }),
+
   dismissFoundPosition: (nftId: number) =>
     request<PositionTapResponse>('/positions/dismiss', {
       method: 'POST',
@@ -435,6 +442,16 @@ export const api = {
       body: JSON.stringify({ nft_id: nftId, protocol: 'aerodrome-cl' }),
     }),
 };
+
+/** POST /v1/positions/untrack-many (#202): each id by UNTRACK's rules, refusals listed. */
+export interface UntrackManyResponse {
+  status: 'untracked' | 'partial' | 'nothing_untracked';
+  untracked: { position_id: string; nft_id: number | null }[];
+  refused: { position_id: string; error: string; detail: string }[];
+  note: string;
+  /** 'ok', why the cycle after the writes failed, or 'not run: nothing changed'. */
+  cycle?: string;
+}
 
 /** A one-tap write on a found or tracked position (POST /v1/positions/*). */
 export interface PositionTapResponse {
