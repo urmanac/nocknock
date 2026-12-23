@@ -249,7 +249,9 @@ async fn test_tracked_position_sql_against_a_scratch_database() {
     // Applying them again changes nothing: the worker does this at every start.
     sqlx::migrate!("./migrations").run(&db).await.expect("the migrations are idempotent");
     let applied: Vec<i64> = sqlx::query("SELECT version FROM _sqlx_migrations ORDER BY version").fetch_all(&db).await.unwrap().iter().map(|r| r.get("version")).collect();
-    assert_eq!(applied.last(), Some(&20261121000013), "this branch's migration is the newest");
+    // Applied, not "the newest": later releases add migrations after this one (v0.10.0's
+    // 20261205000014_viewer_sessions was the first), and this test must still run.
+    assert!(applied.contains(&20261121000013), "the tracked_positions migration is applied: {applied:?}");
 
     let cleanup = |db: PgPool| async move {
         for wallet in [CONTRACT_WALLET.to_lowercase(), CONTRACT_OTHER.to_lowercase()] {
