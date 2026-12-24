@@ -383,7 +383,7 @@ pub(crate) fn plan_completion_note(
         return None;
     }
     Some(format!(
-        "Accumulation plan \"{}\" is complete: ${} of ${} deployed over {} verified buy(s){}. NockNock paces no further buys until you extend its budget or configure a new plan.",
+        "Accumulation plan \"{}\" is complete: ${} of ${} deployed over {} verified buy(s){}.{} NockNock paces no further buys until you {} or configure a new plan.",
         next.plan_id,
         next.spent_usdc,
         next.budget_usdc,
@@ -391,7 +391,13 @@ pub(crate) fn plan_completion_note(
         next.avg_price_usd
             .as_ref()
             .map(|p| format!(", average cost ${}", p))
-            .unwrap_or_default()
+            .unwrap_or_default(),
+        // Which one ended it, for a plan with a NOCK target (#228).
+        plan_rules_text::plan_end_sentence(&plan_as_json(next)).map(|s| format!(" {s}")).unwrap_or_default(),
+        match next.completed_by {
+            Some(_) => plan_extend_hint(next),
+            None => "extend its budget",
+        }
     ))
 }
 

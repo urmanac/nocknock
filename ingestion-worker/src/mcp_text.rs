@@ -206,6 +206,9 @@ pub fn format_accumulation_plan_text(data: &serde_json::Value) -> String {
     let detection = plan.map(fill_detection_lines).unwrap_or_default();
     // Route quotes for a due tranche (issue #115); empty unless the snapshot has them.
     let quotes = plan.map(route_quote_lines).unwrap_or_default();
+    // The NOCK target and the dip rule (issue #228); empty without the settings.
+    let rules = plan.map(crate::plan_rules_text::plan_rule_lines).unwrap_or_default();
+    let (next_usdc, next_note) = plan.map(crate::plan_rules_text::next_buy).unwrap_or_default();
     // The operator's venue label, when set; none is chosen for them (issue #132).
     let venue_label = plan
         .and_then(|p| p.get("venue"))
@@ -220,6 +223,7 @@ pub fn format_accumulation_plan_text(data: &serde_json::Value) -> String {
              • Status: {}\n\
              • Next tranche: unknown\n\
              • Progress: unknown of ${} (the ledger was not read this cycle)\n\
+             {rules}\
              • Constraint: {}\n\
              {detection}{lp_line}{closed}",
             s(plan, "plan_id"), venue_label, s(plan, "status"), s(plan, "budget_usdc"), s(plan, "binding_constraint"),
@@ -235,6 +239,7 @@ pub fn format_accumulation_plan_text(data: &serde_json::Value) -> String {
          • Lump-sum counterfactual (whole budget at first fill price): {} NOCK\n\
          • Constraint: {}\n\
          • Protected cash reserve: ${}\n\
+         {rules}\
          {detection}{quotes}{lp_line}{closed}",
         s(plan, "plan_id"), venue_label, s(plan, "status"),
         if s(plan, "status") == "complete" {
@@ -243,8 +248,8 @@ pub fn format_accumulation_plan_text(data: &serde_json::Value) -> String {
             // Nothing is due while waiting, pending, paused or blocked: say the size,
             // not "$0.00 due now".
             format!(
-                "{} of {} — ${} when due",
-                n("tranche_index"), n("tranches_total"), s(plan, "nominal_tranche_usdc")
+                "{} of {} — ${} when due{}",
+                n("tranche_index"), n("tranches_total"), next_usdc, next_note
             )
         } else {
             format!(
