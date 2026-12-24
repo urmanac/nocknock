@@ -254,18 +254,18 @@ fn lc(s: &str) -> String {
     s.trim().to_lowercase()
 }
 
-fn addr_word(addr: &str) -> String {
+pub(crate) fn addr_word(addr: &str) -> String {
     format!("000000000000000000000000{}", addr.trim().trim_start_matches("0x").to_lowercase())
 }
 
-fn topics_of(log: &serde_json::Value) -> Vec<String> {
+pub(crate) fn topics_of(log: &serde_json::Value) -> Vec<String> {
     log.get("topics")
         .and_then(|t| t.as_array())
         .map(|a| a.iter().filter_map(|x| x.as_str()).map(lc).collect())
         .unwrap_or_default()
 }
 
-fn words_of(log: &serde_json::Value) -> Vec<String> {
+pub(crate) fn words_of(log: &serde_json::Value) -> Vec<String> {
     let data = log.get("data").and_then(|d| d.as_str()).unwrap_or("").trim_start_matches("0x").to_lowercase();
     if data.len() % 64 != 0 {
         return Vec::new();
@@ -282,7 +282,7 @@ fn word_u128(w: &str) -> Option<u128> {
     u128::from_str_radix(&w[32..], 16).ok()
 }
 
-fn log_address(log: &serde_json::Value) -> String {
+pub(crate) fn log_address(log: &serde_json::Value) -> String {
     log.get("address").and_then(|a| a.as_str()).map(lc).unwrap_or_default()
 }
 

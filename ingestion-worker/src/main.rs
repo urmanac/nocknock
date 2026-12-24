@@ -131,6 +131,10 @@ mod below_bottom;
 use below_bottom::*;
 mod below_bottom_text;
 mod reserve_path;
+#[allow(dead_code)] // staged (#188): pure and tested; the records read calls it later in v0.13.0
+mod records;
+#[allow(dead_code)] // staged (#188), as above
+mod records_range;
 mod structural_channels;
 use structural_channels::*;
 
@@ -3176,3 +3180,5 @@ mod tests_ladder_reoffer;
 mod tests_gauge_reward;
 #[cfg(test)]
 mod tests_structural_channels;
+#[cfg(test)]
+mod tests_records_range;

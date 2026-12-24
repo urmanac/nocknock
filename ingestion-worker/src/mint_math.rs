@@ -293,19 +293,45 @@ fn amount1_up(sa: &Big, sb: &Big, l: &Big) -> Big {
     l.mul_div_up(&sb.sub(sa), &q96())
 }
 
-/// What a mint of `l` on [tick_lower, tick_upper) pulls at the pool's tick and sqrt
-/// price, rounded up as the pool rounds it (v4 Pool.modifyLiquidity by tick).
-pub(crate) fn amounts_for_liquidity(tick: i32, sqrt_p: &Big, tick_lower: i32, tick_upper: i32, l: &Big) -> Option<(Big, Big)> {
+/// SqrtPriceMath.getAmount0Delta, rounding down.
+fn amount0_down(sa: &Big, sb: &Big, l: &Big) -> Big {
+    l.shl(96).mul_div(&sb.sub(sa), sb).divmod(sa).0
+}
+
+/// SqrtPriceMath.getAmount1Delta, rounding down.
+fn amount1_down(sa: &Big, sb: &Big, l: &Big) -> Big {
+    l.mul_div(&sb.sub(sa), &q96())
+}
+
+/// One token's amount for `l` between two sqrt prices, in one rounding direction.
+type AmountDelta = fn(&Big, &Big, &Big) -> Big;
+
+/// The two amounts `l` stands for on [tick_lower, tick_upper) at the pool's tick and sqrt
+/// price (v4 Pool.modifyLiquidity by tick), each rounded by the function given for it.
+fn amounts_by_side(tick: i32, sqrt_p: &Big, tick_lower: i32, tick_upper: i32, l: &Big, amount0: AmountDelta, amount1: AmountDelta) -> Option<(Big, Big)> {
     let (sa, sb) = (sqrt_ratio_at_tick(tick_lower)?, sqrt_ratio_at_tick(tick_upper)?);
     Some(if tick < tick_lower {
-        (amount0_up(&sa, &sb, l), Big::zero())
+        (amount0(&sa, &sb, l), Big::zero())
     } else if tick < tick_upper {
         // The tick decides the side; a sqrt price a rounding outside the band is clamped.
         let p = sqrt_p.clone().max(sa.clone()).min(sb.clone());
-        (amount0_up(&p, &sb, l), amount1_up(&sa, &p, l))
+        (amount0(&p, &sb, l), amount1(&sa, &p, l))
     } else {
-        (Big::zero(), amount1_up(&sa, &sb, l))
+        (Big::zero(), amount1(&sa, &sb, l))
     })
+}
+
+/// What a mint of `l` on [tick_lower, tick_upper) pulls at the pool's tick and sqrt
+/// price, rounded up as the pool rounds it.
+pub(crate) fn amounts_for_liquidity(tick: i32, sqrt_p: &Big, tick_lower: i32, tick_upper: i32, l: &Big) -> Option<(Big, Big)> {
+    amounts_by_side(tick, sqrt_p, tick_lower, tick_upper, l, amount0_up, amount1_up)
+}
+
+/// What a burn of `l` on [tick_lower, tick_upper) returns at the pool's tick and sqrt
+/// price, without fees, rounded down as the pool rounds it (#188). A mint and a burn of
+/// the same liquidity at the same price can differ by one raw unit in each token.
+pub(crate) fn amounts_for_burn(tick: i32, sqrt_p: &Big, tick_lower: i32, tick_upper: i32, l: &Big) -> Option<(Big, Big)> {
+    amounts_by_side(tick, sqrt_p, tick_lower, tick_upper, l, amount0_down, amount1_down)
 }
 
 /// The exact mint for at most `max0`/`max1` raw tokens: the liquidity (rounded down,

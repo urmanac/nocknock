@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Range records from receipts, the pure part (#188).** `records.rs` and `records_range.rs`
+  read what a withdrawn Uniswap v4 USDC/NOCK range spent and bought from the wallet's own
+  receipts, with fees and principal only. The first four rungs turned 664.327728 USDC into
+  63,783.6129 NOCK with fees, or 666.790144 into 61,689.0480 principal only. Nothing in the
+  worker calls this yet: no route, table or snapshot field changes. 97 real receipts and the
+  pool's `Swap` logs are in `ingestion-worker/testdata/records/`.
+
 ## [0.12.0] - 2026-12-23
 
 A minor release: snapshot spec 2.17.0 draws the structural channels on NOCK's hourly closes
