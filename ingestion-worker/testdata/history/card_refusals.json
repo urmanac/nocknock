@@ -1,0 +1,6 @@
+{
+  "no_database": {"body":{"detail":"The stored transactions could not be read, so nothing is said about them.","error":"DATABASE_UNREADABLE"},"status":503},
+  "no_rpc_key": {"body":{"detail":"No RPC key is configured, so nothing was read.","error":"NO_RPC_KEY"},"status":503},
+  "no_wallet": {"body":{"detail":"No tracked wallet is configured, so there is no history to read.","error":"NO_TRACKED_WALLET"},"status":409},
+  "signed_out": {"body":{"detail":"Sign in with the tracked wallet to refresh: reading the chain on demand is for a signed-in viewer (the dashboard's Sign in with wallet button; over the API, POST /v1/session/challenge then /v1/session/verify).","error":"SIGN_IN_REQUIRED"},"status":401}
+}

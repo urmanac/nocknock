@@ -16,6 +16,16 @@
   addresses were recovered by `authorization_signer`; the node's counts, and the delegation
   code each account carries, confirm them.
 
+- `card_*.json`: what `GET /v1/history/status` and `POST /v1/history/backfill` answer in each
+  state the dashboard's card shows (#232), written by the worker's own handlers in
+  `src/tests_history_card.rs` after reads of the local test node, and pinned there. The
+  dashboard's tests read these files (`frontend/src/inventory.fixture.ts`), so there is no
+  copy. The transactions are the sixteen above with their nonces altered to 0 to 15, and the
+  made ones each test names; `last_read_at` and the time of a failed try are fixed. After an
+  intended change:
+  `NOCKNOCK_BLESS_HISTORY=1 SQLX_OFFLINE=true cargo test tests_history::card`, review the
+  diff, then run the frontend's tests.
+
 There is no recorded page of `alchemy_getAssetTransfers` here: it needs the operator's key.
 `tests_history.rs` assembles those pages from the receipts above, in the shape Alchemy
 documents and `../fills/alchemy_getAssetTransfers_nock_in.json` (real) shows. It also alters

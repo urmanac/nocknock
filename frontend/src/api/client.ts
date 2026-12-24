@@ -447,6 +447,13 @@ export const api = {
   refreshExitQuotes: () =>
     request<ExitQuotes>('/exit/quotes/refresh', { method: 'POST', headers: viewerAuthHeader() }),
 
+  // The wallet's transaction inventory (#56, #232). `historyStatus` reads the worker's
+  // database and asks the node for nothing; no session. `historyBackfill` starts one
+  // bounded read: no body, a signed-in viewer only (401 otherwise), at least 60 s apart,
+  // answered within 20 s with the status and `read` while the read may run on (202).
+  historyStatus: () => request<unknown>('/history/status', { cache: 'no-store' }),
+  historyBackfill: () => request<unknown>('/history/backfill', { method: 'POST', headers: viewerAuthHeader() }),
+
   // Average cost vs spot (v0.6.0, #98): verified fills with running averages, and stored spot.
   costBasisSeries: (days?: number) =>
     request<import('../costBasis').CostBasisSeries>(`/cost-basis/series${days ? `?days=${days}` : ''}`),

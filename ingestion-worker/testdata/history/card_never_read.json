@@ -1,0 +1,20 @@
+{
+  "earliest_transaction": null,
+  "first_year": 2026,
+  "known_hashes": {"checked_to_block":null,"not_stored":[],"text":"The transactions that other tables of this database name have not been compared with the stored ones yet."},
+  "known_hashes_the_index_missed": [],
+  "last_error": null,
+  "last_read_at": null,
+  "last_stored": null,
+  "last_try_reached_the_chain": null,
+  "network": "base",
+  "not_proved": ["Tokens and NFTs that other addresses sent to the wallet are found only through the node's transfer index. Nothing on the chain counts them, so none missing cannot be proved. listed_late says how often the index listed one after its block had been read; it is null while a query was listed only once, because one listing cannot measure it. A closed year is listed whole a second time, a day or more after it ended.","ETH paid to the wallet inside a contract call is not in a receipt. It is taken from the index (category internal). The balance check would show a missing one as unexplained ETH; it cannot say which transaction it was in, and two errors of equal size would cancel.","A transaction that others sent and that moved no token, NFT or ETH of the wallet is not looked for."],
+  "pinned_block": null,
+  "reaches_the_first_block": false,
+  "reading": false,
+  "status": "not_read",
+  "transactions": 0,
+  "wallet": "0xee114cc97ec5adeb34ba5645e315b497d8487a45",
+  "years": [],
+  "years_are": "UTC, by block time"
+}

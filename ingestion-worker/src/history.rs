@@ -490,12 +490,18 @@ pub(crate) struct YearRow {
     pub(crate) check_error: Option<String>,
 }
 
+/// How `ScanRow.last_error` begins when the last try did not get as far as the finalized
+/// block. Only `read_history` writes it, and `history_status` reads it back.
+pub(crate) const NOT_REACHED: &str = "The try of ";
+
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct ScanRow {
     pub(crate) pinned_block: Option<i64>,
     /// What the last read left undone, in words.
     pub(crate) last_error: Option<String>,
     pub(crate) last_stored: i32,
+    /// When the read of `pinned_block` ended: a later try that reached no block leaves both
+    /// as they were, so that together they say how far the wallet was checked, and when.
     pub(crate) last_read_at: DateTime<Utc>,
     /// The last time the hashes other tables hold were gone through. None: not in this read.
     pub(crate) known: Option<KnownHashes>,
@@ -835,7 +841,9 @@ pub(crate) fn history_status(wallet: &str, first_year: i32, rows: &[TxRow], year
         "first_year": first_year,
         "transactions": rows.len(),
         "pinned_block": pinned,
-        "last_read_at": scan.map(|s| s.last_read_at.to_rfc3339()),
+        // Null while no read has reached the chain: the date would be a failed try's.
+        "last_read_at": scan.filter(|_| pinned.is_some()).map(|s| s.last_read_at.to_rfc3339()),
+        "last_try_reached_the_chain": scan.map(|s| !s.last_error.as_deref().is_some_and(|w| w.starts_with(NOT_REACHED))),
         "last_stored": scan.map(|s| s.last_stored),
         "last_error": scan.and_then(|s| s.last_error.clone()),
         "reaches_the_first_block": reaches_the_first_block,

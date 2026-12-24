@@ -520,7 +520,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/HistoryStatus' }
         '202':
-          description: The status body with `read.state` `running`. This read, or the one already under way, runs on.
+          description: The status body with `read.state` `running`. This read, or the one already under way, runs on. `reading` false beside it means that it ended while the answer was written.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/HistoryStatus' }
@@ -1658,13 +1658,14 @@ components:
         network: { type: string }
         wallet: { type: string }
         status: { type: string, enum: [not_read, read] }
-        reading: { type: boolean }
+        reading: { type: boolean, description: 'A read is running, or ran while this answer was put together: ask again. False: the figures are those the last read left' }
         read: { type: object, description: 'Only in the answer to a backfill: state (running, finished, cooldown), stored, stopped, retry_after_seconds' }
         first_year: { type: integer }
         transactions: { type: integer }
-        pinned_block: { type: integer, format: int64, nullable: true, description: 'The finalized block of the last read' }
-        last_read_at: { type: string, format: date-time, nullable: true }
-        last_stored: { type: integer, nullable: true }
+        pinned_block: { type: integer, format: int64, nullable: true, description: 'The finalized block of the last read that reached the chain. Null: none has' }
+        last_read_at: { type: string, format: date-time, nullable: true, description: 'When that same read ended. A later try that did not reach the chain changes neither; its time is in last_error' }
+        last_try_reached_the_chain: { type: boolean, nullable: true, description: 'False: the last try got no answer to its first request, so nothing after pinned_block was checked. Null: no try has ended' }
+        last_stored: { type: integer, nullable: true, description: 'What the last try stored' }
         last_error: { type: string, nullable: true, description: 'Why the last read ended, or what it left open, in words (as read.stopped). Null when nothing is left' }
         reaches_the_first_block: { type: boolean, description: 'Every year from the one the chain began in to the current one is below, and swept' }
         earliest_transaction: { type: object, nullable: true }
