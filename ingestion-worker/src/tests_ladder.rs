@@ -150,7 +150,7 @@ pub(crate) fn envelope_of(mut raw: RawOnChainData, profile: &OperatorProfile) ->
         &raw,
         0.0,
         profile,
-        compute_structural_channels_sync(&[]),
+        StructuralChannels::default(),
         &[],
         &LedgerAggregate::default(),
         &MarketRegime::default(),

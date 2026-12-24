@@ -378,6 +378,7 @@ pub(super) fn example_profile() -> OperatorProfile {
         ladder_maintenance: None,
         nock_bets: None,
         below_bottom: None,
+        structural_channels: None,
     }
 }
 
@@ -397,7 +398,7 @@ pub(super) fn snapshot_of(mut raw: RawOnChainData, profile: &OperatorProfile, pr
         &raw,
         prev_hwm,
         profile,
-        StructuralChannels { channels: vec![] },
+        StructuralChannels::default(),
         &[],
         &LedgerAggregate::default(),
         &MarketRegime::default(),
@@ -873,7 +874,7 @@ fn test_no_advice_about_aero_anywhere() {
     for profile in [OperatorProfile::default(), example_profile()] {
         for regime in &regimes {
             for raw in [real_cycle(), holding()] {
-                let m = compute_derived_metrics(&raw, 0.0, &profile, StructuralChannels { channels: vec![] }, &[], &LedgerAggregate::default(), regime);
+                let m = compute_derived_metrics(&raw, 0.0, &profile, StructuralChannels::default(), &[], &LedgerAggregate::default(), regime);
                 let g = &m.global_status;
                 // No directive names AERO at all.
                 assert!(!g.shot_advice_action.contains("AERO"), "{}", g.shot_advice_action);
@@ -909,7 +910,7 @@ fn test_no_advice_about_aero_anywhere() {
     // An AERO-only wallet is not told to do anything with it (synthetic: no NOCK, no USDC).
     let mut raw = RawOnChainData { spot_price_nock_usd: real_nock_usd(), live_eth_price_usd: real_eth_usd(), wallet_eth: Some(0.0), wallet_weth: Some(0.0), ..Default::default() };
     raw.aero = AeroReads { wallet_aero: Some(1.359979), price_usd: Some(0.417608), price_note: None, unclaimed: Some(vec![]) };
-    let m = compute_derived_metrics(&raw, 0.0, &OperatorProfile::default(), StructuralChannels { channels: vec![] }, &[], &LedgerAggregate::default(), &MarketRegime::default());
+    let m = compute_derived_metrics(&raw, 0.0, &OperatorProfile::default(), StructuralChannels::default(), &[], &LedgerAggregate::default(), &MarketRegime::default());
     assert_eq!(m.global_status.shot_advice_action, "NOTHING TO TRACK YET (Empty Wallet)");
     assert_eq!(m.global_status.total_portfolio_usd, "0.57");
     let d = &m.global_status.shot_advice_details;
@@ -928,11 +929,11 @@ fn test_no_advice_about_aero_anywhere() {
     ] {
         let mut raw = RawOnChainData { spot_price_nock_usd: real_nock_usd(), live_eth_price_usd: 1811.33, wallet_eth: Some(eth), wallet_weth: Some(weth), ..Default::default() };
         raw.aero = AeroReads { wallet_aero: Some(aero), price_usd: Some(0.417608), price_note: None, unclaimed: Some(vec![]) };
-        let with_aero = compute_derived_metrics(&raw, 0.0, &OperatorProfile::default(), StructuralChannels { channels: vec![] }, &[], &LedgerAggregate::default(), &MarketRegime::default());
+        let with_aero = compute_derived_metrics(&raw, 0.0, &OperatorProfile::default(), StructuralChannels::default(), &[], &LedgerAggregate::default(), &MarketRegime::default());
         assert_eq!(with_aero.global_status.shot_advice_action, "NOTHING TO TRACK YET (Empty Wallet)", "eth {eth} weth {weth} aero {aero}");
         // AERO does not change which directive is chosen: the same wallet without it.
         raw.aero.wallet_aero = Some(0.0);
-        let without = compute_derived_metrics(&raw, 0.0, &OperatorProfile::default(), StructuralChannels { channels: vec![] }, &[], &LedgerAggregate::default(), &MarketRegime::default());
+        let without = compute_derived_metrics(&raw, 0.0, &OperatorProfile::default(), StructuralChannels::default(), &[], &LedgerAggregate::default(), &MarketRegime::default());
         assert_eq!(without.global_status.shot_advice_action, with_aero.global_status.shot_advice_action);
         // Both are still counted in the total.
         let total: f64 = f(&with_aero.global_status.total_portfolio_usd);

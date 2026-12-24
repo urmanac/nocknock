@@ -566,20 +566,106 @@ export interface AllocationDeviation {
   status: 'on_target' | 'over_funded' | 'under_funded' | 'fast_running' | 'no_target';
 }
 
+/**
+ * `derived_metrics.structural_channels` (#200, snapshot 2.17.0): the channels on NOCK's USD
+ * price at hourly closes, the closes themselves, the break rule's state and the windows.
+ * Every field but `channels` is absent from a snapshot stored before the hourly-close
+ * channels, whose one channel was on the stored total portfolio value: `series` tells the
+ * two apart, and the dashboard never draws the old one on a NOCK price axis.
+ */
 export interface StructuralChannels {
+  /** Oldest first: the ended channels (ghosts), then the live one last. */
   channels: RegressionChannel[];
+  /** `nock_usd_hourly_close`. Absent before #200's channels (total portfolio value on stored rows). */
+  series?: string;
+  /**
+   * The cycle's status. measured: it measured at least one channel (a row of GET
+   * /v1/snapshot/historical keeps this with empty `channels` and `closes`). insufficient:
+   * fewer than 20 closes, no channel. unavailable: the stored history could not be read
+   * and nothing was carried, so no channel and no close. Null or absent before #200's
+   * channels.
+   */
+  status?: 'measured' | 'insufficient' | 'unavailable' | null;
+  /** Why the status is not measured, or that the hourly read failed and the last closes read are carried. */
+  reason?: string | null;
+  break_rule?: ChannelBreakRule | null;
+  window?: ChannelWindow | null;
+  /** The published hourly closes, oldest first; `time` is the END of the close's UTC hour. Empty in a stored row. */
+  closes?: LinePoint[];
+  /** When the hourly closes were read from the stored history. */
+  computed_at?: string | null;
+  /** The worker's statement of what the series and the lines are. */
+  note?: string | null;
+  /** Only in a stored row: that its line points and closes were removed. */
+  detail_note?: string;
 }
 
+/**
+ * The break rule's state, from `operator_profile.structural_channels` {band_sigma,
+ * closes_outside}, which have no defaults. `on`: closes are compared with the band, so a
+ * list with no ended channel is "measured, none found". `off` (a setting is not set) and
+ * `invalid` (a setting is out of range): no close is compared with a band, so a null
+ * `break_point` says nothing was measured. The two settings are echoed as written.
+ */
+export interface ChannelBreakRule {
+  state: 'on' | 'off' | 'invalid';
+  /** The worker's sentence: the rule as it runs, or what is missing or out of range. */
+  reason: string;
+  band_sigma: number | null;
+  closes_outside: number | null;
+}
+
+/**
+ * The windows of the channels: `loaded_hours` of hourly closes are used and the last
+ * `published_hours` are published, `from` to `through` (close times, both included).
+ */
+export interface ChannelWindow {
+  loaded_hours: number;
+  published_hours: number;
+  from: string | null;
+  through: string | null;
+  closes_loaded: number;
+  closes_published: number;
+  /**
+   * With the rule on: true when nothing published depends on where the loaded window
+   * starts (the channels are the ones counted from the first stored close), so a published
+   * break does not move or vanish because the window slid an hour. False when that is not
+   * shown for this hour. Null with the rule off.
+   */
+  settled: boolean | null;
+}
+
+/**
+ * One channel on NOCK's hourly closes: the mean of its last 20 closes (of its closes since
+ * it started, when it holds fewer) with bands at 1 and 2 standard deviations of the same
+ * closes. The name is the spec's and is kept for its consumers: no regression is fitted.
+ * Line values are USD per NOCK with 8 decimals; a stored row carries empty lines.
+ */
 export interface RegressionChannel {
+  /** The time of its first published point. */
   start_time: string;
+  /** The close it broke at (equal to `break_point`); null for the live channel. */
   end_time: string | null;
   center_line: LinePoint[];
   upper_1sd: LinePoint[];
   lower_1sd: LinePoint[];
   upper_2sd: LinePoint[];
   lower_2sd: LinePoint[];
+  /** True for the last channel of the list, the live one; false for one that broke. */
   is_active: boolean;
+  /**
+   * The first close of the run outside the band that ended the channel; null for the live
+   * one. With the rule off it is always null and says nothing was measured. A snapshot
+   * stored before #200's channels carries the time of its last centre-line point here,
+   * which never marked a break.
+   */
   break_point: string | null;
+  /** break: `start_time` is the break that started it. window: it started at or before the first published close. */
+  started_by?: 'break' | 'window' | null;
+  /** The first published point at which it holds 20 closes, from which it is tested; null while it holds fewer. */
+  tested_from?: string | null;
+  /** The side of the band its breaking run closed on; null for the live channel. */
+  break_side?: 'above' | 'below' | null;
 }
 
 export interface LinePoint {

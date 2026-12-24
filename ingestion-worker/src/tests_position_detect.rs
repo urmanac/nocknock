@@ -1085,7 +1085,7 @@ async fn test_an_exact_rung_match_is_tracked_with_its_mint_as_the_baseline_in_th
 pub(crate) fn cycle_data(raw: RawOnChainData) -> SnapshotData {
     let plan = PlanContext { cfg: None, fills: PlanFills::default(), ledger_unavailable: false, now: clock("operator") };
     let profile = OperatorProfile { cash_reserve_usdc: Some(950.0), ladder_bottom_usd: Some(0.01), ..OperatorProfile::default() };
-    let derived = compute_derived_metrics_with_plan(&raw, 0.0, &profile, StructuralChannels { channels: vec![] }, &[], &LedgerAggregate::default(), &MarketRegime::default(), &plan);
+    let derived = compute_derived_metrics_with_plan(&raw, 0.0, &profile, StructuralChannels::default(), &[], &LedgerAggregate::default(), &MarketRegime::default(), &plan);
     cycle_snapshot_data(raw, derived, None, "2026-11-17T12:47:16+00:00").0
 }
 

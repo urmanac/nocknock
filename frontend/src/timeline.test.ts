@@ -16,6 +16,8 @@ import {
   withGapBreaks,
   type HistoryEntry,
 } from './timeline.ts';
+import type { LinePoint, RegressionChannel } from './types/snapshot';
+import { STRUCTURAL_CHANNELS_GOLDEN } from './structuralChannels.fixture';
 
 describe('finiteOrNull', () => {
   it('parses finite numbers and numeric strings, keeping a real 0', () => {
@@ -246,7 +248,7 @@ function latestData(extra: any = {}) {
 describe('buildChartRows: from zero', () => {
   it('0 history rows and no snapshot gives empty datasets, never invented points', () => {
     const r = buildChartRows([], undefined);
-    for (const s of [r.assetSeries, r.valueVsBaseline, r.composition, r.channel]) {
+    for (const s of [r.assetSeries, r.valueVsBaseline, r.composition]) {
       expect(s.rows).toEqual([]);
       expect(s.gaps).toEqual([]);
     }
@@ -470,28 +472,29 @@ describe('positions with no NOCK leg (#151)', () => {
   });
 });
 
-describe('structural channel', () => {
-  it('uses real times and breaks at gaps', () => {
-    const pts = (vals: string[]) =>
-      ['2026-11-14T10:00:00Z', '2026-11-14T10:05:00Z', '2026-11-14T13:00:00Z'].map((time, i) => ({ time, value: vals[i] }));
-    const r = buildChartRows([], latestData({
-      structural_channels: {
-        channels: [{
-          center_line: pts(['100', '101', '102']),
-          upper_1sd: pts(['110', '111', '112']),
-          lower_1sd: pts(['90', '91', '92']),
-          upper_2sd: pts(['120', '121', '122']),
-          lower_2sd: pts(['80', '', '82']),
-        }],
-      },
-    }));
-    expect(r.channel.rows.map((row) => (isGapRow(row) ? 'gap' : row.t))).toEqual([
-      Date.parse('2026-11-14T10:00:00Z'),
-      Date.parse('2026-11-14T10:05:00Z'),
-      'gap',
-      Date.parse('2026-11-14T13:00:00Z'),
-    ]);
-    expect((r.channel.rows[1] as any).lower2).toBeNull();
-    expect((r.channel.rows[3] as any).isolated).toBe(true);
+describe('structural channels (#200)', () => {
+  it('are not rows of the portfolio timeline: they are NOCK hourly closes on their own axis', () => {
+    // Before #200's channels the timeline built five lines of total portfolio value from
+    // channels[0]. The channels are now on NOCK's USD price at hourly closes
+    // (structuralChannels.ts), so nothing of them is built here, whatever the block holds.
+    const pts = (vals: string[]): LinePoint[] =>
+      ['2026-12-06T11:40:00Z', '2026-12-06T11:45:00Z', '2026-12-06T11:50:00Z'].map((time, i) => ({ time, value: vals[i] }));
+    const portfolioChannel: RegressionChannel = {
+      start_time: '2026-12-06T11:40:00Z',
+      end_time: null,
+      center_line: pts(['2411.88', '2413.12', '2414.38']),
+      upper_1sd: pts(['2419.09', '2420.32', '2421.59']),
+      lower_1sd: pts(['2404.67', '2405.92', '2407.17']),
+      upper_2sd: pts(['2426.30', '2427.52', '2428.80']),
+      lower_2sd: pts(['2397.46', '2398.72', '2399.96']),
+      is_active: true,
+      break_point: '2026-12-06T11:50:00Z',
+    };
+    for (const block of [{ channels: [portfolioChannel] }, STRUCTURAL_CHANNELS_GOLDEN.rule_on_2_2, { channels: [] }]) {
+      const r = buildChartRows([], latestData({ structural_channels: block }));
+      expect(Object.keys(r).sort()).toEqual(['assetSeries', 'composition', 'fromHistory', 'positionSeriesDefs', 'spansMultipleDays', 'valueVsBaseline']);
+      // The hourly closes span a week; the timeline's own one row does not.
+      expect(r.spansMultipleDays).toBe(false);
+    }
   });
 });
