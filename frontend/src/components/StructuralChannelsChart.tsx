@@ -20,6 +20,7 @@ import { Area, CartesianGrid, ComposedChart, Line, ReferenceArea, ReferenceDot, 
 import {
   CHANNEL_CAPTION,
   CHANNEL_MEASUREMENT_LINE,
+  channelBreakCheckLine,
   channelBreakGlyph,
   channelCountLine,
   channelGapCaption,
@@ -208,6 +209,7 @@ export function StructuralChannelsChart({ data }: { data: unknown }) {
   const status = channelStatusLine(kind, block);
   const hourly = kind !== 'before_hourly_closes';
   const settled = channelSettledLine(block.window);
+  const breakCheck = channelBreakCheckLine(block);
   const gapCaption = model ? channelGapCaption(model.gaps) : null;
   return (
     <div data-testid="structural-channels" data-state={kind} data-rule={block.break_rule?.state ?? 'none'} style={{ minWidth: 0 }}>
@@ -238,6 +240,7 @@ export function StructuralChannelsChart({ data }: { data: unknown }) {
         <>
           <div data-testid="structural-channels-rule" style={{ ...small, color: '#cbd5e1' }}>{channelRuleLine(block)}</div>
           <div data-testid="structural-channels-count" style={{ ...small, color: '#cbd5e1' }}>{channelCountLine(block)}</div>
+          {breakCheck && <div data-testid="structural-channels-break-check" style={small}>{breakCheck}</div>}
           {settled && <div data-testid="structural-channels-settled" style={{ ...small, color: '#f59e0b' }}>{settled}</div>}
           <div style={small}>{CHANNEL_CAPTION}</div>
           <div style={small}>{CHANNEL_MEASUREMENT_LINE}</div>

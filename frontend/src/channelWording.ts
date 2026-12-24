@@ -132,6 +132,17 @@ export function channelCountLine(block: StructuralChannels | null): string | nul
   return `${breaks.length} ${breaks.length === 1 ? 'channel' : 'channels'} ended in ${span}, each at the first close of its run: ${breaks.join(', ')}.${warming}`;
 }
 
+/**
+ * Said when a channel ended: which close of a run can be checked against what is drawn.
+ * The ended channel's lines stop at the run's first close. The closes after it were each
+ * tested against the band of the 20 closes ending at them, which no line publishes; the
+ * band drawn at those times is the next channel's, and such a close lies inside it.
+ */
+export function channelBreakCheckLine(block: StructuralChannels | null): string | null {
+  if (endedChannels(block).length === 0) return null;
+  return 'Only the first close of a run is drawn against the band it left, at the ended channel\'s last point. The closes after it were tested against the band of the 20 closes ending at each, which spans the break and is not drawn: the band drawn there is the new channel\'s, made of its own few closes.';
+}
+
 /** What is said in place of a chart, or beside one, when the block is not a measured set of channels. */
 export function channelStatusLine(kind: ChannelViewKind, block: StructuralChannels | null): string | null {
   const reason = typeof block?.reason === 'string' && block.reason.trim() !== '' ? block.reason : null;
@@ -152,10 +163,14 @@ export function channelStatusLine(kind: ChannelViewKind, block: StructuralChanne
   }
 }
 
-/** Said only when the worker could not show that a published break stays where it is. */
+/**
+ * Said only when the worker could not show that a published break stays where it is:
+ * rows are stored from before the loaded window (or the read could not tell) and no quiet
+ * stretch lies before the first published close.
+ */
 export function channelSettledLine(window: ChannelWindow | null | undefined): string | null {
   if (!window || window.settled !== false) return null;
-  return `Not settled this hour: a close left the ${window.loaded_hours} hours loaded and no stretch of 19 closes that start no run lies before the first close published, so a break near the left edge can still move or leave as the window slides.`;
+  return `Not settled this hour: the channels are counted from the first close of the ${window.loaded_hours} hours loaded, not from the first close stored, and no stretch of 19 closes that start no run lies before the first close published, so a break near the left edge can still move or leave as the window slides.`;
 }
 
 /** Text under the chart naming each gap, since the tooltip hides inside one. */

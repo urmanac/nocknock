@@ -1403,8 +1403,12 @@ pub(crate) fn usd_per_nock_from_pool(sqrt_hex: &str, token0_symbol: &str, d0: i3
     (v.is_finite() && v > 0.0).then_some(v)
 }
 
-/// The window's stored readings: one bounded query, only the fields used.
-pub(crate) async fn fetch_price_rows(db: &PgPool, since: DateTime<Utc>, until: DateTime<Utc>) -> Result<Vec<PriceRow>> {
+/// The window's stored readings, and whether any row was stored before the window: one
+/// bounded query, only the fields used. The second answer is one index probe on
+/// `generated_at`, made once per statement; the LEFT JOIN carries it when the window holds
+/// no row (that one row has no `generated_at` and is no reading). `None` only if the
+/// answer could not be read.
+pub(crate) async fn fetch_price_rows(db: &PgPool, since: DateTime<Utc>, until: DateTime<Utc>) -> Result<(Vec<PriceRow>, Option<bool>)> {
     let rows = sqlx::query(
         r#"
         SELECT s.generated_at,
@@ -1419,9 +1423,10 @@ pub(crate) async fn fetch_price_rows(db: &PgPool, since: DateTime<Utc>, until: D
                (SELECT (p->'token0'->>'decimals')::int FROM jsonb_array_elements(s.data->'positions') p
                  WHERE (p->>'is_price_source')::boolean LIMIT 1) AS src_d0,
                (SELECT (p->'token1'->>'decimals')::int FROM jsonb_array_elements(s.data->'positions') p
-                 WHERE (p->>'is_price_source')::boolean LIMIT 1) AS src_d1
-        FROM snapshots s
-        WHERE s.generated_at >= $1 AND s.generated_at < $2
+                 WHERE (p->>'is_price_source')::boolean LIMIT 1) AS src_d1,
+               f.stored_before
+        FROM (SELECT EXISTS (SELECT 1 FROM snapshots o WHERE o.generated_at < $1) AS stored_before) f
+        LEFT JOIN snapshots s ON s.generated_at >= $1 AND s.generated_at < $2
         ORDER BY s.generated_at ASC
         "#,
     )
@@ -1429,7 +1434,8 @@ pub(crate) async fn fetch_price_rows(db: &PgPool, since: DateTime<Utc>, until: D
     .bind(until)
     .fetch_all(db)
     .await?;
-    Ok(rows
+    let stored_before = rows.first().and_then(|r| r.try_get::<Option<bool>, _>("stored_before").ok().flatten());
+    let prices = rows
         .iter()
         .filter_map(|r| {
             let at: DateTime<Utc> = r.try_get("generated_at").ok()?;
@@ -1443,7 +1449,8 @@ pub(crate) async fn fetch_price_rows(db: &PgPool, since: DateTime<Utc>, until: D
             };
             Some(PriceRow { at, nock: num("nock").or_else(from_pool), eth: num("eth") })
         })
-        .collect())
+        .collect();
+    Ok((prices, stored_before))
 }
 
 /// One hourly read of the stored price history, shared by the below-bottom signals and the
@@ -1457,6 +1464,10 @@ pub(crate) struct PriceHistory {
     pub(crate) rows: Vec<PriceRow>,
     /// This cycle's read failed and these are the rows of the last read that worked.
     pub(crate) carried: bool,
+    /// Whether any row was stored before the window read; `None` when that is not known.
+    /// The structural channels need it to tell a young history from an hour with no
+    /// reading at the window's edge.
+    pub(crate) stored_before: Option<bool>,
 }
 
 static PRICE_HISTORY_CACHE: std::sync::Mutex<Option<PriceHistory>> = std::sync::Mutex::new(None);
@@ -1476,11 +1487,10 @@ pub(crate) fn signals_window_hours(profile: &OperatorProfile) -> Option<f64> {
     Some(s.lookback_hours + s.knife_new_low_hours)
 }
 
-/// The hours one cycle reads: the structural channels' loaded window and the hour before
-/// it (which says whether a close left that window this hour), or the signals' window
-/// when that is longer. One read serves both. Pure.
+/// The hours one cycle reads: the structural channels' loaded window, or the signals'
+/// window when that is longer. One read serves both. Pure.
 pub(crate) fn price_history_hours(profile: &OperatorProfile) -> f64 {
-    ((crate::structural_channels::CHANNEL_LOADED_HOURS + 1) as f64).max(signals_window_hours(profile).unwrap_or(0.0))
+    (crate::structural_channels::CHANNEL_LOADED_HOURS as f64).max(signals_window_hours(profile).unwrap_or(0.0))
 }
 
 /// This cycle's stored price history: the cached rows while the UTC hour is the same,
@@ -1505,8 +1515,8 @@ pub(crate) async fn price_history_with(
         stale => {
             let since = this_hour - chrono::Duration::seconds((window_hours * 3600.0).round() as i64);
             match fetch_price_rows(db, since, this_hour).await {
-                Ok(rows) => {
-                    let fresh = PriceHistory { hour: this_hour, window_hours, computed_at: now, rows, carried: false };
+                Ok((rows, stored_before)) => {
+                    let fresh = PriceHistory { hour: this_hour, window_hours, computed_at: now, rows, carried: false, stored_before };
                     *slot.lock().unwrap_or_else(|p| p.into_inner()) = Some(fresh.clone());
                     Some(fresh)
                 }

@@ -557,7 +557,7 @@ function Dashboard() {
         <ExitQuietLine data={rawData} syncStatus={freshness.syncStatus} />
       </section>
 
-      {/* Storyboard Canvas — Real Charts (structural channel panel appears when band data exists) */}
+      {/* Storyboard Canvas — Real Charts (the structural channels panel is mounted whenever the snapshot carries the block, in its text-only states too) */}
       <main style={styles.grid}>
         {/* 1. Sovereign NOCK Stack & Floor Reference */}
         <CanvasPanel title={floorNone ? 'The Sovereign NOCK Stack (Token Units, no floor configured)' : `The Sovereign NOCK Stack vs ${floorTargetFormatted} Floor (Token Units)`}>

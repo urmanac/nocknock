@@ -10,7 +10,6 @@
 //!
 //! The golden block is rewritten with `NOCKNOCK_BLESS_CHANNELS=1 cargo test tests_structural_channels`.
 use super::*;
-use crate::structural_channels::*;
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -56,8 +55,12 @@ fn block_at(rows: &[PriceRow], through: &str, cfg: Option<&StructuralChannelsCon
     block_with(rows, at(through), cfg, production())
 }
 
+/// As a cycle's read gives it: the closes, and whether any row of the recording was stored
+/// before the loaded window.
 fn block_with(rows: &[PriceRow], through: DateTime<Utc>, cfg: Option<&StructuralChannelsConfig>, w: ChannelWindows) -> StructuralChannels {
-    channels_from_closes(&hourly_closes(rows, through), cfg, through, w)
+    let loaded_from = through - chrono::Duration::hours(w.loaded_hours);
+    let stored_before = rows.iter().any(|r| r.at < loaded_from);
+    channels_from_closes(&hourly_closes(rows, through), cfg, through, w, Some(stored_before))
 }
 
 /// Every hourly close of the recording, as the channels read them.
@@ -186,7 +189,7 @@ fn test_twenty_equal_closes_have_a_band_of_no_width_and_are_inside_it() {
     }
     let hourly: Vec<HourClose> = closes.iter().map(|c| HourClose { hour: c.at - chrono::Duration::hours(1), nock: Some(c.usd), eth: None }).collect();
     let tight = rule(0.000001, 1);
-    let b = channels_from_closes(&hourly, Some(&tight), closes[i].at, production());
+    let b = channels_from_closes(&hourly, Some(&tight), closes[i].at, production(), Some(true));
     let ch = b.channels.last().unwrap();
     assert!(ch.is_active);
     for line in [&ch.center_line, &ch.upper_1sd, &ch.lower_1sd, &ch.upper_2sd, &ch.lower_2sd] {
@@ -196,6 +199,112 @@ fn test_twenty_equal_closes_have_a_band_of_no_width_and_are_inside_it() {
     let real = all_closes(&rows);
     let longest = real.iter().enumerate().map(|(k, c)| real[..=k].iter().rev().take_while(|x| x.usd == c.usd).count()).max().unwrap();
     assert_eq!(longest, 17);
+}
+
+/// The comparison `band_sides` made before it counted in whole numbers: floats.
+fn float_side(w: &[ChannelClose], band_sigma: f64) -> i8 {
+    let base = w[0].usd;
+    let n = w.len() as f64;
+    let mean = w.iter().map(|c| c.usd - base).sum::<f64>() / n;
+    let sd = (w.iter().map(|c| (c.usd - base - mean).powi(2)).sum::<f64>() / n).sqrt();
+    let dev = w[w.len() - 1].usd - base - mean;
+    if dev > band_sigma * sd {
+        1
+    } else if dev < -(band_sigma * sd) {
+        -1
+    } else {
+        0
+    }
+}
+
+/// `first` held for `k` hourly closes, then `then` for the rest of 20.
+fn step(first: f64, then: f64, k: usize) -> Vec<ChannelClose> {
+    (0..20).map(|i| ChannelClose { at: at("2026-12-02T01:00:00Z") + chrono::Duration::hours(i as i64), usd: if i < k { first } else { then } }).collect()
+}
+
+#[test]
+fn test_a_close_exactly_on_the_band_line_is_inside() {
+    // No 20-close window of the recording ends exactly on a band line, so these windows
+    // are made up and say so: each pair of neighbouring, different closes of the recording
+    // (211 pairs), the first held and then the second. 16 closes at one price then 4 at
+    // another put the last one exactly 2 sigma from the mean; 18 then 2, exactly 3; 10
+    // then 10, exactly 1. On the line is inside. One close fewer at the new price is
+    // outside, on the side the price moved to.
+    let rows = price_rows();
+    let closes = all_closes(&rows);
+    let pairs: Vec<(f64, f64)> = closes.windows(2).filter(|w| w[0].usd != w[1].usd).map(|w| (w[0].usd, w[1].usd)).collect();
+    assert_eq!(pairs.len(), 211);
+    let mut float_calls_it_outside = BTreeMap::new();
+    for (a, b) in &pairs {
+        let moved: i8 = if b > a { 1 } else { -1 };
+        for (name, sigma, on_the_line, outside) in [("2", 2.0, 16, 17), ("3", 3.0, 18, 19), ("1", 1.0, 10, 11)] {
+            let w = step(*a, *b, on_the_line);
+            assert_eq!(band_sides(&w, sigma)[19], 0, "{a} x {on_the_line} then {b} at {sigma} sigma");
+            if float_side(&w, sigma) != 0 {
+                *float_calls_it_outside.entry(name).or_insert(0) += 1;
+            }
+            assert_eq!(band_sides(&step(*a, *b, outside), sigma)[19], moved, "{a} x {outside} then {b} at {sigma} sigma");
+        }
+        // Well inside: half and half is 1 sigma, inside a 2 sigma band.
+        assert_eq!(band_sides(&step(*a, *b, 10), 2.0)[19], 0);
+    }
+    // Why it is not a float comparison: rounding puts these on-the-line closes outside.
+    assert_eq!(float_calls_it_outside, BTreeMap::from([("1", 54), ("2", 4), ("3", 32)]));
+
+    // The break that made: the low of 2026-12-16, $0.00983, held for 20 closes, then the
+    // close after it in the recording, $0.009856, twice, at band_sigma 3 and closes_outside 2
+    // (not the operator's settings). The first is outside (19 then 1 is 4.36 sigma), the
+    // second is on the line (18 then 2). One close outside is not two: no break.
+    assert!(pairs.contains(&(0.00983, 0.009856)));
+    let mut held: Vec<ChannelClose> = step(0.00983, 0.00983, 20);
+    for h in [20, 21] {
+        held.push(ChannelClose { at: held[0].at + chrono::Duration::hours(h), usd: 0.009856 });
+    }
+    assert_eq!(band_sides(&held, 3.0)[19..], [0, 1, 0]);
+    assert_eq!((float_side(&held[1..21], 3.0), float_side(&held[2..22], 3.0)), (1, 1), "the float comparison called both outside");
+    let three = BreakSettings { band_sigma: 3.0, closes_outside: 2 };
+    assert_eq!(channel_spans(&held, Some(&three)), [ChannelSpan { start: 0, end: None, side: 0, from_break: false }]);
+}
+
+#[test]
+fn test_the_side_is_counted_in_whole_numbers_and_agrees_with_the_floats_on_the_recording() {
+    let rows = price_rows();
+    let closes = all_closes(&rows);
+    // A close in units of 0.00000001 USD is the close as published, digit for digit.
+    for c in &closes {
+        assert_eq!(format!("{:.8}", c.usd).replace('.', "").trim_start_matches('0'), close_units(c.usd).to_string());
+    }
+    assert_eq!(close_units(0.010715), 1_071_500);
+    // band_sigma is read as the decimal it is written as.
+    let ratio = |s: f64| {
+        let (num, den) = sigma_ratio(s);
+        (num.to_dec(), den.to_dec())
+    };
+    for (s, num, den) in [(2.0, "2", "1"), (1.5, "15", "10"), (2.1, "21", "10"), (0.05, "5", "100"), (0.000001, "1", "1000000"), (25.0, "25", "1")] {
+        assert_eq!(ratio(s), (num.to_string(), den.to_string()), "{s}");
+    }
+    // On the 491 real 20-close windows no close is on a line, and the whole numbers say
+    // what the floats said at every band tried: nothing published moved with this.
+    let units: Vec<u128> = closes.iter().map(|c| close_units(c.usd)).collect();
+    let mut windows = 0;
+    for sigma in [1.0, 1.5, 2.0, 2.5, 3.0] {
+        let sides = band_sides(&closes, sigma);
+        assert_eq!(sides[..19], [0; 19]);
+        for i in 19..closes.len() {
+            assert_eq!(sides[i], float_side(&closes[i - 19..=i], sigma), "{} at {sigma} sigma", closes[i].at);
+            // The same window with every close 2^70 times as large is summed beyond 128
+            // bits, in the big integers: the same side, because the side has no scale.
+            let huge: Vec<u128> = units[i - 19..=i].iter().map(|u| u << 70).collect();
+            assert_eq!(band_side(&huge, &sigma_ratio(sigma)), sides[i]);
+            windows += 1;
+        }
+    }
+    assert_eq!(windows, 5 * 491);
+    // And a window on the line stays on it at that size.
+    let on_the_line: Vec<u128> = step(0.010715, 0.011012, 16).iter().map(|c| close_units(c.usd) << 70).collect();
+    assert_eq!(band_side(&on_the_line, &sigma_ratio(2.0)), 0);
+    let one_more: Vec<u128> = step(0.010715, 0.011012, 17).iter().map(|c| close_units(c.usd) << 70).collect();
+    assert_eq!(band_side(&one_more, &sigma_ratio(2.0)), 1);
 }
 
 // ============================================================
@@ -281,10 +390,12 @@ fn test_the_rule_on_at_two_sigma_and_two_closes_is_the_golden_block() {
     let through = at(END);
     let history = PriceHistory {
         hour: through,
-        window_hours: (CHANNEL_LOADED_HOURS + 1) as f64,
+        window_hours: CHANNEL_LOADED_HOURS as f64,
         computed_at: at(READ_AT),
-        rows: rows.iter().filter(|r| r.at >= through - chrono::Duration::hours(CHANNEL_LOADED_HOURS + 1)).cloned().collect(),
+        rows: rows.iter().filter(|r| r.at >= through - chrono::Duration::hours(CHANNEL_LOADED_HOURS)).cloned().collect(),
         carried: false,
+        // The recording starts on 2026-12-02, before the 336 hours read.
+        stored_before: Some(true),
     };
     let on = OperatorProfile { structural_channels: Some(operator_rule()), ..OperatorProfile::default() };
     let block = channels_for_cycle(Some(&history), &on);
@@ -545,7 +656,8 @@ fn test_fewer_than_twenty_closes_publish_no_channel() {
         assert_eq!(b.channels[0].break_point, None, "a run's second close is not in yet");
     }
     // No stored row at all.
-    let empty = channels_from_closes(&[], Some(&operator_rule()), at(END), production());
+    let empty = channels_from_closes(&[], Some(&operator_rule()), at(END), production(), Some(false));
+    assert_eq!(window(&empty).settled, Some(true), "nothing was ever stored: a young history");
     assert!(empty.channels.is_empty() && empty.closes.is_empty());
     assert_eq!(empty.reason.as_deref(), Some("0 hourly closes in the 336 hours loaded; 20 are needed"));
     // Closes loaded, none in the hours published: nothing stored for the last 8 days.
@@ -584,10 +696,11 @@ fn test_an_unreadable_history_is_stated_and_nothing_is_invented() {
     let hour = at("2026-12-23T22:00:00Z");
     let carried = PriceHistory {
         hour,
-        window_hours: 337.0,
+        window_hours: 336.0,
         computed_at: at("2026-12-23T22:10:00Z"),
         rows: rows.iter().filter(|r| r.at < hour).cloned().collect(),
         carried: true,
+        stored_before: None,
     };
     let c = channels_for_cycle(Some(&carried), &on);
     assert_eq!(c.status.as_deref(), Some("measured"));
@@ -609,20 +722,20 @@ async fn test_the_hourly_read_is_one_query_an_hour_carried_forward_when_it_fails
     let rows = price_rows();
     let db = dead_db();
     let hours = price_history_hours(&OperatorProfile::default());
-    assert_eq!(hours, 337.0, "the loaded window and the hour before it");
+    assert_eq!(hours, 336.0, "the loaded window");
     // Nothing cached and the query fails: no history, and the block says so.
     let slot = std::sync::Mutex::new(None);
     assert_eq!(price_history_with(&slot, &db, at("2026-12-23T23:10:00Z"), hours).await, None);
     assert!(slot.lock().unwrap().is_none());
 
     // A read of this hour is served again without a query (this pool cannot answer one).
-    let read = PriceHistory { hour: at("2026-12-23T23:00:00Z"), window_hours: hours, computed_at: at("2026-12-23T23:00:20Z"), rows: rows.clone(), carried: false };
+    let read = PriceHistory { hour: at("2026-12-23T23:00:00Z"), window_hours: hours, computed_at: at("2026-12-23T23:00:20Z"), rows: rows.clone(), carried: false, stored_before: Some(false) };
     *slot.lock().unwrap() = Some(read.clone());
     assert_eq!(price_history_with(&slot, &db, at("2026-12-23T23:59:59Z"), hours).await, Some(read.clone()));
     // In the next hour it is read again; that fails here, so the last read is carried.
     let next = price_history_with(&slot, &db, at("2026-12-24T00:00:05Z"), hours).await.expect("carried forward");
     assert!(next.carried);
-    assert_eq!((next.hour, next.computed_at, next.rows.len()), (read.hour, read.computed_at, rows.len()));
+    assert_eq!((next.hour, next.computed_at, next.rows.len(), next.stored_before), (read.hour, read.computed_at, rows.len(), Some(false)));
     // A read of another window is not carried into this one.
     assert_eq!(price_history_with(&slot, &db, at("2026-12-24T00:00:05Z"), hours + 24.0).await, None);
 }
@@ -630,7 +743,7 @@ async fn test_the_hourly_read_is_one_query_an_hour_carried_forward_when_it_fails
 #[test]
 fn test_one_read_serves_the_channels_and_the_signals() {
     // The signals' window (72 h + 12 h at the operator's settings) is inside the channels'
-    // 337 h, so the cycle reads 337 h once. A signals window longer than that is read instead.
+    // 336 h, so the cycle reads 336 h once. A signals window longer than that is read instead.
     let signals = BelowBottomConfig {
         lookback_hours: Some(72.0),
         knife_new_low_hours: Some(12.0),
@@ -642,7 +755,7 @@ fn test_one_read_serves_the_channels_and_the_signals() {
     };
     let p = OperatorProfile { below_bottom: Some(signals.clone()), ..OperatorProfile::default() };
     assert_eq!(signals_window_hours(&p), Some(84.0));
-    assert_eq!(price_history_hours(&p), 337.0);
+    assert_eq!(price_history_hours(&p), 336.0);
     let long = OperatorProfile { below_bottom: Some(BelowBottomConfig { lookback_hours: Some(480.0), ..signals }), ..OperatorProfile::default() };
     assert_eq!(price_history_hours(&long), 492.0);
     assert_eq!(signals_window_hours(&OperatorProfile::default()), None);
@@ -655,10 +768,11 @@ fn test_one_read_serves_the_channels_and_the_signals() {
         let hour = at("2026-12-16T00:00:00Z") + chrono::Duration::hours(h);
         let shared = PriceHistory {
             hour,
-            window_hours: 337.0,
+            window_hours: 336.0,
             computed_at: hour,
-            rows: rows.iter().filter(|r| r.at >= hour - chrono::Duration::hours(337) && r.at < hour).cloned().collect(),
+            rows: rows.iter().filter(|r| r.at >= hour - chrono::Duration::hours(336) && r.at < hour).cloned().collect(),
             carried: false,
+            stored_before: None,
         };
         let own: Vec<PriceRow> = rows.iter().filter(|r| r.at >= hour - chrono::Duration::hours(84) && r.at < hour).cloned().collect();
         assert!(own.len() < shared.rows.len());
@@ -779,6 +893,7 @@ fn test_settled_is_what_makes_it_so_on_shorter_windows() {
     // published the hour before is gone. Never in a settled one.
     let rows = price_rows();
     let mut lost_unsettled = BTreeMap::new();
+    let mut settled_blocks = BTreeMap::new();
     for (loaded, published) in [(96, 48), (72, 24), (60, 12), (40, 12), (30, 8)] {
         let w = ChannelWindows { loaded_hours: loaded, published_hours: published };
         let blocks = slide(&rows, &operator_rule(), w);
@@ -793,15 +908,17 @@ fn test_settled_is_what_makes_it_so_on_shorter_windows() {
                 *lost_unsettled.entry((loaded, published)).or_insert(0) += 1;
             }
         }
-        assert!(settled >= 40, "{loaded}/{published}: {settled} settled blocks");
+        settled_blocks.insert((loaded, published), settled);
     }
+    assert_eq!(settled_blocks, BTreeMap::from([((96, 48), 340), ((72, 24), 331), ((60, 12), 324), ((40, 12), 39), ((30, 8), 29)]));
     assert_eq!(lost_unsettled, BTreeMap::from([((40, 12), 6)]));
 }
 
 #[test]
-fn test_a_fresh_history_is_settled_because_no_close_has_left_the_window() {
+fn test_a_young_history_is_settled_because_nothing_was_stored_before_the_window() {
     // 2026-12-03T12:00Z: 36 closes, the rule on, and no 19 quiet closes in a row yet.
-    // Nothing was stored before the first of them, so no close left the loaded window.
+    // Nothing was stored before the first of them: the count starts at the first close
+    // there is.
     let rows = price_rows();
     let two = BreakSettings { band_sigma: 2.0, closes_outside: 2 };
     let b = block_at(&rows, "2026-12-03T12:00:00Z", Some(&operator_rule()));
@@ -809,12 +926,46 @@ fn test_a_fresh_history_is_settled_because_no_close_has_left_the_window() {
     assert_eq!(closes.len(), 36);
     assert_eq!(settle_index(&closes, &two), None);
     assert_eq!(window(&b).settled, Some(true));
-    // The same hour with 35 hours loaded: the close of 01:00Z the day before left the
-    // window this hour, and no quiet stretch says the count does not depend on it.
+    // The same hour with 35 hours loaded: the close of 01:00Z the day before is stored
+    // before the window, and no quiet stretch says the count does not depend on it.
     let w = ChannelWindows { loaded_hours: 35, published_hours: 35 };
     let b = block_with(&rows, at("2026-12-03T12:00:00Z"), Some(&operator_rule()), w);
     assert_eq!(window(&b).closes_loaded, 35);
     assert_eq!(window(&b).settled, Some(false));
+    // A read that could not say whether earlier rows are stored is not a young history.
+    let closes_36 = hourly_closes(&rows, at("2026-12-03T12:00:00Z"));
+    let settled_with = |stored_before| window(&channels_from_closes(&closes_36, Some(&operator_rule()), at("2026-12-03T12:00:00Z"), production(), stored_before)).settled;
+    assert_eq!((settled_with(Some(false)), settled_with(None), settled_with(Some(true))), (Some(true), Some(false), Some(false)));
+    // The cycle takes the answer from the hourly read, and a row of that read from before
+    // the loaded window is an answer too (the signals' window can reach further back).
+    let on = OperatorProfile { structural_channels: Some(operator_rule()), ..OperatorProfile::default() };
+    let read = |hour: &str, stored_before| PriceHistory {
+        hour: at(hour),
+        window_hours: CHANNEL_LOADED_HOURS as f64,
+        computed_at: at(hour),
+        rows: rows.iter().filter(|r| r.at < at(hour)).cloned().collect(),
+        carried: false,
+        stored_before,
+    };
+    let young = |h: &PriceHistory| window(&channels_for_cycle(Some(h), &on)).settled;
+    assert_eq!(young(&read("2026-12-03T12:00:00Z", Some(false))), Some(true));
+    assert_eq!(young(&read("2026-12-03T12:00:00Z", Some(true))), Some(false));
+    assert_eq!(young(&read("2026-12-03T12:00:00Z", None)), Some(false));
+    // A read that reached further back than the 336 hours (the signals' window can) holds
+    // rows from before the loaded window: those are the answer, whatever the read says of
+    // the rows before itself. At band_sigma 1 (not the operator's setting) the block of
+    // 2026-12-16T01:00Z, the first hour with a row older than its 336 hours, has no quiet
+    // stretch before its first published close, so only the young-history answer could
+    // settle it, and it must not. An hour earlier nothing is older, and it is young.
+    let one = OperatorProfile { structural_channels: Some(rule(1.0, 2)), ..OperatorProfile::default() };
+    let first_unsettled = slide(&rows, &rule(1.0, 2), production()).into_iter().find(|(_, b)| window(b).settled == Some(false)).map(|(t, _)| t);
+    assert_eq!(first_unsettled, Some(at("2026-12-16T01:00:00Z")));
+    let h = read("2026-12-16T01:00:00Z", Some(false));
+    assert!(h.rows.iter().any(|r| r.at < h.hour - chrono::Duration::hours(CHANNEL_LOADED_HOURS)));
+    assert_eq!(window(&channels_for_cycle(Some(&h), &one)).settled, Some(false));
+    let before = read("2026-12-16T00:00:00Z", Some(false));
+    assert!(!before.rows.iter().any(|r| r.at < before.hour - chrono::Duration::hours(CHANNEL_LOADED_HOURS)));
+    assert_eq!(window(&channels_for_cycle(Some(&before), &one)).settled, Some(true));
     // The first 19 closes in a row that start no run end at 2026-12-04T08:00Z. A published
     // window that starts there or later is settled wherever its loaded window starts.
     let all = all_closes(&rows);
@@ -823,6 +974,84 @@ fn test_a_fresh_history_is_settled_because_no_close_has_left_the_window() {
     let sides = band_sides(&all, 2.0);
     assert!((p - 18..=p).all(|i| !candidate(&all, &sides, i, 2)));
     assert!(candidate(&all, &sides, p - 19, 2));
+}
+
+/// The block counted from the recording's first close: the whole recording loaded.
+fn from_the_first_close(rows: &[PriceRow], through: DateTime<Utc>, cfg: &StructuralChannelsConfig, published_hours: i64) -> StructuralChannels {
+    block_with(rows, through, Some(cfg), ChannelWindows { loaded_hours: 24 * 365, published_hours })
+}
+
+#[test]
+fn test_a_settled_block_is_the_block_counted_from_the_first_stored_close() {
+    // What "settled" promises, checked against the one count that does not depend on any
+    // window: the channels counted from the recording's first close. Every hour of the
+    // recording, the worker's windows and five shorter ones, at the operator's 2 sigma
+    // and at 1.5 and 1 (not the operator's settings; they start more runs). A settled
+    // block's channels are that count's channels over the same published hours: every
+    // break, every line point, every start. The recording's 18 hours with no stored
+    // reading (2026-12-10T19Z to 12-11T12Z) pass the edge of each loaded window in turn:
+    // an hour with no reading there does not make a history young.
+    let rows = price_rows();
+    // One thread per band: 3 x 6 x 528 blocks, each against its own whole count.
+    let per_sigma = |name: &'static str, sigma: f64| {
+        let cfg = rule(sigma, 2);
+        let mut settled = BTreeMap::new();
+        let mut unsettled_and_different = 0;
+        for (loaded, published) in [(336, 168), (168, 84), (96, 48), (60, 24), (40, 12), (30, 8)] {
+            let w = ChannelWindows { loaded_hours: loaded, published_hours: published };
+            for (t, b) in slide(&rows, &cfg, w) {
+                let whole = from_the_first_close(&rows, t, &cfg, published);
+                assert_eq!(b.closes, whole.closes, "{loaded}/{published} sigma {sigma} at {t}");
+                if window(&b).settled == Some(true) {
+                    *settled.entry((name, loaded)).or_insert(0usize) += 1;
+                    assert_eq!(breaks(&b), breaks(&whole), "{loaded}/{published} sigma {sigma} at {t}");
+                    assert!(b.channels == whole.channels, "{loaded}/{published} sigma {sigma} at {t}: a line point, a start or a tested_from differs");
+                } else if breaks(&b) != breaks(&whole) {
+                    unsettled_and_different += 1;
+                }
+            }
+        }
+        (settled, unsettled_and_different)
+    };
+    let (mut settled, mut unsettled_and_different) = (BTreeMap::new(), 0);
+    std::thread::scope(|scope| {
+        let bands = [("2", 2.0), ("1.5", 1.5), ("1", 1.0)].map(|(name, sigma)| scope.spawn(move || per_sigma(name, sigma)));
+        for band in bands {
+            let (s, u) = band.join().expect("a band's blocks are the whole count's");
+            settled.extend(s);
+            unsettled_and_different += u;
+        }
+    });
+    // 3,770 of the 9,504 blocks are settled. With the worker's windows every block is at 2
+    // and at 1.5 sigma; at 1 sigma 59 are not, and say so.
+    assert_eq!(settled.values().sum::<usize>(), 3770);
+    assert_eq!((settled[&("2", 336)], settled[&("1.5", 336)], settled[&("1", 336)]), (528, 528, 469));
+    // The flag is not idle: 875 blocks that say they are not settled publish other
+    // breaks than that count.
+    assert_eq!(unsettled_and_different, 875);
+}
+
+#[test]
+fn test_a_gap_at_the_edge_of_the_loaded_window_is_not_a_young_history() {
+    // 168 hours loaded and 84 published, band_sigma 1 (not the operator's setting). Through
+    // 2026-12-17T20:00Z the hour just before the loaded window is 2026-12-10T19:00Z, the
+    // first of the recording's 18 hours with no stored reading. Readings were stored
+    // before it, so the history is not young, and no 19 closes in a row that start no run
+    // lie before the first published close: the block is not settled. It publishes a
+    // break at 2026-12-14T23:00Z; the count from the recording's first close has
+    // 2026-12-14T18:00Z instead, inside the same published window.
+    let rows = price_rows();
+    let cfg = rule(1.0, 2);
+    let w = ChannelWindows { loaded_hours: 168, published_hours: 84 };
+    let through = at("2026-12-17T20:00:00Z");
+    assert!(!rows.iter().any(|r| r.at >= at("2026-12-10T19:00:00Z") && r.at < at("2026-12-10T20:00:00Z")), "no reading in the hour before the loaded window");
+    let b = block_with(&rows, through, Some(&cfg), w);
+    let whole = from_the_first_close(&rows, through, &cfg, 84);
+    assert_eq!(window(&b).from.as_deref(), Some(rfc("2026-12-14T09:00:00Z").as_str()));
+    assert!(breaks(&b).contains(&below("2026-12-14T23:00:00Z")) && !breaks(&b).contains(&below("2026-12-14T18:00:00Z")), "{:?}", breaks(&b));
+    assert!(breaks(&whole).contains(&below("2026-12-14T18:00:00Z")) && !breaks(&whole).contains(&below("2026-12-14T23:00:00Z")), "{:?}", breaks(&whole));
+    assert_eq!(window(&b).settled, Some(false));
+    assert_eq!(window(&whole).settled, Some(true));
 }
 
 // ============================================================
@@ -1179,7 +1408,7 @@ async fn test_structural_channel_history_read_against_a_scratch_database() {
             .await
             .unwrap();
     }
-    // A cycle at 06:10 of the second day reads the 337 hours before 06:00 once.
+    // A cycle at 06:10 of the second day reads the 336 hours before 06:00 once.
     let slot = std::sync::Mutex::new(None);
     let now = at("2098-03-02T06:10:00Z");
     let hours = price_history_hours(&OperatorProfile::default());
@@ -1187,6 +1416,18 @@ async fn test_structural_channel_history_read_against_a_scratch_database() {
     assert_eq!((first.hour, first.computed_at, first.carried), (at("2098-03-02T06:00:00Z"), now, false));
     assert_eq!(first.rows.len(), rows.len());
     assert_eq!(first.rows[0], PriceRow { at: rows[0].at + shift, nock: rows[0].nock, eth: rows[0].eth });
+    // The read also says whether any row was stored before its window. Other tests may
+    // have left rows in this database, so the answer is compared with a plain probe.
+    let any_before = |db: PgPool, t: DateTime<Utc>| async move {
+        let found: bool = sqlx::query("SELECT EXISTS (SELECT 1 FROM snapshots WHERE generated_at < $1) AS e").bind(t).fetch_one(&db).await.unwrap().get("e");
+        found
+    };
+    let loaded = chrono::Duration::hours(CHANNEL_LOADED_HOURS);
+    assert_eq!(first.stored_before, Some(any_before(db.clone(), first.hour - loaded).await));
+    // A read that starts after this test's first row has that row before it.
+    let (later, stored_before_later) = fetch_price_rows(&db, rows[0].at + shift + chrono::Duration::hours(1), first.hour).await.unwrap();
+    assert!(later.len() < rows.len());
+    assert_eq!(stored_before_later, Some(true));
     // The block from the database's rows is the block from the recording's, close for close.
     let on = OperatorProfile { structural_channels: Some(operator_rule()), ..OperatorProfile::default() };
     let from_db = channels_for_cycle(Some(&first), &on);
@@ -1205,6 +1446,8 @@ async fn test_structural_channel_history_read_against_a_scratch_database() {
     // The next hour is read again, and finds the table as it is now.
     let next = price_history_with(&slot, &db, at("2098-03-02T07:00:01Z"), hours).await.unwrap();
     assert_eq!((next.hour, next.rows.len(), next.carried), (at("2098-03-02T07:00:00Z"), 0, false));
+    // A window that holds no row still answers.
+    assert_eq!(next.stored_before, Some(any_before(db.clone(), next.hour - loaded).await));
     let empty = channels_for_cycle(Some(&next), &on);
     assert_eq!(empty.status.as_deref(), Some("insufficient"));
     assert!(empty.channels.is_empty());

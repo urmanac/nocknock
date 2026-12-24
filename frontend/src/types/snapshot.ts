@@ -579,9 +579,11 @@ export interface StructuralChannels {
   /** `nock_usd_hourly_close`. Absent before #200's channels (total portfolio value on stored rows). */
   series?: string;
   /**
-   * measured: at least one channel. insufficient: fewer than 20 closes, no channel.
-   * unavailable: the stored history could not be read and nothing was carried, so no
-   * channel and no close. Null or absent before #200's channels.
+   * The cycle's status. measured: it measured at least one channel (a row of GET
+   * /v1/snapshot/historical keeps this with empty `channels` and `closes`). insufficient:
+   * fewer than 20 closes, no channel. unavailable: the stored history could not be read
+   * and nothing was carried, so no channel and no close. Null or absent before #200's
+   * channels.
    */
   status?: 'measured' | 'insufficient' | 'unavailable' | null;
   /** Why the status is not measured, or that the hourly read failed and the last closes read are carried. */
@@ -626,8 +628,9 @@ export interface ChannelWindow {
   closes_published: number;
   /**
    * With the rule on: true when nothing published depends on where the loaded window
-   * starts, so a published break does not move or vanish because the window slid an hour.
-   * False when that is not shown for this hour. Null with the rule off.
+   * starts (the channels are the ones counted from the first stored close), so a published
+   * break does not move or vanish because the window slid an hour. False when that is not
+   * shown for this hour. Null with the rule off.
    */
   settled: boolean | null;
 }

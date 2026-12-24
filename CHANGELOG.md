@@ -74,22 +74,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     `break_rule: {state: "off", reason, band_sigma, closes_outside}` says that no break
     is measured (`invalid` names a value out of range: `band_sigma` a number above 0,
     `closes_outside` a whole number of 1 or more). On, a close is outside when it is
-    further than `band_sigma` deviations from the mean of the 20 closes ending at it.
+    further than `band_sigma` deviations from the mean of the 20 closes ending at it. A
+    close on the line is inside, exactly: the side is decided in whole numbers, on the
+    closes as published (8 decimals) and `band_sigma` as the decimal it is written as,
+    because simple shapes land on the line (16 closes at one price then 4 at another are
+    exactly 2 sigma) and a float comparison called some of them outside.
     `closes_outside` closes in a row outside, on the same side and each one hour after
     the one before, end the channel at the first of them: `break_point` and `end_time`
     are that close's time, `is_active` is false, `break_side` is above or below, and its
     lines stop there. It stays in `channels[]`, and a new channel starts at that same
     close from its own closes. A channel is not tested until it holds 20 closes
     (`tested_from`). An hour with no stored reading ends a run; two closes outside on
-    opposite sides are not a run.
+    opposite sides are not a run. Only the first close of a run can be checked against a
+    published band, the ended channel's last points: the later closes were tested against
+    the band of the 20 closes ending at each, which spans the break and is published
+    nowhere.
   - **The windows are stated and the result is stable.** 336 hours of closes are loaded
     and the last 168 are published (`window`). Whether a run starts at a close depends
     only on that close, the 19 before it and the run after it, and a break is the first
     such close at least 19 closes after the break before it. So after 19 closes in a row
     that start no run, the next break is the same however the earlier closes are
     counted. `window.settled` is true when such a stretch ends at or before the first
-    published close, or when no close left the loaded window in this hour: a published
-    break then does not move or vanish because the window slid an hour.
+    published close, or in a young history, when no row at all was stored before the
+    loaded window (the hourly read answers that in the same query; an hour with no
+    reading at the window's edge is not a young history). A settled block's channels are
+    the ones counted from the first stored close, so a published break does not move or
+    vanish because the window slid an hour.
   - **It is drawn and published only.** No event, no push, never the directive, no
     amount. The whole block is left out of the state hash, because it moves every hour
     while the wallet does not: by itself it stores no row. A stored row keeps the rule,
@@ -98,6 +108,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - With fewer than 20 closes there is no channel (`status: insufficient`). When the
     stored history cannot be read and no earlier read can be carried forward, the block
     says so (`status: unavailable`) and publishes no channel and no close.
+  - **`GET /v1/snapshot/latest` is larger.** The block is about 63 KB with the rule on at
+    2 and 2 (about 60 KB off): five lines of 168 points and 168 closes. The channel it
+    replaces was about 10 KB, so the body the dashboard, the phone cockpit and both MCP
+    transports fetch goes from about 81 KB to about 134 KB on the deployment's snapshot
+    of 2026-12-23. The worker does not compress responses. A stored row keeps about 3 KB
+    of it, and `/v1/snapshot/historical` is not larger.
   On the stored prices of 2026-12-02 to 2026-12-23 (1973 rows, 510 hourly closes) the
   rule at 2 and 2 ends 14 channels, five of them in the last seven days. Many follow a
   price that sat still for hours and then stepped: a flat window has a narrow band. That
@@ -106,10 +122,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   stores one row. The golden snapshots lose `structural_channels` from the hashed state
   and get new hashes, nothing else. A client that sends `If-None-Match` gets the new
   hour's channels with the next change of the wallet's state, as with the other blocks
-  left out of the hash. Tests: 994 worker (939 + 55 MCP), 29 of them in
+  left out of the hash. Tests: 1009 worker (954 + 55 MCP), 33 of them in
   `tests_structural_channels.rs` on the stored prices
   (`testdata/structural_channels/price_rows_2026-12-02_2026-12-23.json`), which slide the
-  window hour by hour over all 528 hours; golden
+  window hour by hour over all 528 hours and compare every settled block, on the worker's
+  windows and five shorter ones at 2, 1.5 and 1 sigma, with the channels counted from the
+  recording's first close; golden
   `testdata/structural_channels/golden_channels.json`, which also pins what a stored row
   keeps, the block of an hour with 19 closes, the block of an unreadable history and the
   week that holds the recording's one gap (18 hours with no stored reading).
@@ -136,9 +154,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     change, on portfolio value, is never put on the NOCK price axis: the panel says what
     it is and draws nothing. The price axis is at least 2% of the price high, so a price
     that sat still is not drawn as a cliff. The phone cockpit never showed the channel
-    and still does not. `timeline.ts` no longer builds channel rows. Tests: 790 frontend
-    (43 more), on `frontend/src/structuralChannels.fixture.ts`, a copy of the worker's
-    golden that a test compares with the file.
+    and still does not. `timeline.ts` no longer builds channel rows. When a channel ended,
+    a line under the count says that only the first close of a run is drawn against the
+    band it left. The time labels are UTC wherever the page is read; their tests run 14
+    hours east of UTC. Tests: 805 frontend (53 more than the 752 of `main` before it), on
+    `frontend/src/structuralChannels.fixture.ts`, a copy of the worker's golden that a
+    test compares with the file.
 
 ### Fixed
 
@@ -263,9 +284,12 @@ Display and data only: nothing here builds, signs or sends a transaction.
   the issue's comment).** The channel chart's caption was "Regression channel over
   historical portfolio values — band squeezes precede volatility expansion". The chart
   fits no regression, and the squeeze claim is tested nowhere and did not hold on NOCK's
-  hourly closes. It now reads: "20-row moving average of total portfolio value (NOCK,
-  USDC, ETH, AERO) with 1σ and 2σ bands. Rows are 5 to 30 minutes apart. Not a NOCK price
-  band." The panel title says "20-Row SMA", not "20-Period". The chip "RSI(5M)" is
+  hourly closes. Both claims are gone. The caption and the title that audit wrote (a
+  20-row moving average of total portfolio value) do not ship either: #200, in this same
+  release, moved the chart to NOCK's hourly closes (the entry under Added). The panel
+  title is "Structural Channels (NOCK Hourly Closes, 20-Close Mean, 1 and 2 Sigma Bands)"
+  and the caption begins "NOCK's USD price on hourly closes: the last stored reading of
+  each completed UTC hour, drawn at the end of that hour." The chip "RSI(5M)" is
   "RSI(14 ROWS)" with a tooltip: the value is RSI(14) over stored rows 5 to 30 minutes
   apart, not 5-minute candles; the spec's description of `rsi_14` says the same now. No
   figure changes. The wording is in `frontend/src/channelWording.ts`.

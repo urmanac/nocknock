@@ -78,12 +78,24 @@ info:
       `is_active: false`, `break_side`), it stays in `channels[]`, and a new channel
       starts at that same close from its own closes. A channel is not tested until it
       holds 20 closes (`tested_from`).
+    - A close on the band line is inside, exactly. The side is decided in whole numbers,
+      on the closes as published (8 decimals) and band_sigma as the decimal it is written
+      as, never by a float comparison and never on the rounded line points: simple price
+      shapes land on the line (16 closes at one price then 4 at another are exactly 2
+      sigma).
+    - Only the first close of a breaking run can be checked against a published band:
+      the ended channel's lines stop there. The run's later closes were each tested
+      against the band of the 20 closes ending at them, which is published nowhere; at
+      those times the only points are the new channel's, made of its own few closes.
     - `window` states the bounds: 336 hours of closes are loaded and the last 168 are
       published. `window.settled` says that what is published does not depend on where
-      the loaded window starts, so a published break does not move or vanish when the
-      window slides.
+      the loaded window starts: the channels are then the ones counted from the first
+      stored close, so a published break does not move or vanish when the window slides.
     - `status` is measured, insufficient (fewer than 20 closes) or unavailable (the stored
       history could not be read and nothing was carried forward; nothing is invented).
+    - The block is about 63 KB of GET /v1/snapshot/latest with the rule on at 2 and 2 on
+      the stored prices of 2026-12-17..23 (about 60 KB with the rule off): five lines of
+      168 points and 168 closes. The channel it replaces was about 10 KB.
     The whole block is left out of the state hash: it moves every hour while the wallet
     does not, and by itself it stores no row and changes no ETag. It is a measurement: no
     event, no push, never the directive. A stored row keeps the rule, the window and each
@@ -3435,10 +3447,13 @@ components:
           nullable: true
           enum: [measured, insufficient, unavailable, null]
           description: >-
-            measured: at least one channel. insufficient: fewer than 20 hourly closes
-            loaded, or none in the hours published; `reason` says which. unavailable: the
-            stored history could not be read this cycle and no earlier read was carried
-            forward; no channel and no close is published. Null before v0.12.0.
+            measured: the cycle measured at least one channel. insufficient: fewer than
+            20 hourly closes loaded, or none in the hours published; `reason` says which.
+            unavailable: the stored history could not be read this cycle and no earlier
+            read was carried forward; no channel and no close is published. It is the
+            cycle's status: a row of GET /v1/snapshot/historical keeps it, with the rule
+            and the window, while its `channels` and `closes` are empty. Null before
+            v0.12.0.
         reason:
           type: string
           nullable: true
@@ -3473,7 +3488,12 @@ components:
                 The operator's setting as written, null when not set. A close is outside
                 when it is further than this many standard deviations from the mean of
                 the 20 closes ending at it: beyond center ± band_sigma × (upper_1sd −
-                center) at that close. A close on the line is inside.
+                center) at that close. A close on the line is inside, exactly: the test
+                is made in whole numbers on the closes as published (units of 0.00000001
+                USD) and on this setting as the decimal it is written as. With S the sum
+                and Q the sum of the squares of the 20 closes and x the last, the close is
+                outside when (20x − S)² > band_sigma² × (20Q − S²). It is not made on the
+                line points, which are rounded to 8 decimals.
             closes_outside:
               type: integer
               nullable: true
@@ -3497,7 +3517,10 @@ components:
               type: string
               format: date-time
               nullable: true
-              description: The earliest close time that is published (included). Null when the history could not be read.
+              description: >-
+                The earliest close time that can be published (included): `through` less
+                `published_hours`, plus one hour, whether or not that hour has a close.
+                Null when the history could not be read.
             through:
               type: string
               format: date-time
@@ -3510,20 +3533,27 @@ components:
               description: Hourly closes in the loaded window. An hour with no stored reading has none.
             closes_published:
               type: integer
-              description: Hourly closes in the published window, the length of `closes`.
+              description: >-
+                Hourly closes in the published window, as the cycle measured them. It is
+                the length of `closes`, except in a stored row and in GET
+                /v1/snapshot/historical, which keep this count and carry no closes.
             settled:
               type: boolean
               nullable: true
               description: >-
                 With the rule on: true when nothing published depends on where the loaded
-                window starts. That holds when 19 closes in a row at which no run outside
-                the band starts end at or before the first published close (after such a
-                stretch the next break is the same however the earlier closes are
-                counted), or when no close left the loaded window in this hour. A break
-                published by a settled block is published unchanged by every later
-                settled block until it leaves the published window. false: the channels
-                are counted from the first loaded close and a break can still move when
-                that close leaves the window. Null with the rule off or invalid.
+                window starts, so the channels are the ones counted from the first stored
+                close, over the same published hours. That holds when 19 closes in a row
+                at which no run outside the band starts end at or before the first
+                published close (after such a stretch the next break is the same however
+                the earlier closes are counted), or in a young history: no row at all was
+                stored before the loaded window, which the hourly read answers. An hour
+                with no stored reading at the window's edge is not a young history. A
+                break published by a settled block is published unchanged by every later
+                settled block until it leaves the published window. false: neither
+                holds, or the read could not say whether earlier rows are stored; the
+                channels are counted from the first loaded close, and a break can still
+                move or vanish as the window slides. Null with the rule off or invalid.
         closes:
           type: array
           description: >-
@@ -3665,8 +3695,13 @@ components:
             The time of the first close of the run outside the band that ended this
             channel; its lines stop at that close and the next channel starts there. Null
             for the live channel. With the break rule off or invalid it is always null
-            and says nothing was measured. A snapshot stored before v0.12.0 carries the
-            time of its last centre-line point here, which never marked a break.
+            and says nothing was measured. Only this first close can be checked against
+            a published band (this channel's last points). The run's later closes were
+            each outside the band of the 20 closes ending at them, which no line
+            publishes: at those times the only points are the next channel's, made of its
+            own few closes, and such a close lies inside them. A snapshot stored before
+            v0.12.0 carries the time of its last centre-line point here, which never
+            marked a break.
         started_by:
           type: string
           nullable: true

@@ -21,6 +21,8 @@ const chart = (block: StructuralChannels, width = 800) =>
 /** The `d` of every curve inside the layers of one class, in document order. */
 const curves = (html: string, cls: string) =>
   [...html.matchAll(new RegExp(`<g class="recharts-layer recharts-(?:line|area) ${cls}">(?:<g class="recharts-layer">)?<path[^>]* d="([^"]*)"`, 'g'))].map((m) => m[1]);
+/** Every vertex of a path, in order. An area's path runs along its upper edge and back along its lower. */
+const vertices = (d: string) => [...d.matchAll(/[ML]([\d.]+),([\d.]+)/g)].map((m) => ({ x: Number(m[1]), y: Number(m[2]) }));
 /** The x of each vertex of a line path. */
 const xs = (d: string) => [...d.matchAll(/[ML]([\d.]+),/g)].map((m) => Number(m[1]));
 const count = (html: string, re: RegExp) => (html.match(re) || []).length;
@@ -48,6 +50,7 @@ describe('rule off: one channel, and no break is measured', () => {
     expect(html).not.toContain('Break:');
     expect(html).not.toContain('Band the rule tests');
     expect(html).not.toContain('Measured, none found');
+    expect(html).not.toContain('structural-channels-break-check');
     expect(html).not.toMatch(NO_INPUT);
     expect(html).not.toMatch(NOT_A_CALL);
   });
@@ -80,6 +83,8 @@ describe('rule on: ended channels are ghosts that stop at their break', () => {
       '5 channels ended in the 168 hours published, each at the first close of its run: Dec 17 20:00 (above the band), Dec 19 16:00 (above the band), Dec 20 22:00 (above the band), Dec 22 22:00 (above the band), Dec 23 17:00 (below the band). The live channel holds 8 closes and is not tested until it holds 20.',
     );
     expect(html).toContain('A measurement only: it never changes the directive, an amount or an event, and it sends no push.');
+    expect(html).toContain('data-testid="structural-channels-break-check"');
+    expect(html).toContain('Only the first close of a run is drawn against the band it left, at the ended channel&#x27;s last point.');
     expect(html).toContain('Ended channel (dimmer)');
     expect(html).toContain('▲ ▼ Break: first close of a run above / below the band');
     expect(html).toContain('Band the rule tests (±2σ), from a channel&#x27;s 20th close');
@@ -138,6 +143,40 @@ describe('rule on: ended channels are ghosts that stop at their break', () => {
     expect(xs(curves(html, 'channel-ghost channel-rule-band')[2])).toHaveLength(26);
   });
 
+  it('the wider wash is the 2σ band and the narrower the 1σ band, at the values the worker published', () => {
+    const block = G.rule_off;
+    const html = chart(block);
+    // The plot's own scale, read off the close line: two closes far apart give y = a + b × USD.
+    const model = channelChartModel(block)!;
+    const rows = model.rows.filter((r) => (r as any).gap !== true) as Array<Record<string, any>>;
+    const closeXY = vertices(curves(html, 'channel-close')[0]);
+    expect(closeXY).toHaveLength(rows.length);
+    const hi = rows.reduce((best, r, i) => (r.close > rows[best].close ? i : best), 0);
+    const lo = rows.reduce((best, r, i) => (r.close < rows[best].close ? i : best), 0);
+    const b = (closeXY[hi].y - closeXY[lo].y) / (rows[hi].close - rows[lo].close);
+    const a = closeXY[hi].y - b * rows[hi].close;
+    const y = (usd: number) => a + b * usd;
+    expect(b).toBeLessThan(0);
+    // At the last close, 2026-12-24T00:00Z, each wash spans its own two published lines.
+    const ch = block.channels[0];
+    const last = (line: Array<{ value: string }>) => Number(line[line.length - 1].value);
+    const lastX = closeXY[closeXY.length - 1].x;
+    const span = (cls: string) =>
+      vertices(curves(html, cls)[0])
+        .filter((p) => Math.abs(p.x - lastX) < 1e-6)
+        .map((p) => p.y)
+        .sort((p, q) => p - q);
+    const [top2, bottom2] = span('channel-live channel-band2');
+    const [top1, bottom1] = span('channel-live channel-band1');
+    expect(top2).toBeCloseTo(y(last(ch.upper_2sd)), 2);
+    expect(bottom2).toBeCloseTo(y(last(ch.lower_2sd)), 2);
+    expect(top1).toBeCloseTo(y(last(ch.upper_1sd)), 2);
+    expect(bottom1).toBeCloseTo(y(last(ch.lower_1sd)), 2);
+    // Twice as tall, and not the same wash drawn twice.
+    expect((bottom2 - top2) / (bottom1 - top1)).toBeCloseTo(2, 2);
+    expect(last(ch.upper_2sd)).toBeGreaterThan(last(ch.upper_1sd));
+  });
+
   it('the axis is USD per NOCK on UTC days, never portfolio dollars', () => {
     for (const block of [G.rule_on_2_2, G.rule_off]) {
       const labels = axisLabels(chart(block));
@@ -157,7 +196,7 @@ describe('rule on: ended channels are ghosts that stop at their break', () => {
   it('a break that could still move is said to be unsettled (settled: false set on the golden)', () => {
     const html = panel({ ...G.rule_on_2_2, window: { ...G.rule_on_2_2.window!, settled: false } });
     expect(html).toContain('data-testid="structural-channels-settled"');
-    expect(html).toContain('Not settled this hour: a close left the 336 hours loaded');
+    expect(html).toContain('Not settled this hour: the channels are counted from the first close of the 336 hours loaded, not from the first close stored');
   });
 });
 

@@ -1708,7 +1708,7 @@ database_url: "postgresql://localhost/test"
         let through = t("2026-12-02T21:00:00Z");
         let closes = hourly_closes(&rows, through);
         assert_eq!(closes.len(), 21);
-        let channels = channels_from_closes(&closes, None, through, ChannelWindows::production());
+        let channels = channels_from_closes(&closes, None, through, ChannelWindows::production(), Some(false));
         let ch = &channels.channels[0];
         assert_eq!(ch.center_line.len(), 2);
         let last_center: f64 = ch.center_line.last().unwrap().value.parse().unwrap();

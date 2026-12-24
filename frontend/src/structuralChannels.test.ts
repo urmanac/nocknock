@@ -32,6 +32,7 @@ import {
   channelRuleLine,
   channelSettledLine,
   channelStatusLine,
+  channelBreakCheckLine,
   channelTickLabel,
   channelTooltipLines,
   nockUsd,
@@ -268,6 +269,42 @@ describe('the chart model: one axis, USD per NOCK', () => {
     expect(niceAxis(NaN, 1).ticks).toEqual([0, 1]);
   });
 
+  it('the axis holds the bands where they reach past every close (the gap week), with or without a tested band', () => {
+    // 2026-12-07..14: the closes run from $0.011252 to $0.013526, and the 2σ bands from
+    // $0.01022138 (a channel's 6th close, before it is tested) to $0.01452354. The closes
+    // alone would be an axis from $0.011 to $0.014.
+    const closes = realRows(GAP).map((r) => r.close as number);
+    expect([Math.min(...closes), Math.max(...closes)]).toEqual([0.011252, 0.013526]);
+    expect(niceAxis(Math.min(...closes), Math.max(...closes)).domain).toEqual([0.011, 0.014]);
+    // The same week with the rule's echo off (set on the golden): no tested band is drawn,
+    // so the 2σ wash alone has to hold the axis open.
+    const ruleOff: StructuralChannels = { ...GAP, break_rule: OFF.break_rule };
+    for (const block of [GAP, ruleOff]) {
+      const m = channelChartModel(block)!;
+      expect(m.yDomain).toEqual([0.01, 0.015]);
+      const bands = realRows(block).flatMap((r) => m.channels.flatMap((c) => (Array.isArray(r[c.band2Key]) ? (r[c.band2Key] as number[]) : [])));
+      expect([Math.min(...bands), Math.max(...bands)]).toEqual([0.01022138, 0.01452354]);
+    }
+  });
+
+  it('with the rule off the model marks no break, whatever the channels carry', () => {
+    // The gap week's four channels with the rule's echo off (set on the golden): three of
+    // them still say is_active false and carry a break_point. Nothing was measured, so
+    // the model has no break mark, no break time on a channel and no tested band.
+    const ruleOff: StructuralChannels = { ...GAP, break_rule: OFF.break_rule };
+    expect(ruleOff.channels.filter((c) => c.is_active === false && c.break_point !== null)).toHaveLength(3);
+    const m = channelChartModel(ruleOff)!;
+    expect(m.channels).toHaveLength(4);
+    expect(m.breaks).toEqual([]);
+    expect(m.channels.map((c) => c.breakT)).toEqual([null, null, null, null]);
+    expect(m.channels.every((c) => c.ruleUpperKey === null && c.ruleLowerKey === null)).toBe(true);
+    expect(m.ruleSigma).toBeNull();
+    expect(channelLegend(m).map((i) => i.id)).not.toContain('break');
+    expect(channelBreakCheckLine(ruleOff)).toBeNull();
+    // The same channels with the rule on mark all three.
+    expect(channelChartModel(GAP)!.breaks).toHaveLength(3);
+  });
+
   it('a price that sat still does not fill the plot: the axis is at least 2% of the price high', () => {
     // 2026-12-02: 19 closes between $0.014146 and $0.014176, 0.2% apart.
     const m = channelChartModel(FEW)!;
@@ -406,6 +443,25 @@ describe('the words', () => {
     expect(channelCountLine(STORED)).toMatch(/Dec 23 17:00 \(below the band\)\. The live channel holds fewer than 20 closes and is not tested until it holds 20\.$/);
   });
 
+  it('says which close of a run can be checked against what is drawn, only when a channel ended', () => {
+    expect(channelBreakCheckLine(ON)).toBe(
+      "Only the first close of a run is drawn against the band it left, at the ended channel's last point. The closes after it were tested against the band of the 20 closes ending at each, which spans the break and is not drawn: the band drawn there is the new channel's, made of its own few closes.",
+    );
+    expect(channelBreakCheckLine(STORED)).toBe(channelBreakCheckLine(ON));
+    for (const block of [OFF, FEW, UNREAD, BEFORE, null]) expect(channelBreakCheckLine(block)).toBeNull();
+    // It is so on the golden. Break of Dec 17 20:00, above: the ended channel's last point
+    // has the close over its 2σ line. The close that confirmed it, 21:00, lies inside the
+    // only band drawn there, the new channel's two closes.
+    const m = channelChartModel(ON)!;
+    const rows = realRows(ON);
+    const [ended, next] = m.channels;
+    const first = rows.find((r) => r.t === at('2026-12-17T20:00:00Z'))!;
+    const second = rows.find((r) => r.t === at('2026-12-17T21:00:00Z'))!;
+    expect(first.close as number).toBeGreaterThan((first[ended.band2Key] as number[])[1]);
+    expect(second[ended.band2Key]).toBeUndefined();
+    expect([second.close, second[next.band2Key]]).toEqual([0.011572, [0.011537, 0.011677]]);
+  });
+
   it('rule off: no break is measured, and the setting that turns it on is named, with no default', () => {
     const line = channelRuleLine(OFF)!;
     expect(line).toBe(OFF.break_rule!.reason);
@@ -455,7 +511,7 @@ describe('the words', () => {
     expect(channelSettledLine(null)).toBeNull();
     // The worker's settled: false, set here on the golden's window (it does not occur on the stored prices).
     expect(channelSettledLine({ ...ON.window!, settled: false })).toBe(
-      'Not settled this hour: a close left the 336 hours loaded and no stretch of 19 closes that start no run lies before the first close published, so a break near the left edge can still move or leave as the window slides.',
+      'Not settled this hour: the channels are counted from the first close of the 336 hours loaded, not from the first close stored, and no stretch of 19 closes that start no run lies before the first close published, so a break near the left edge can still move or leave as the window slides.',
     );
   });
 
@@ -500,6 +556,7 @@ describe('the words', () => {
       CHANNEL_MEASUREMENT_LINE,
       ...[ON, OFF, STORED, FEW, UNREAD, GAP].flatMap((b) => [channelCountLine(b) ?? '', channelStatusLine(channelViewKind(b), b) ?? '']),
       channelSettledLine({ ...ON.window!, settled: false }) ?? '',
+      channelBreakCheckLine(ON) ?? '',
       ...channelLegend(channelChartModel(ON)!).map((i) => i.text),
     ].join(' ');
     expect(all).not.toMatch(/\b(breakout|squeeze|expansion|precede|predict|forecast|signal|expect|likely|will|should|recommend|buy|sell|trend|support|resistance)\b/i);

@@ -2552,7 +2552,7 @@ fn channel_series_before_200() -> String {
 /// No closes and no settings: the block of a cycle that loaded nothing yet.
 impl Default for StructuralChannels {
     fn default() -> Self {
-        let mut block = channels_from_closes(&[], None, Utc.timestamp_opt(0, 0).unwrap(), ChannelWindows::production());
+        let mut block = channels_from_closes(&[], None, Utc.timestamp_opt(0, 0).unwrap(), ChannelWindows::production(), None);
         if let Some(w) = block.window.as_mut() {
             w.from = None;
             w.through = None;
@@ -2583,9 +2583,10 @@ struct ChannelWindow {
     through: Option<String>,
     closes_loaded: usize,
     closes_published: usize,
-    /// With the rule on: whether 19 closes in a row that start no run end at or before the
-    /// first published close, so that nothing published depends on where the loaded
-    /// window starts. Null with the rule off.
+    /// With the rule on: whether nothing published depends on where the loaded window
+    /// starts: 19 closes in a row that start no run end at or before the first published
+    /// close, or no row was stored before the loaded window (a young history). Null with
+    /// the rule off.
     settled: Option<bool>,
 }
 

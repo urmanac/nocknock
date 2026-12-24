@@ -285,7 +285,7 @@ pub(crate) async fn get_historical_snapshots_handler(
 /// Bound the historical response payload: charts only read each stored snapshot's
 /// scalar / current-point values (the `[0]` element of embedded series), never its
 /// multi-point series. Truncating the embedded counterfactual to its current point and
-/// dropping the Bollinger channel points keeps a 288-row response ~1 MB instead of
+/// dropping the structural channels' lines and closes keeps a 288-row response ~1 MB instead of
 /// ~5 MB. `/snapshot/latest` still serves the full embedded series (MCP consumers and
 /// the cold-start chart fallback rely on it; snapshot.yaml declares these fields).
 pub(crate) fn slim_historical_payload(data: &mut SnapshotData) {
@@ -293,8 +293,9 @@ pub(crate) fn slim_historical_payload(data: &mut SnapshotData) {
     dm.strategy_counterfactual.time_points.truncate(1);
     dm.strategy_counterfactual.active_portfolio_series.truncate(1);
     dm.strategy_counterfactual.passive_baseline_series.truncate(1);
-    // Channels are recomputed by the worker each cycle from history; historical rows
-    // never need to carry them
+    // Channels are measured again by the worker each cycle from the stored prices;
+    // historical rows never need to carry them. The row keeps the block's status, rule
+    // and window (and `window.closes_published`, the count the cycle measured).
     dm.structural_channels.channels.clear();
     dm.structural_channels.closes.clear();
     // The cost-basis statements (#98) are fixed prose repeated in every row; history

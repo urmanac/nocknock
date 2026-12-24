@@ -20,6 +20,20 @@
 //! lines stop there. It is kept in the list (a ghost) and a new channel starts at that same
 //! close, from its closes alone. A channel is not tested until it holds 20 closes.
 //!
+//! **A close on the band line is inside, exactly.** The side is decided in whole numbers
+//! (`band_side`), never by a float comparison: the closes in units of 0.00000001 USD, the
+//! precision they are published at, and `band_sigma` as the decimal it is written as. With
+//! S the sum and Q the sum of squares of the 20 closes and x the last, the close is
+//! outside when (20x − S)² > band_sigma² × (20Q − S²), above when 20x > S. Simple shapes
+//! land on the line: 16 closes at one price then 4 at another are exactly 2 sigma, 18 then
+//! 2 exactly 3, 10 then 10 exactly 1. The published line points are rounded to 8
+//! decimals; the test is not made on them.
+//!
+//! **Only the first close of a run can be checked against a published band.** The ghost's
+//! lines stop at that close. The run's later closes were each tested against the band of
+//! the 20 closes ending at them, which spans the break and is published nowhere: at those
+//! times the only published points are the new channel's, made of its own few closes.
+//!
 //! **Stable under a sliding window.** `CHANNEL_LOADED_HOURS` of closes are loaded and the
 //! last `CHANNEL_PUBLISHED_HOURS` are published. Whether a run starts at a close (`candidate`)
 //! depends only on that close, the 19 before it and the run after it, never on where the
@@ -31,15 +45,20 @@
 //! same for any earlier start of the loaded window, so a published break does not vanish or
 //! move because the window slid. The first channel of the loaded window has no known start:
 //! it is published only where it holds 20 closes, so its points do not depend on the
-//! window's start either. `window.settled` is true then, and also when no close left the
-//! loaded window in this hour (a young history: the count still starts where it did an hour
-//! ago). It is false only when a close left and no such stretch is loaded before the first
-//! published close; on the stored prices of 2026-12-02..23 that never happens with these
-//! windows, and with much shorter ones it does and a break does move
-//! (`tests_structural_channels.rs`).
+//! window's start either. `window.settled` is true then. It is also true in a young
+//! history, when no row at all was stored before the loaded window: the count then starts
+//! at the first close there is. The hourly read answers that (`PriceHistory.stored_before`);
+//! an hour with no reading at the window's edge is not a young history, and an answer
+//! that is not known is not one either. Otherwise it is false. A settled block's channels
+//! are the channels counted from the first stored close, over the same published hours:
+//! `tests_structural_channels.rs` checks that at every hour of the stored prices of
+//! 2026-12-02..23, on these windows and shorter ones, at 2, 1.5 and 1 sigma. With these
+//! windows at 2 and 2 every block of that recording is settled; with much shorter ones
+//! some are not, and a break does move.
 //!
 //! The block is left out of the state hash. It is a measurement: it never changes the
 //! directive, an event, a push or an amount, and neither notify.rs nor events.rs reads it.
+use crate::mint_math::Big;
 use crate::*;
 
 /// The closes of one line point: the last 20 of the channel.
@@ -115,10 +134,10 @@ pub(crate) fn break_rule_state(cfg: Option<&StructuralChannelsConfig>) -> (Chann
     if !invalid.is_empty() {
         return (shell("invalid", format!("The break rule is off: {}. No close is compared with a band, so no break is measured.", invalid.join("; "))), None);
     }
-    if !missing.is_empty() {
+    // Nothing is filled in: either one absent leaves the rule off, and names what is missing.
+    let (Some(s), Some(n)) = (band_sigma, closes_outside) else {
         return (shell("off", format!("The break rule is off until set: {}. There is no default. No close is compared with a band, so no break is measured.", missing.join(", "))), None);
-    }
-    let (s, n) = (band_sigma.unwrap_or_default(), closes_outside.unwrap_or_default());
+    };
     let run = if n == 1 { "1 hourly close is".to_string() } else { format!("{n} hourly closes in a row, each one hour after the one before, are") };
     let text = format!(
         "The break rule is on: a channel ends when {run} outside the {} sigma band of the 20 closes ending at that close, on the same side. It ends at the first of them and a new channel starts there. A channel is not tested until it holds 20 closes.",
@@ -131,37 +150,77 @@ fn sigma_text(s: f64) -> String {
     format!("{s}")
 }
 
-/// Mean and population standard deviation of a window, measured from its first close so
-/// that a flat window has a band of exactly zero width, and how far its last close is
-/// from the mean. Pure.
-fn window_stats(w: &[ChannelClose]) -> (f64, f64, f64) {
+/// Mean and population standard deviation of a window, for the line points. Measured from
+/// its first close so that a flat window has a band of exactly zero width. Pure.
+fn window_stats(w: &[ChannelClose]) -> (f64, f64) {
     let base = w[0].usd;
     let n = w.len() as f64;
     let mean = w.iter().map(|c| c.usd - base).sum::<f64>() / n;
     let var = w.iter().map(|c| (c.usd - base - mean).powi(2)).sum::<f64>() / n;
-    let last = w[w.len() - 1].usd - base;
-    (base + mean, var.sqrt(), last - mean)
+    (base + mean, var.sqrt())
+}
+
+/// A close in whole units of 0.00000001 USD, the precision the block publishes it at. Pure.
+pub(crate) fn close_units(usd: f64) -> u128 {
+    (usd * 1e8).round() as u128
+}
+
+/// `band_sigma` as the decimal it is written as: (numerator, a power of ten). 2 is 2/1,
+/// 1.5 is 15/10. The shortest decimal that reads back as the same number, so 2.1 is 21/10
+/// and not the binary fraction nearest to it. Pure.
+pub(crate) fn sigma_ratio(band_sigma: f64) -> (Big, Big) {
+    let text = format!("{band_sigma}");
+    let (whole, frac) = text.split_once('.').unwrap_or((&text, ""));
+    let ten = Big::from_u128(10);
+    let digits = |d: &str| d.bytes().filter(u8::is_ascii_digit).fold(Big::zero(), |b, c| b.mul(&ten).add(&Big::from_u128((c - b'0') as u128)));
+    (digits(&format!("{whole}{frac}")), digits(&format!("1{}", "0".repeat(frac.len()))))
+}
+
+/// Units below this keep the sums of a window of up to 20 closes inside 128 bits: 2^56
+/// units is 720 million USD. A window with a close at or above it, or a longer one, is
+/// summed in `Big` instead, the same formula.
+const UNITS_IN_U128: u128 = 1 << 56;
+
+/// The side of a window's last close against the band of the whole window, in whole
+/// numbers: +1 above, −1 below, 0 inside. With n closes, S their sum, Q the sum of their
+/// squares and x the last: it is outside when (n·x − S)² · den² > num² · (n·Q − S²), which
+/// is |x − mean| > (num/den) · sd without a division or a root. Equal is inside, so a close
+/// on the line is inside, and so is every close of a flat window, where both are 0. Pure.
+pub(crate) fn band_side(units: &[u128], sigma: &(Big, Big)) -> i8 {
+    let Some(&last) = units.last() else { return 0 };
+    let n = units.len() as u128;
+    let (nx, s, nq) = if units.len() <= CHANNEL_CLOSES && units.iter().all(|u| *u < UNITS_IN_U128) {
+        let s: u128 = units.iter().sum();
+        let q: u128 = units.iter().map(|u| u * u).sum();
+        (Big::from_u128(n * last), Big::from_u128(s), Big::from_u128(n * q))
+    } else {
+        let big: Vec<Big> = units.iter().map(|u| Big::from_u128(*u)).collect();
+        let s = big.iter().fold(Big::zero(), |a, b| a.add(b));
+        let q = big.iter().fold(Big::zero(), |a, b| a.add(&b.mul(b)));
+        let n = Big::from_u128(n);
+        (n.mul(&Big::from_u128(last)), s, n.mul(&q))
+    };
+    let (side, dev) = match nx.cmp(&s) {
+        std::cmp::Ordering::Greater => (1, nx.sub(&s)),
+        std::cmp::Ordering::Less => (-1, s.sub(&nx)),
+        std::cmp::Ordering::Equal => return 0,
+    };
+    // n·Q − S² is n² times the variance: never negative.
+    let spread = nq.sub(&s.mul(&s));
+    let (num, den) = sigma;
+    if dev.mul(&dev).mul(&den.mul(den)) > num.mul(num).mul(&spread) {
+        side
+    } else {
+        0
+    }
 }
 
 /// Per close: +1 above the band of the 20 closes ending at it, −1 below, 0 inside or
 /// when fewer than 20 closes end at it. A close on the band line is inside. Pure.
 pub(crate) fn band_sides(closes: &[ChannelClose], band_sigma: f64) -> Vec<i8> {
-    (0..closes.len())
-        .map(|i| {
-            if i + 1 < CHANNEL_CLOSES {
-                return 0;
-            }
-            let (_, sd, dev) = window_stats(&closes[i + 1 - CHANNEL_CLOSES..=i]);
-            let band = band_sigma * sd;
-            if dev > band {
-                1
-            } else if dev < -band {
-                -1
-            } else {
-                0
-            }
-        })
-        .collect()
+    let units: Vec<u128> = closes.iter().map(|c| close_units(c.usd)).collect();
+    let sigma = sigma_ratio(band_sigma);
+    (0..closes.len()).map(|i| if i + 1 < CHANNEL_CLOSES { 0 } else { band_side(&units[i + 1 - CHANNEL_CLOSES..=i], &sigma) }).collect()
 }
 
 /// Whether a run starts at close `i`: `n` closes from it on are outside on the same side,
@@ -188,13 +247,18 @@ pub(crate) struct ChannelSpan {
 /// The channels of the loaded closes, counted from the first one: each break is the first
 /// candidate at least 19 closes after the channel's start. Pure.
 pub(crate) fn channel_spans(closes: &[ChannelClose], rule: Option<&BreakSettings>) -> Vec<ChannelSpan> {
+    let sides = rule.map(|r| band_sides(closes, r.band_sigma));
+    spans_with(closes, rule.zip(sides.as_deref()))
+}
+
+/// `channel_spans` with the closes' sides already measured.
+fn spans_with(closes: &[ChannelClose], rule: Option<(&BreakSettings, &[i8])>) -> Vec<ChannelSpan> {
     let mut spans = Vec::new();
     let (mut start, mut from_break) = (0usize, false);
-    if let Some(r) = rule {
-        let sides = band_sides(closes, r.band_sigma);
+    if let Some((r, sides)) = rule {
         let mut i = start + CHANNEL_CLOSES - 1;
         while i + r.closes_outside <= closes.len() {
-            if candidate(closes, &sides, i, r.closes_outside) {
+            if candidate(closes, sides, i, r.closes_outside) {
                 spans.push(ChannelSpan { start, end: Some(i), side: sides[i], from_break });
                 start = i;
                 from_break = true;
@@ -212,11 +276,15 @@ pub(crate) fn channel_spans(closes: &[ChannelClose], rule: Option<&BreakSettings
 /// 19 closes before it and its run's closes loaded. From it on, the breaks and the line
 /// points are the same wherever the loaded window starts. Pure.
 pub(crate) fn settle_index(closes: &[ChannelClose], rule: &BreakSettings) -> Option<usize> {
-    let sides = band_sides(closes, rule.band_sigma);
+    settle_with(closes, rule, &band_sides(closes, rule.band_sigma))
+}
+
+/// `settle_index` with the closes' sides already measured.
+fn settle_with(closes: &[ChannelClose], rule: &BreakSettings, sides: &[i8]) -> Option<usize> {
     let mut quiet = 0usize;
     let mut i = CHANNEL_CLOSES - 1;
     while i + rule.closes_outside <= closes.len() {
-        if candidate(closes, &sides, i, rule.closes_outside) {
+        if candidate(closes, sides, i, rule.closes_outside) {
             quiet = 0;
         } else {
             quiet += 1;
@@ -262,12 +330,15 @@ pub(crate) fn channels_unavailable(cfg: Option<&StructuralChannelsConfig>, windo
 /// The channels from hourly closes of completed hours. `through` is the start of the
 /// current UTC hour, which is the end of the last completed one: closes of the
 /// `loaded_hours` before it are used and those of the last `published_hours` are
-/// published. Closes in any order; one without a NOCK price is no close. Pure.
+/// published. Closes in any order; one without a NOCK price is no close. `stored_before`
+/// is whether any row was stored before the loaded window, `None` when that is not known:
+/// only `Some(false)` is a young history. Pure.
 pub(crate) fn channels_from_closes(
     hourly: &[HourClose],
     cfg: Option<&StructuralChannelsConfig>,
     through: DateTime<Utc>,
     windows: ChannelWindows,
+    stored_before: Option<bool>,
 ) -> StructuralChannels {
     let (break_rule, rule) = break_rule_state(cfg);
     let hour = chrono::Duration::hours(1);
@@ -282,13 +353,11 @@ pub(crate) fn channels_from_closes(
     // The first close time that is published, and the last.
     let from = through - chrono::Duration::hours(windows.published_hours) + hour;
     let first = closes.iter().position(|c| c.at >= from);
-    let spans = channel_spans(&closes, rule.as_ref());
-    // Whether a close left the loaded window in this hour: the hour just before it has one.
-    let left = hourly.iter().any(|c| c.hour == loaded_from - hour && c.nock.is_some_and(|v| v.is_finite() && v > 0.0));
-    let settled = rule.as_ref().map(|r| match (settle_index(&closes, r), first) {
-        (Some(p), Some(f)) if p <= f => true,
-        _ => !left,
-    });
+    let sides = rule.as_ref().map(|r| band_sides(&closes, r.band_sigma));
+    let measured = rule.as_ref().zip(sides.as_deref());
+    let spans = spans_with(&closes, measured);
+    // 19 closes in a row that start no run, ending at or before the first published close.
+    let quiet = measured.is_some_and(|(r, s)| matches!((settle_with(&closes, r, s), first), (Some(p), Some(f)) if p <= f));
 
     let mut channels = Vec::new();
     if let Some(f) = first {
@@ -320,7 +389,7 @@ pub(crate) fn channels_from_closes(
             };
             for i in lo..=hi {
                 let a = span.start.max((i + 1).saturating_sub(CHANNEL_CLOSES));
-                let (mean, sd, _) = window_stats(&closes[a..=i]);
+                let (mean, sd) = window_stats(&closes[a..=i]);
                 let t = closes[i].at.to_rfc3339();
                 let point = |v: f64| LinePoint { time: t.clone(), value: usd(v) };
                 ch.center_line.push(point(mean));
@@ -336,6 +405,9 @@ pub(crate) fn channels_from_closes(
         Some(f) => closes[f..].iter().map(|c| LinePoint { time: c.at.to_rfc3339(), value: usd(c.usd) }).collect(),
         None => Vec::new(),
     };
+    // Settled: the count cannot depend on where the loaded window starts (the quiet
+    // stretch), or it starts at the first close there is (a young history).
+    let settled = rule.as_ref().map(|_| quiet || stored_before == Some(false));
     let (status, reason) = if !channels.is_empty() {
         ("measured", None)
     } else if closes.len() < CHANNEL_CLOSES {
@@ -374,7 +446,11 @@ pub(crate) fn channels_for_cycle(history: Option<&PriceHistory>, profile: &Opera
     let windows = ChannelWindows::production();
     let Some(h) = history else { return channels_unavailable(cfg, windows) };
     let closes = hourly_closes(&h.rows, h.hour);
-    let mut out = channels_from_closes(&closes, cfg, h.hour, windows);
+    // A row before the loaded window, in a read that reached further back (the signals'
+    // window), or the read's own answer about the rows before it.
+    let loaded_from = h.hour - chrono::Duration::hours(windows.loaded_hours);
+    let stored_before = if h.rows.iter().any(|r| r.at < loaded_from) { Some(true) } else { h.stored_before };
+    let mut out = channels_from_closes(&closes, cfg, h.hour, windows, stored_before);
     out.computed_at = Some(h.computed_at.to_rfc3339());
     if h.carried {
         out.reason = Some(match out.reason.take() {
