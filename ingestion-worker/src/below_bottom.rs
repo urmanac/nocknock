@@ -27,7 +27,8 @@
 //!    directive.
 //!
 //! The block is left out of the state hash; the doubled suggestions themselves are in
-//! `lp_rebuild`, which is hashed. Pure except `signals_for_cycle` (one bounded query).
+//! `lp_rebuild`, which is hashed. Pure except `price_history_for_cycle` (one bounded query an
+//! hour, shared with the structural channels, #200).
 use crate::mint_math::{exact_mint, Big};
 use crate::*;
 use std::collections::BTreeMap;
@@ -1402,8 +1403,12 @@ pub(crate) fn usd_per_nock_from_pool(sqrt_hex: &str, token0_symbol: &str, d0: i3
     (v.is_finite() && v > 0.0).then_some(v)
 }
 
-/// The window's stored readings: one bounded query, only the fields used.
-pub(crate) async fn fetch_price_rows(db: &PgPool, since: DateTime<Utc>, until: DateTime<Utc>) -> Result<Vec<PriceRow>> {
+/// The window's stored readings, and whether any row was stored before the window: one
+/// bounded query, only the fields used. The second answer is one index probe on
+/// `generated_at`, made once per statement; the LEFT JOIN carries it when the window holds
+/// no row (that one row has no `generated_at` and is no reading). `None` only if the
+/// answer could not be read.
+pub(crate) async fn fetch_price_rows(db: &PgPool, since: DateTime<Utc>, until: DateTime<Utc>) -> Result<(Vec<PriceRow>, Option<bool>)> {
     let rows = sqlx::query(
         r#"
         SELECT s.generated_at,
@@ -1418,9 +1423,10 @@ pub(crate) async fn fetch_price_rows(db: &PgPool, since: DateTime<Utc>, until: D
                (SELECT (p->'token0'->>'decimals')::int FROM jsonb_array_elements(s.data->'positions') p
                  WHERE (p->>'is_price_source')::boolean LIMIT 1) AS src_d0,
                (SELECT (p->'token1'->>'decimals')::int FROM jsonb_array_elements(s.data->'positions') p
-                 WHERE (p->>'is_price_source')::boolean LIMIT 1) AS src_d1
-        FROM snapshots s
-        WHERE s.generated_at >= $1 AND s.generated_at < $2
+                 WHERE (p->>'is_price_source')::boolean LIMIT 1) AS src_d1,
+               f.stored_before
+        FROM (SELECT EXISTS (SELECT 1 FROM snapshots o WHERE o.generated_at < $1) AS stored_before) f
+        LEFT JOIN snapshots s ON s.generated_at >= $1 AND s.generated_at < $2
         ORDER BY s.generated_at ASC
         "#,
     )
@@ -1428,7 +1434,8 @@ pub(crate) async fn fetch_price_rows(db: &PgPool, since: DateTime<Utc>, until: D
     .bind(until)
     .fetch_all(db)
     .await?;
-    Ok(rows
+    let stored_before = rows.first().and_then(|r| r.try_get::<Option<bool>, _>("stored_before").ok().flatten());
+    let prices = rows
         .iter()
         .filter_map(|r| {
             let at: DateTime<Utc> = r.try_get("generated_at").ok()?;
@@ -1442,72 +1449,112 @@ pub(crate) async fn fetch_price_rows(db: &PgPool, since: DateTime<Utc>, until: D
             };
             Some(PriceRow { at, nock: num("nock").or_else(from_pool), eth: num("eth") })
         })
-        .collect())
+        .collect();
+    Ok((prices, stored_before))
 }
 
-struct SignalsCache {
-    hour: DateTime<Utc>,
-    lookback_hours: f64,
-    computed_at: DateTime<Utc>,
-    closes: Vec<HourClose>,
+/// One hourly read of the stored price history, shared by the below-bottom signals and the
+/// structural channels (#200): every stored reading of the `window_hours` before `hour`.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct PriceHistory {
+    /// The start of the UTC hour the rows were read in: every row is before it.
+    pub(crate) hour: DateTime<Utc>,
+    pub(crate) window_hours: f64,
+    pub(crate) computed_at: DateTime<Utc>,
+    pub(crate) rows: Vec<PriceRow>,
+    /// This cycle's read failed and these are the rows of the last read that worked.
+    pub(crate) carried: bool,
+    /// Whether any row was stored before the window read; `None` when that is not known.
+    /// The structural channels need it to tell a young history from an hour with no
+    /// reading at the window's edge.
+    pub(crate) stored_before: Option<bool>,
 }
 
-static SIGNALS_CACHE: std::sync::Mutex<Option<SignalsCache>> = std::sync::Mutex::new(None);
+static PRICE_HISTORY_CACHE: std::sync::Mutex<Option<PriceHistory>> = std::sync::Mutex::new(None);
 
-/// Whether cached closes still serve: same UTC hour, same lookback. Pure.
+/// Whether cached rows still serve: same UTC hour, same window. Pure.
 pub(crate) fn signals_cache_fresh(cached_hour: DateTime<Utc>, cached_lookback: f64, now: DateTime<Utc>, lookback: f64) -> bool {
     cached_hour == hour_start(now) && cached_lookback == lookback
 }
 
-/// This cycle's signals: the cached hourly closes while the UTC hour is the same, otherwise
-/// one query over the window. A failed query carries the last closes forward (`computed_at`
-/// says how old); with none, the block says why. Never fails the cycle.
-pub(crate) async fn signals_for_cycle(db: &PgPool, profile: &OperatorProfile, now: DateTime<Utc>) -> Option<BelowBottomSignals> {
+/// The hours of history the signals read, when every signal setting is set and valid:
+/// the knife looks back `lookback_hours` from each of the last `knife_new_low_hours`
+/// closes, so the window is both. Pure.
+pub(crate) fn signals_window_hours(profile: &OperatorProfile) -> Option<f64> {
     let cfg = profile.below_bottom.as_ref()?;
     let ok = SIGNAL_NEEDS.iter().all(|n| setting_state(profile, cfg, n) == (true, true));
     let s = SignalSettings::from_config(cfg).filter(|_| ok)?;
+    Some(s.lookback_hours + s.knife_new_low_hours)
+}
+
+/// The hours one cycle reads: the structural channels' loaded window, or the signals'
+/// window when that is longer. One read serves both. Pure.
+pub(crate) fn price_history_hours(profile: &OperatorProfile) -> f64 {
+    (crate::structural_channels::CHANNEL_LOADED_HOURS as f64).max(signals_window_hours(profile).unwrap_or(0.0))
+}
+
+/// This cycle's stored price history: the cached rows while the UTC hour is the same,
+/// otherwise one bounded query over the window. A failed query carries the last rows read
+/// forward (`carried`; `computed_at` says how old); with none, `None`, and each reader says
+/// that the history could not be read. Never fails the cycle.
+pub(crate) async fn price_history_for_cycle(db: &PgPool, now: DateTime<Utc>, window_hours: f64) -> Option<PriceHistory> {
+    price_history_with(&PRICE_HISTORY_CACHE, db, now, window_hours).await
+}
+
+/// `price_history_for_cycle` on a given cache slot.
+pub(crate) async fn price_history_with(
+    slot: &std::sync::Mutex<Option<PriceHistory>>,
+    db: &PgPool,
+    now: DateTime<Utc>,
+    window_hours: f64,
+) -> Option<PriceHistory> {
     let this_hour = hour_start(now);
-    let window = s.lookback_hours + s.knife_new_low_hours;
-    let cached = {
-        let slot = SIGNALS_CACHE.lock().unwrap_or_else(|p| p.into_inner());
-        slot.as_ref().map(|c| (c.hour, c.lookback_hours, c.computed_at, c.closes.clone()))
-    };
-    let (closes, computed_at, carried_note) = match cached {
-        Some((h, lb, at, closes)) if signals_cache_fresh(h, lb, now, window) => (closes, at, None),
+    let cached = slot.lock().unwrap_or_else(|p| p.into_inner()).clone();
+    match cached {
+        Some(c) if signals_cache_fresh(c.hour, c.window_hours, now, window_hours) => Some(PriceHistory { carried: false, ..c }),
         stale => {
-            // The knife looks back lookback_hours from each of the last knife_new_low_hours
-            // closes, so the window is both.
-            let since = this_hour - chrono::Duration::seconds((window * 3600.0).round() as i64);
+            let since = this_hour - chrono::Duration::seconds((window_hours * 3600.0).round() as i64);
             match fetch_price_rows(db, since, this_hour).await {
-                Ok(rows) => {
-                    let closes = hourly_closes(&rows, this_hour);
-                    *SIGNALS_CACHE.lock().unwrap_or_else(|p| p.into_inner()) =
-                        Some(SignalsCache { hour: this_hour, lookback_hours: window, computed_at: now, closes: closes.clone() });
-                    (closes, now, None)
+                Ok((rows, stored_before)) => {
+                    let fresh = PriceHistory { hour: this_hour, window_hours, computed_at: now, rows, carried: false, stored_before };
+                    *slot.lock().unwrap_or_else(|p| p.into_inner()) = Some(fresh.clone());
+                    Some(fresh)
                 }
                 Err(e) => {
-                    tracing::warn!("below_bottom signals history query failed (non-fatal): {e}");
-                    match stale {
-                        Some((_, lb, at, closes)) if lb == window => (closes, at, Some("the stored history could not be read this cycle; the last hourly closes read are used")),
-                        _ => {
-                            return Some(BelowBottomSignals {
-                                status: "unavailable".to_string(),
-                                reason: Some("the stored history could not be read this cycle".to_string()),
-                                lookback_hours: multiple_text(s.lookback_hours),
-                                line: "Signals: not measured (the stored history could not be read this cycle).".to_string(),
-                                note: SIGNALS_NOTE.to_string(),
-                                ..Default::default()
-                            })
-                        }
-                    }
+                    tracing::warn!("stored price history query failed (non-fatal): {e}");
+                    stale.filter(|c| c.window_hours == window_hours).map(|c| PriceHistory { carried: true, ..c })
                 }
             }
         }
+    }
+}
+
+/// This cycle's signals from the shared hourly read: the readings of their own window
+/// (`lookback_hours` plus `knife_new_low_hours` before the hour the history was read for).
+/// A carried history says so (`computed_at` says how old); with none, the block says why.
+/// `None` while a signal setting is unset or invalid. Pure.
+pub(crate) fn signals_from_history(profile: &OperatorProfile, history: Option<&PriceHistory>) -> Option<BelowBottomSignals> {
+    let cfg = profile.below_bottom.as_ref()?;
+    let window = signals_window_hours(profile)?;
+    let s = SignalSettings::from_config(cfg)?;
+    let Some(h) = history else {
+        return Some(BelowBottomSignals {
+            status: "unavailable".to_string(),
+            reason: Some("the stored history could not be read this cycle".to_string()),
+            lookback_hours: multiple_text(s.lookback_hours),
+            line: "Signals: not measured (the stored history could not be read this cycle).".to_string(),
+            note: SIGNALS_NOTE.to_string(),
+            ..Default::default()
+        });
     };
+    // The same rows the signals' own query returned: from their window's start on.
+    let since = h.hour - chrono::Duration::seconds((window * 3600.0).round() as i64);
+    let rows: Vec<PriceRow> = h.rows.iter().filter(|r| r.at >= since).cloned().collect();
+    let closes = hourly_closes(&rows, h.hour);
     let mut sig = signals_from_closes(&closes, &s);
-    sig.computed_at = Some(computed_at.to_rfc3339());
-    if let Some(n) = carried_note {
-        sig.reason = Some(n.to_string());
+    sig.computed_at = Some(h.computed_at.to_rfc3339());
+    if h.carried {
+        sig.reason = Some("the stored history could not be read this cycle; the last hourly closes read are used".to_string());
     }
     Some(sig)
 }

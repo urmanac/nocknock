@@ -241,9 +241,6 @@
             "1167.42"
           ]
         },
-        "structural_channels": {
-          "channels": []
-        },
         "tick_bracket_hypervisor": {
           "brackets": [
             {
@@ -515,7 +512,7 @@
         }
       ]
     },
-    "state_hash": "2765887691b0d0a21e82b825c944f26c07ac5584f744b8e6fb4e480e606171a6"
+    "state_hash": "97f39c34ae94b1e9808362a2225c129295410684cb34940fac02131a80160d4d"
   },
   "aero_unclaimed_block_58077673": {
     "mcp_text": {
@@ -758,9 +755,6 @@
           "passive_baseline_series": [
             "1167.42"
           ]
-        },
-        "structural_channels": {
-          "channels": []
         },
         "tick_bracket_hypervisor": {
           "brackets": [
@@ -1033,6 +1027,6 @@
         }
       ]
     },
-    "state_hash": "e44f5fcae3482d3f5578f84908d9c0a9917228abc247b7a04687489bc59be816"
+    "state_hash": "7a3686c404eca4f4a84d9caf0689469d509ba98091b403c5847ea2fa57226259"
   }
 }
