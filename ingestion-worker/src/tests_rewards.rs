@@ -1203,8 +1203,8 @@ fn test_the_cycle_stamps_the_reward_where_it_stamps_unclaimed_aero() {
     // maintenance and the events (2.11.0, #169).
     // The bets (2.12.0, #181); below the ladder bottom (2.15.0, #198); the exit preview and
     // the bet field (2.16.0, #196).
-    // #204 moved it to 2.17.0: the reserve event's note; #193 to 2.16.1.
-    assert_eq!(SNAPSHOT_SPEC_VERSION, "2.17.0");
+    // #228 moved it to 2.18.0: the plan's NOCK target and dip rule; #204 to 2.17.0: the reserve event's note; #193 to 2.16.1.
+    assert_eq!(SNAPSHOT_SPEC_VERSION, "2.18.0");
 }
 
 // ------------------------------------------------------------------

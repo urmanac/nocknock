@@ -388,6 +388,8 @@ fn test_stable_total_counts_gas_range_usdc_but_plan_headroom_does_not() {
         pause_when_overextended: true,
         respect_cash_target: false,
         cash_reserve_usdc: Some(1000.0),
+        target_nock: None,
+        dip_rule: None,
     };
     let now = Utc.with_ymd_and_hms(2026, 11, 17, 12, 0, 0).unwrap();
     let ctx = PlanContext { cfg: Some(cfg), fills: PlanFills::default(), ledger_unavailable: false, now };

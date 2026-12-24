@@ -465,7 +465,10 @@ pub(crate) fn detection_gate(
             list_known: false,
         },
         PlanDirective::Complete => DetectionGate::Skip {
-            reason: "the plan's budget is spent, so no further buys are looked for".to_string(),
+            reason: match resolve_plan_rules(cfg).ok().and_then(|r| plan_end(cfg, &r, fills)) {
+                Some(PlanEnd::Target) => "the plan's NOCK target is reached, so no further buys are looked for".to_string(),
+                _ => "the plan's budget is spent, so no further buys are looked for".to_string(),
+            },
             list_known: true,
         },
         _ => DetectionGate::Run,

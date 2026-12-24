@@ -472,6 +472,24 @@ operator_profile:
 #                                  # takes the stable balance below it. It ends with the
 #                                  # plan; for a standing one use operator_profile's (#162).
 #                                  # The plan honours the larger of the two.
+#   target_nock: 40000             # optional, no default: the NOCK this plan is to acquire.
+#                                  # The plan is complete when its verified buys reach it or
+#                                  # the budget is spent, whichever is first. The last buy is
+#                                  # capped at what buys the rest at spot. A swap pays a little
+#                                  # more than spot, so it can land short: under $1 short (at
+#                                  # your average cost) counts as reached, more is one more
+#                                  # small buy.
+#   dip_rule:                      # optional, no defaults: larger buys on a dip.
+#     reference_price_usd: 0.012   # your own reference price
+#     steps:                       # spot at or below the reference less below_pct percent:
+#       - below_pct: 5             # the buy is budget_usdc / tranches times multiple. The
+#         multiple: 1.5            # deepest step reached applies; above every step the buy
+#       - below_pct: 10            # is the nominal amount. A deeper step may not have a
+#         multiple: 2              # smaller multiple, and every multiple is 1 or more.
+#                                  # budget_usdc stays the hard cap (larger buys mean fewer of
+#                                  # them) and every limit above still applies after the rule.
+#                                  # An empty or half-filled target_nock or dip_rule is
+#                                  # reported as a configuration error and nothing is advised.
 
 # ============================================================
 # Fill detection for the accumulation plan (v0.6.0, issue #118)

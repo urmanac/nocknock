@@ -1,0 +1,355 @@
+{
+  "complete_at_budget": {
+    "advice": null,
+    "mcp_lines": "• NOCK target: 35000 of 38566 NOCK acquired (90.7%), 3566 to go\n• Ended: The budget is spent before the NOCK target was reached: 35000 of 38566 NOCK acquired.\n• Dip rule, from your $0.01004 reference: 1.5 times nominal ($75.00) at or below $0.009538 (5% under); 2 times nominal ($100.00) at or below $0.009036 (10% under)\n",
+    "plan": {
+      "acquired_nock": "35000.0000",
+      "avg_price_usd": "0.011429",
+      "binding_constraint": null,
+      "budget_usdc": "400.00",
+      "cash_reserve_usdc": null,
+      "completed_by": "budget",
+      "dip_rule": {
+        "asks_usdc": "50.00",
+        "multiple": "1",
+        "reached_below_pct": null,
+        "reference_price_usd": "0.01004",
+        "spot_price_usd": "0.0125",
+        "steps": [
+          {
+            "asks_usdc": "75.00",
+            "below_pct": "5",
+            "multiple": "1.5",
+            "price_usd": "0.009538"
+          },
+          {
+            "asks_usdc": "100.00",
+            "below_pct": "10",
+            "multiple": "2",
+            "price_usd": "0.009036"
+          }
+        ]
+      },
+      "fill_detection": null,
+      "fills": 8,
+      "last_fill_at": "2026-12-24T12:00:00+00:00",
+      "lump_sum_nock": "39840.6375",
+      "next_due_at": null,
+      "nominal_tranche_usdc": "50.00",
+      "plan_id": "december",
+      "remaining_usdc": "0.00",
+      "route_quotes": null,
+      "spent_usdc": "400.00",
+      "status": "complete",
+      "target_nock": "38566",
+      "target_progress_pct": "90.7",
+      "target_remaining_nock": "3566.0000",
+      "tranche_index": 8,
+      "tranche_usdc": "0.00",
+      "tranches_total": 8,
+      "venue": null
+    }
+  },
+  "complete_at_target": {
+    "advice": null,
+    "mcp_lines": "• NOCK target: 38500 of 38566 NOCK acquired (99.8%), 66 to go\n• Ended: The NOCK target is reached: 38500 of 38566 NOCK acquired. What is left is worth less than $1 at the plan's average cost, so it counts as reached.\n• Dip rule, from your $0.01004 reference: 1.5 times nominal ($75.00) at or below $0.009538 (5% under); 2 times nominal ($100.00) at or below $0.009036 (10% under)\n",
+    "plan": {
+      "acquired_nock": "38500.0000",
+      "avg_price_usd": "0.009052",
+      "binding_constraint": null,
+      "budget_usdc": "400.00",
+      "cash_reserve_usdc": null,
+      "completed_by": "target",
+      "dip_rule": {
+        "asks_usdc": "100.00",
+        "multiple": "2",
+        "reached_below_pct": "10",
+        "reference_price_usd": "0.01004",
+        "spot_price_usd": "0.0089",
+        "steps": [
+          {
+            "asks_usdc": "75.00",
+            "below_pct": "5",
+            "multiple": "1.5",
+            "price_usd": "0.009538"
+          },
+          {
+            "asks_usdc": "100.00",
+            "below_pct": "10",
+            "multiple": "2",
+            "price_usd": "0.009036"
+          }
+        ]
+      },
+      "fill_detection": null,
+      "fills": 6,
+      "last_fill_at": "2026-12-24T12:00:00+00:00",
+      "lump_sum_nock": "39840.6375",
+      "next_due_at": null,
+      "nominal_tranche_usdc": "50.00",
+      "plan_id": "december",
+      "remaining_usdc": "51.50",
+      "route_quotes": null,
+      "spent_usdc": "348.50",
+      "status": "complete",
+      "target_nock": "38566",
+      "target_progress_pct": "99.8",
+      "target_remaining_nock": "66.0000",
+      "tranche_index": 6,
+      "tranche_usdc": "0.00",
+      "tranches_total": 8,
+      "venue": null
+    }
+  },
+  "due_on_a_dip": {
+    "advice": "Buy $75.00 of NOCK (spot $0.00940). Larger than the nominal buy: spot $0.0094 is at or below $0.009538, 5% under your $0.01004 reference, so your dip rule asks for 1.5 times the nominal $50.00: $75.00. Plan \"december\": $150.00 of $400.00 deployed over 3 verified buy(s), average cost $0.010040. NOCK target: 14940 of 38566 NOCK acquired (38.7%), 23626 to go. After buying, record the transaction hash so the plan advances.",
+    "mcp_lines": "• NOCK target: 14940 of 38566 NOCK acquired (38.7%), 23626 to go\n• Dip rule, from your $0.01004 reference: 1.5 times nominal ($75.00) at or below $0.009538 (5% under); 2 times nominal ($100.00) at or below $0.009036 (10% under)\n• Dip rule now: spot $0.0094 is at or below $0.009538, 5% under your $0.01004 reference, so your dip rule asks for 1.5 times the nominal $50.00: $75.00\n",
+    "plan": {
+      "acquired_nock": "14940.0000",
+      "avg_price_usd": "0.010040",
+      "binding_constraint": null,
+      "budget_usdc": "400.00",
+      "cash_reserve_usdc": null,
+      "dip_rule": {
+        "asks_usdc": "75.00",
+        "multiple": "1.5",
+        "reached_below_pct": "5",
+        "reference_price_usd": "0.01004",
+        "spot_price_usd": "0.0094",
+        "steps": [
+          {
+            "asks_usdc": "75.00",
+            "below_pct": "5",
+            "multiple": "1.5",
+            "price_usd": "0.009538"
+          },
+          {
+            "asks_usdc": "100.00",
+            "below_pct": "10",
+            "multiple": "2",
+            "price_usd": "0.009036"
+          }
+        ]
+      },
+      "fill_detection": null,
+      "fills": 3,
+      "last_fill_at": "2026-12-24T12:00:00+00:00",
+      "lump_sum_nock": "39840.6375",
+      "next_due_at": null,
+      "nominal_tranche_usdc": "50.00",
+      "plan_id": "december",
+      "remaining_usdc": "250.00",
+      "route_quotes": null,
+      "spent_usdc": "150.00",
+      "status": "tranche_due",
+      "target_nock": "38566",
+      "target_progress_pct": "38.7",
+      "target_remaining_nock": "23626.0000",
+      "tranche_index": 4,
+      "tranche_usdc": "75.00",
+      "tranches_total": 8,
+      "venue": null
+    }
+  },
+  "due_on_a_dip_shrunk": {
+    "advice": "Buy $60.00 of NOCK (spot $0.00890). Larger than the nominal buy: spot $0.0089 is at or below $0.009036, 10% under your $0.01004 reference, so your dip rule asks for 2 times the nominal $50.00: $100.00. Sized below that $100.00: stable balance $5000.00 (wallet $5000.00 + NOCK LP $0.00) less the standing $4940.00 protected cash reserve. Plan \"december\": $150.00 of $400.00 deployed over 3 verified buy(s), average cost $0.010040. NOCK target: 14940 of 38566 NOCK acquired (38.7%), 23626 to go. After buying, record the transaction hash so the plan advances.",
+    "mcp_lines": "• NOCK target: 14940 of 38566 NOCK acquired (38.7%), 23626 to go\n• Dip rule, from your $0.01004 reference: 1.5 times nominal ($75.00) at or below $0.009538 (5% under); 2 times nominal ($100.00) at or below $0.009036 (10% under)\n• Dip rule now: spot $0.0089 is at or below $0.009036, 10% under your $0.01004 reference, so your dip rule asks for 2 times the nominal $50.00: $100.00\n",
+    "plan": {
+      "acquired_nock": "14940.0000",
+      "avg_price_usd": "0.010040",
+      "binding_constraint": "stable balance $5000.00 (wallet $5000.00 + NOCK LP $0.00) less the standing $4940.00 protected cash reserve",
+      "budget_usdc": "400.00",
+      "cash_reserve_usdc": null,
+      "dip_rule": {
+        "asks_usdc": "100.00",
+        "multiple": "2",
+        "reached_below_pct": "10",
+        "reference_price_usd": "0.01004",
+        "spot_price_usd": "0.0089",
+        "steps": [
+          {
+            "asks_usdc": "75.00",
+            "below_pct": "5",
+            "multiple": "1.5",
+            "price_usd": "0.009538"
+          },
+          {
+            "asks_usdc": "100.00",
+            "below_pct": "10",
+            "multiple": "2",
+            "price_usd": "0.009036"
+          }
+        ]
+      },
+      "fill_detection": null,
+      "fills": 3,
+      "last_fill_at": "2026-12-24T12:00:00+00:00",
+      "lump_sum_nock": "39840.6375",
+      "next_due_at": null,
+      "nominal_tranche_usdc": "50.00",
+      "plan_id": "december",
+      "remaining_usdc": "250.00",
+      "route_quotes": null,
+      "spent_usdc": "150.00",
+      "status": "tranche_due",
+      "target_nock": "38566",
+      "target_progress_pct": "38.7",
+      "target_remaining_nock": "23626.0000",
+      "tranche_index": 4,
+      "tranche_usdc": "60.00",
+      "tranches_total": 8,
+      "venue": null
+    }
+  },
+  "last_buy": {
+    "advice": "Buy $35.80 of NOCK (spot $0.01004). Sized below the nominal $50.00 tranche: only 3566 NOCK are left of the plan's 38566 NOCK target, about $35.80 at spot. Plan \"december\": $350.00 of $400.00 deployed over 7 verified buy(s), average cost $0.010000. NOCK target: 35000 of 38566 NOCK acquired (90.7%), 3566 to go. After buying, record the transaction hash so the plan advances.",
+    "mcp_lines": "• NOCK target: 35000 of 38566 NOCK acquired (90.7%), 3566 to go\n• Dip rule, from your $0.01004 reference: 1.5 times nominal ($75.00) at or below $0.009538 (5% under); 2 times nominal ($100.00) at or below $0.009036 (10% under)\n• Dip rule now: spot $0.01004 is above every step, so a buy is the nominal $50.00\n",
+    "plan": {
+      "acquired_nock": "35000.0000",
+      "avg_price_usd": "0.010000",
+      "binding_constraint": "only 3566 NOCK are left of the plan's 38566 NOCK target, about $35.80 at spot",
+      "budget_usdc": "400.00",
+      "cash_reserve_usdc": null,
+      "dip_rule": {
+        "asks_usdc": "50.00",
+        "multiple": "1",
+        "reached_below_pct": null,
+        "reference_price_usd": "0.01004",
+        "spot_price_usd": "0.01004",
+        "steps": [
+          {
+            "asks_usdc": "75.00",
+            "below_pct": "5",
+            "multiple": "1.5",
+            "price_usd": "0.009538"
+          },
+          {
+            "asks_usdc": "100.00",
+            "below_pct": "10",
+            "multiple": "2",
+            "price_usd": "0.009036"
+          }
+        ]
+      },
+      "fill_detection": null,
+      "fills": 7,
+      "last_fill_at": "2026-12-24T12:00:00+00:00",
+      "lump_sum_nock": "39840.6375",
+      "next_due_at": null,
+      "nominal_tranche_usdc": "50.00",
+      "plan_id": "december",
+      "remaining_usdc": "50.00",
+      "route_quotes": null,
+      "spent_usdc": "350.00",
+      "status": "tranche_due",
+      "target_nock": "38566",
+      "target_progress_pct": "90.7",
+      "target_remaining_nock": "3566.0000",
+      "tranche_index": 8,
+      "tranche_usdc": "35.80",
+      "tranches_total": 8,
+      "venue": null
+    }
+  },
+  "ledger_unread": {
+    "advice": "Plan \"december\": progress is unknown because the accumulation ledger could not be read this cycle. Nothing is paced until the ledger can be read again.",
+    "mcp_lines": "• NOCK target: 38566 NOCK; how much is acquired is unknown this cycle\n• Dip rule, from your $0.01004 reference: 1.5 times nominal ($75.00) at or below $0.009538 (5% under); 2 times nominal ($100.00) at or below $0.009036 (10% under)\n• Dip rule now: spot $0.0094 is at or below $0.009538, 5% under your $0.01004 reference, so your dip rule asks for 1.5 times the nominal $50.00: $75.00\n",
+    "plan": {
+      "acquired_nock": "unknown",
+      "avg_price_usd": null,
+      "binding_constraint": "the accumulation ledger could not be read this cycle, so plan progress is unknown",
+      "budget_usdc": "400.00",
+      "cash_reserve_usdc": null,
+      "dip_rule": {
+        "asks_usdc": "75.00",
+        "multiple": "1.5",
+        "reached_below_pct": "5",
+        "reference_price_usd": "0.01004",
+        "spot_price_usd": "0.0094",
+        "steps": [
+          {
+            "asks_usdc": "75.00",
+            "below_pct": "5",
+            "multiple": "1.5",
+            "price_usd": "0.009538"
+          },
+          {
+            "asks_usdc": "100.00",
+            "below_pct": "10",
+            "multiple": "2",
+            "price_usd": "0.009036"
+          }
+        ]
+      },
+      "fill_detection": null,
+      "fills": 0,
+      "last_fill_at": null,
+      "lump_sum_nock": null,
+      "next_due_at": null,
+      "nominal_tranche_usdc": "50.00",
+      "plan_id": "december",
+      "progress_unknown": true,
+      "remaining_usdc": "unknown",
+      "route_quotes": null,
+      "spent_usdc": "unknown",
+      "status": "blocked",
+      "target_nock": "38566",
+      "target_progress_pct": "unknown",
+      "target_remaining_nock": "unknown",
+      "tranche_index": 1,
+      "tranche_usdc": "0.00",
+      "tranches_total": 8,
+      "venue": null
+    }
+  },
+  "waiting": {
+    "advice": "Nothing to buy yet: the next $50.00 tranche (more on a dip, by your dip rule) is due at 2026-12-25T12:00:00+00:00. Plan \"december\": $150.00 of $400.00 deployed over 3 verified buy(s), average cost $0.010040. NOCK target: 14940 of 38566 NOCK acquired (38.7%), 23626 to go.",
+    "mcp_lines": "• NOCK target: 14940 of 38566 NOCK acquired (38.7%), 23626 to go\n• Dip rule, from your $0.01004 reference: 1.5 times nominal ($75.00) at or below $0.009538 (5% under); 2 times nominal ($100.00) at or below $0.009036 (10% under)\n• Dip rule now: spot $0.0105 is above every step, so a buy is the nominal $50.00\n",
+    "plan": {
+      "acquired_nock": "14940.0000",
+      "avg_price_usd": "0.010040",
+      "binding_constraint": null,
+      "budget_usdc": "400.00",
+      "cash_reserve_usdc": null,
+      "dip_rule": {
+        "asks_usdc": "50.00",
+        "multiple": "1",
+        "reached_below_pct": null,
+        "reference_price_usd": "0.01004",
+        "spot_price_usd": "0.0105",
+        "steps": [
+          {
+            "asks_usdc": "75.00",
+            "below_pct": "5",
+            "multiple": "1.5",
+            "price_usd": "0.009538"
+          },
+          {
+            "asks_usdc": "100.00",
+            "below_pct": "10",
+            "multiple": "2",
+            "price_usd": "0.009036"
+          }
+        ]
+      },
+      "fill_detection": null,
+      "fills": 3,
+      "last_fill_at": "2026-12-24T12:00:00+00:00",
+      "lump_sum_nock": "39840.6375",
+      "next_due_at": "2026-12-25T12:00:00+00:00",
+      "nominal_tranche_usdc": "50.00",
+      "plan_id": "december",
+      "remaining_usdc": "250.00",
+      "route_quotes": null,
+      "spent_usdc": "150.00",
+      "status": "waiting",
+      "target_nock": "38566",
+      "target_progress_pct": "38.7",
+      "target_remaining_nock": "23626.0000",
+      "tranche_index": 4,
+      "tranche_usdc": "0.00",
+      "tranches_total": 8,
+      "venue": null
+    }
+  }
+}

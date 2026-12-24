@@ -44,6 +44,8 @@ fn plan(cash_reserve: Option<f64>) -> AccumulationPlanConfig {
         pause_when_overextended: true,
         respect_cash_target: false,
         cash_reserve_usdc: cash_reserve,
+        target_nock: None,
+        dip_rule: None,
     }
 }
 

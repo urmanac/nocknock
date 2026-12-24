@@ -12,6 +12,9 @@ use fill_text::fill_detection_lines;
 #[path = "../quote_text.rs"]
 mod quote_text;
 use quote_text::route_quote_lines;
+// Shared the same way (src/plan_rules_text.rs): the NOCK target and the dip rule (#228).
+#[path = "../plan_rules_text.rs"]
+mod plan_rules_text;
 // Shared the same way (src/reserve_text.rs): the standing protected cash reserve (#162).
 #[path = "../reserve_text.rs"]
 mod reserve_text;
@@ -428,9 +431,11 @@ fn format_accumulation_plan(data: &Value) -> String {
                     "🪜 Accumulation Plan \"{}\"\n====================\n\
                      • Status: {}\n\
                      • Progress: unknown of ${} (the ledger was not read this cycle)\n\
+                     {rules}\
                      • Constraint: {}\n\
                      {detection}{lp_line}{closed}",
                     s("plan_id"), s("status"), s("budget_usdc"), s("binding_constraint"),
+                    rules = plan_rules_text::plan_rule_lines(plan),
                     detection = fill_detection_lines(plan),
                 );
             }
@@ -441,15 +446,24 @@ fn format_accumulation_plan(data: &Value) -> String {
                     "{} of {} — ${} due now (nominal ${})",
                     n("tranche_index"), n("tranches_total"), s("tranche_usdc"), s("nominal_tranche_usdc")
                 ),
-                _ => format!("{} of {} — ${} when due", n("tranche_index"), n("tranches_total"), s("nominal_tranche_usdc")),
+                _ => format!(
+                    "{} of {} — ${} when due{}",
+                    n("tranche_index"), n("tranches_total"), s("nominal_tranche_usdc"), plan_rules_text::when_due_note(plan)
+                ),
             };
+            // The NOCK target and the dip rule (issue #228), with what a guardrail took off;
+            // empty without the settings.
+            let mut rules = plan_rules_text::plan_rule_lines(plan);
+            if let (false, Some(c)) = (rules.is_empty(), plan.get("binding_constraint").and_then(|v| v.as_str())) {
+                rules.push_str(&format!("• Constraint: {c}\n"));
+            }
             format!(
                 "🪜 Accumulation Plan \"{}\"\n====================\n\
                  • Status: {}\n\
                  • Next tranche: {}\n\
                  • Next due at: {}\n\
                  • Progress: ${} of ${} spent; average ${}\n\
-                 {detection}{quotes}{lp_line}{closed}",
+                 {rules}{detection}{quotes}{lp_line}{closed}",
                 s("plan_id"), s("status"), next,
                 s("next_due_at"), s("spent_usdc"), s("budget_usdc"), s("avg_price_usd"),
                 detection = fill_detection_lines(plan),
@@ -823,6 +837,11 @@ mod tests {
 #[cfg(test)]
 #[path = "../mcp_bin_tests_fills.rs"]
 mod tests_fills;
+
+// The plan's NOCK target and dip rule (issue #228).
+#[cfg(test)]
+#[path = "../mcp_bin_tests_plan_rules.rs"]
+mod tests_plan_rules;
 
 // Route-quote text for the snapshot-API fallback (issue #115).
 #[cfg(test)]
