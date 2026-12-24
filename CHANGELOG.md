@@ -9,6 +9,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **The accumulation plan can have a NOCK target, and buy more on a dip (#228, worker, MCP
+  and dashboard; snapshot spec 2.18.0).** Two optional settings on `accumulation_plan`,
+  with no default for any number:
+  - `target_nock`: the plan is complete once its verified buys acquired it, or when the
+    budget is spent, whichever is first, and the notification, `get_accumulation_plan` and
+    the plan panel say which one ended it. The last buy is capped at the USDC that buys
+    what is left at spot. A swap pays its fee and price impact over spot, so the last buy
+    can land slightly short; it is not padded. Under $1 short, at the plan's average cost,
+    counts as reached (`PLAN_TARGET_DUST_USDC`); more is one more small buy. That reads
+    the ledger only, so a price can neither end a plan nor reopen one.
+  - `dip_rule` {`reference_price_usd`, `steps[]` {`below_pct`, `multiple`}}: with spot at
+    or below the reference less `below_pct` percent, the buy is the nominal amount times
+    `multiple`, and the deepest step reached applies. Above every step it is the nominal
+    amount. The advice says which step, the reference and the price; the panel lists the
+    price each step starts at.
+  - `budget_usdc` stays the hard cap, and every reserve, target, ceiling and pause applies
+    after the rule. A shrunk buy names its limit against what the rule asked for. With no
+    readable price a buy is never enlarged, and with a target none is advised.
+  - An empty, half-filled or impossible setting makes the plan `invalid` with every problem
+    named; nothing is completed with a default.
+  - Route quotes ask for the enlarged amount. A step crossed back and forth changes the
+    amount shown and pushes nothing: the push compares directive titles, which carry no
+    amount.
+  - With a target the panel compares the average cost on the dollars spent so far, not on a
+    whole budget the plan may not need.
+
+  New fields on the snapshot's `accumulation_plan`: `target_nock`, `target_remaining_nock`,
+  `target_progress_pct`, `completed_by` and `dip_rule`, each absent without its setting. A
+  plan with neither setting is published and worded exactly as before.
+
 - **Range records from receipts, the pure part (#188).** `records.rs` and `records_range.rs`
   read what a withdrawn Uniswap v4 USDC/NOCK range spent and bought from the wallet's own
   receipts, with fees and principal only. The first four rungs turned 664.327728 USDC into
