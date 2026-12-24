@@ -122,6 +122,9 @@ class Checker:
 
         These rows are not on the list of other rows that changed, so it has to be said here."""
         tag = "Liquidity in" if item["shape"].startswith("deposit") else "Liquidity out"
+        # Koinly gives merged rows the addresses of the transaction itself. Its other rows had
+        # them before, the network fee's for one; an address none of them had is still reported.
+        whole = [self.old.rows[i] for i in self.old.by_hash.get(tx_key(item["tx_hash"]), [])]
         for r in rows:
             name = r["Sent Currency"] or r["Received Currency"]
             for c in FIXED:
@@ -129,7 +132,7 @@ class Checker:
                     continue
                 # A merged row can take each cell from any of its rows, and can leave one blank.
                 may = {"Tag": {tag}, "Type": {o["Type"] for o in old} | {"exchange"}}.get(
-                    c, {o[c] for o in old} - {""})
+                    c, {o[c] for o in (whole if c in ("TxSrc", "TxDest") else old)} - {""})
                 if r[c] and r[c] not in may:
                     differs.append(finding("%s of the %s row" % (c, name),
                                            " or ".join(["blank", *sorted(may)]), r[c]))
