@@ -405,18 +405,21 @@ pub(crate) fn lp_positions_summary(raw: &RawOnChainData) -> (String, bool) {
             detail.join(", ")
         )
     };
-    // Bets (#181): their own closing clause, measured only. Out of range is cashed out.
+    // Bets (#181): their own closing clause, measured only. Out of range is cashed out;
+    // one with no liquidity is empty, neither in range nor cashed out (#216).
     let bets: Vec<&RawPosition> = raw.positions.iter().filter(|p| is_bet(raw, p)).collect();
     let bet_clause = if bets.is_empty() {
         String::new()
     } else {
         let open = bets.iter().filter(|p| p.in_range && p.liquidity > 0).count();
+        let empty = bets.iter().filter(|p| p.liquidity == 0).count();
         format!(
-            " +{} WETH/NOCK bet{}, measured only ({} in range, {} cashed out).",
+            " +{} WETH/NOCK bet{}, measured only ({} in range, {} cashed out{}).",
             bets.len(),
             if bets.len() == 1 { "" } else { "s" },
             open,
-            bets.len() - open
+            bets.len() - open - empty,
+            if empty > 0 { format!(", {empty} empty") } else { String::new() }
         )
     };
     let ladder_clause = format!("{ladder_clause}{bet_clause}");

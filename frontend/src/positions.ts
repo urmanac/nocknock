@@ -36,7 +36,7 @@ export function positionLabel(p: any): string {
  * "concentrated Uniswap position", counting a dead pool as in range.
  */
 export function positionsSummary(
-  allPositions: Array<{ in_range: boolean; full_range?: boolean; pool_active?: boolean | null; role?: string | null; position_id?: string; liquidity_amount?: string }>,
+  allPositions: Array<{ in_range: boolean; full_range?: boolean; pool_active?: boolean | null; role?: string | null; position_id?: string; liquidity_amount?: string; amount0?: string; amount1?: string }>,
   ladders: LadderReading[] = [],
 ): string {
   // Tracked ladders (#167) are measured by what they hold, never "out of range"; bets
@@ -46,15 +46,20 @@ export function positionsSummary(
   const n = positions.length;
   if (n === 0) return ladderClause ? `No NOCK LP positions tracked.${ladderClause}` : 'No LP positions tracked.';
   const full = positions.filter((p) => p.full_range).length;
-  const stale = positions.filter((p) => !p.full_range && p.pool_active === false).length;
   const ranged = positions.filter((p) => !p.full_range);
-  const inRange = ranged.filter((p) => p.in_range && p.pool_active !== false).length;
-  const out = ranged.length - inRange - stale;
+  // A ranged position holding no liquidity is empty: neither in nor out of range, the
+  // worker's own rule (#216).
+  const held = ranged.filter((p) => !isEmptyRangedPosition(p));
+  const empty = ranged.length - held.length;
+  const stale = held.filter((p) => p.pool_active === false).length;
+  const inRange = held.filter((p) => p.in_range && p.pool_active !== false).length;
+  const out = held.length - inRange - stale;
   const parts: string[] = [];
   if (ranged.length > 0) {
     const detail = [`${inRange} in range`];
     if (out > 0) detail.push(`${out} out of range`);
     if (stale > 0) detail.push(`${stale} on a stale pool`);
+    if (empty > 0) detail.push(`${empty} empty`);
     parts.push(`${ranged.length} ranged (${detail.join(', ')})`);
   }
   if (full > 0) parts.push(`${full} full range`);
@@ -108,7 +113,7 @@ export function positionRangeText(p: any): string {
  * the market: show STALE POOL instead of a reassuring green pill.
  */
 export function rangeStatus(
-  p: { in_range: boolean; pool_active?: boolean | null; full_range?: boolean; role?: string | null },
+  p: { in_range: boolean; pool_active?: boolean | null; full_range?: boolean; role?: string | null; liquidity_amount?: string; amount0?: string; amount1?: string },
   ladder?: LadderReading,
 ): {
   label: string;
@@ -117,10 +122,26 @@ export function rangeStatus(
   // A ladder (#167) is badged by what it holds: above its range is normal, never "OUT OF RANGE".
   if (isLadder(p)) return ladderStatus(ladder);
   if (p.pool_active === false) return { label: '● STALE POOL', tone: 'stale' };
+  // An empty bet (#216) holds nothing, whatever its ticks say.
+  if (isBet(p) && isEmptyRangedPosition(p)) return { label: '● BET EMPTY', tone: 'neutral' };
   // A bet (#181) out of range counts as cashed out: a fact, not a warning.
   if (isBet(p)) return p.in_range ? { label: '● BET IN RANGE', tone: 'good' } : { label: '● BET CASHED OUT', tone: 'neutral' };
   if (p.full_range) return { label: '● FULL RANGE', tone: 'good' };
   return p.in_range ? { label: '● IN RANGE', tone: 'good' } : { label: '● OUT OF RANGE', tone: 'warn' };
+}
+
+/**
+ * What the price-source range line says after the range. `inRange` is the bracket's flag,
+ * which compares ticks only: a position with no liquidity is neither in nor out of range (#216).
+ */
+export function priceSourceRangeStatus(
+  src: Parameters<typeof isEmptyRangedPosition>[0] | null | undefined,
+  inRange: boolean,
+): { label: string; color: string } {
+  if (src && isEmptyRangedPosition(src)) {
+    return { label: `EMPTY, the price is ${inRange ? 'between' : 'outside'} its ticks`, color: '#8b949e' };
+  }
+  return inRange ? { label: 'IN RANGE', color: '#10b981' } : { label: 'OUT OF RANGE', color: '#f59e0b' };
 }
 
 /**
