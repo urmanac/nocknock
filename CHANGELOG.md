@@ -56,6 +56,62 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   keys, in `specs/core/snapshot.yaml`. The #193 fixes below moved the spec to 2.16.1, which
   was not released: both ship as 2.17.0.
 
+- **The structural channels are drawn on NOCK's hourly closes, and a break rule ends a
+  channel and starts the next (#200; operator decision, 2026-12-15; snapshot spec
+  2.17.0).** The channel was a moving average of the stored total portfolio value, one
+  point per stored row, and nothing was compared with a band. Now:
+  - **The series** is NOCK's USD price on hourly closes: the last stored reading of each
+    completed UTC hour, read from the stored snapshots at most once an hour and carried
+    forward. It is the same read the below-bottom signals use; one query an hour serves
+    both. An hour with no stored reading has no close. `structural_channels.closes[]`
+    publishes the closes, each stamped with the end of its hour.
+  - **A channel** is the mean of its last 20 closes (of its closes since it started, when
+    it holds fewer) with bands at 1 and 2 standard deviations of the same closes. No
+    regression is fitted; the schema keeps the name `RegressionChannel`.
+  - **The break rule** is `operator_profile.structural_channels` {`band_sigma`,
+    `closes_outside`}. Neither has a default. Until both are set the rule is off: one
+    channel, no close compared with a band, `break_point` null, and
+    `break_rule: {state: "off", reason, band_sigma, closes_outside}` says that no break
+    is measured (`invalid` names a value out of range: `band_sigma` a number above 0,
+    `closes_outside` a whole number of 1 or more). On, a close is outside when it is
+    further than `band_sigma` deviations from the mean of the 20 closes ending at it.
+    `closes_outside` closes in a row outside, on the same side and each one hour after
+    the one before, end the channel at the first of them: `break_point` and `end_time`
+    are that close's time, `is_active` is false, `break_side` is above or below, and its
+    lines stop there. It stays in `channels[]`, and a new channel starts at that same
+    close from its own closes. A channel is not tested until it holds 20 closes
+    (`tested_from`). An hour with no stored reading ends a run; two closes outside on
+    opposite sides are not a run.
+  - **The windows are stated and the result is stable.** 336 hours of closes are loaded
+    and the last 168 are published (`window`). Whether a run starts at a close depends
+    only on that close, the 19 before it and the run after it, and a break is the first
+    such close at least 19 closes after the break before it. So after 19 closes in a row
+    that start no run, the next break is the same however the earlier closes are
+    counted. `window.settled` is true when such a stretch ends at or before the first
+    published close, or when no close left the loaded window in this hour: a published
+    break then does not move or vanish because the window slid an hour.
+  - **It is drawn and published only.** No event, no push, never the directive, no
+    amount. The whole block is left out of the state hash, because it moves every hour
+    while the wallet does not: by itself it stores no row. A stored row keeps the rule,
+    the window and each channel's times without the line points and the closes;
+    `GET /v1/snapshot/historical` carries neither.
+  - With fewer than 20 closes there is no channel (`status: insufficient`). When the
+    stored history cannot be read and no earlier read can be carried forward, the block
+    says so (`status: unavailable`) and publishes no channel and no close.
+  On the stored prices of 2026-12-02 to 2026-12-23 (1973 rows, 510 hourly closes) the
+  rule at 2 and 2 ends 14 channels, five of them in the last seven days. Many follow a
+  price that sat still for hours and then stepped: a flat window has a narrow band. That
+  is the rule as decided; nothing here says a break predicts anything. Because the block
+  left the state hash, every state hash changes once: the first cycle after an upgrade
+  stores one row. The golden snapshots lose `structural_channels` from the hashed state
+  and get new hashes, nothing else. A client that sends `If-None-Match` gets the new
+  hour's channels with the next change of the wallet's state, as with the other blocks
+  left out of the hash. Tests: 994 worker (939 + 55 MCP), 29 of them in
+  `tests_structural_channels.rs` on the stored prices
+  (`testdata/structural_channels/price_rows_2026-12-02_2026-12-23.json`), which slide the
+  window hour by hour over all 528 hours; golden
+  `testdata/structural_channels/golden_channels.json`. The dashboard is a separate change.
+
 ### Fixed
 
 - **Bets are labelled as bets, and the rows that hold nothing go in one tap (#202).**
@@ -99,28 +155,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   goes. With a recovery under the width, a low not deep enough yet is one sentence in the
   rung's own text: on that rung, "a pull can be stated only after a low at or under
   $0.01045, about 55% of its USDC converted". No gate, amount, directive or push changes.
-- **The structural channel no longer reports a breakout that nothing measures (#200,
-  worker and spec; snapshot spec 2.17.0).** `structural_channels.channels[0].break_point`
-  was the time of the last centre-line point, every cycle, and the spec called it the
-  time the price broke out; `is_active` was true beside it, whatever the latest value did.
-  No value is compared with a band, and there is never a second channel. Now `break_point`
-  is always null, and the spec says what is published: one channel or none, a 20-row
-  moving average of total portfolio value with 1 sigma and 2 sigma bands, no regression
-  fitted, and `is_active` (true), `end_time` (null) and `break_point` (null) as constants.
-  The words "old trends ghosted on break" and "freezing this channel" are gone. Nothing is
-  removed: the three fields stay and the schema is still named `RegressionChannel`, for
-  the consumers that key on them. A snapshot stored before this keeps the old time in
+- **`break_point` no longer names a break every cycle (#200, worker and spec; snapshot
+  spec 2.17.0).** `structural_channels.channels[0].break_point` was the time of the last
+  centre-line point, every cycle, and the spec called it the time the price broke out;
+  `is_active` was true beside it, and no value was compared with a band. Now a
+  `break_point` is the first close of a run that ended a channel under the operator's
+  rule, or null; with the rule off it is always null and `break_rule.state` says that
+  nothing was measured. The entry under Added says what is built. The words "old trends
+  ghosted on break" and "freezing this channel" are gone from the spec, which now
+  describes what is published. A snapshot stored before this keeps the old time in
   `break_point`, and that includes snapshots marked 2.17.0: builds of `main` have
   published that version with the old time since 2026-12-15, so `meta.version` does not
-  tell the two apart and a `break_point` that is not null does. The dashboard read none
-  of the three fields, so the chart does not change; `break_point` is left out of the
-  state hash, so the hash does not move, and the golden snapshots are byte for byte the
-  same. This does not build breakout detection, and it is not what was decided on #200:
-  the decision recorded there on 2026-12-15 is to build the detection (NOCK's USD price
-  on hourly closes, two consecutive closes outside the 2 sigma band ending the channel,
-  `operator_profile.structural_channels` with no defaults). None of that is built, and
-  #200 stays open for it. The recorded rule has `break_point` null until its settings
-  are set, so this is the state the detection would start from.
+  tell the two apart; `series`, `break_rule` and `window`, absent from the old ones, do.
 
 Issue #193: four dashboard defects found on 2026-12-06. Each is reproduced on the snapshot
 the deployed worker stored that day at 11:50 UTC
@@ -180,8 +226,8 @@ source-order check that looked for the plan panel inside the cockpit's own funct
 
 Split out of #193 as its own issue (#200): the channel's `is_active` was always true and
 its `break_point` was always the last point's time, while the spec described a breakout
-that freezes the channel. The #200 entry above says what this release does about it:
-`break_point` is null and the spec's claim is gone; the breakout detection is not built.
+that freezes the channel. The #200 entries above say what this release does about it:
+the break is now measured, on NOCK's hourly closes, under a rule the operator sets.
 
 Seen and not changed: the worker's record endpoint still accepts a hash on a complete plan
 (the fallback is documented; only the page stopped asking), and the "LP Positions / Range
