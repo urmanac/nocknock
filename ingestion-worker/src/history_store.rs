@@ -11,6 +11,29 @@ pub(crate) type ChainPlace = (i64, i32);
 /// A row and, when asked for, its receipt and transaction as the node answered them.
 pub(crate) type PagedRow = (TxRow, Option<(Value, Value)>);
 
+/// The database refused the data of one row, as opposed to being out of reach. The read
+/// names that transaction and goes on: one row must not hold up all the others for ever.
+#[derive(Debug)]
+pub(crate) struct RowRefused(String);
+
+impl std::fmt::Display for RowRefused {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "the database refused its row ({})", self.0)
+    }
+}
+
+impl std::error::Error for RowRefused {}
+
+/// SQLSTATE classes that speak of the data and not of the server: 22 data exception, 23
+/// integrity constraint, 54 program limit.
+fn row_error(e: sqlx::Error) -> anyhow::Error {
+    let state = e.as_database_error().and_then(|d| d.code()).map(|c| c.to_string());
+    match state.filter(|c| ["22", "23", "54"].iter().any(|class| c.starts_with(class))) {
+        Some(code) => RowRefused(format!("SQLSTATE {code}")).into(),
+        None => e.into(),
+    }
+}
+
 /// Which rows a page of GET /v1/history/transactions holds.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct PageQuery {
@@ -29,6 +52,8 @@ pub(crate) struct MemHistory {
     pub(crate) years: Vec<YearRow>,
     pub(crate) scan: Option<ScanRow>,
     pub(crate) known: Vec<String>,
+    /// Hashes whose row is refused, as PostgreSQL refuses data it cannot hold.
+    pub(crate) refused: std::collections::HashSet<String>,
     /// When set, every call fails: an unreadable database.
     pub(crate) unreadable: bool,
 }
@@ -184,12 +209,16 @@ impl HistoryStore {
                 .bind(receipt)
                 .bind(tx)
                 .execute(db)
-                .await?;
+                .await
+                .map_err(row_error)?;
                 Ok(())
             }
             #[cfg(test)]
             HistoryStore::Mem(m) => {
                 let mut t = open(m)?;
+                if t.refused.contains(&r.tx_hash) {
+                    return Err(RowRefused("SQLSTATE 22P05".to_string()).into());
+                }
                 if !t.rows.iter().any(|(x, _, _)| x.tx_hash == r.tx_hash) {
                     t.rows.push((r.clone(), receipt.clone(), tx.clone()));
                 }
@@ -208,12 +237,17 @@ impl HistoryStore {
                     .bind(tx_hash)
                     .bind(Value::Array(transfers.to_vec()))
                     .execute(db)
-                    .await?;
+                    .await
+                    .map_err(row_error)?;
                 Ok(())
             }
             #[cfg(test)]
             HistoryStore::Mem(m) => {
-                if let Some((r, _, _)) = open(m)?.rows.iter_mut().find(|(r, _, _)| r.tx_hash == tx_hash) {
+                let mut t = open(m)?;
+                if t.refused.contains(tx_hash) {
+                    return Err(RowRefused("SQLSTATE 22P05".to_string()).into());
+                }
+                if let Some((r, _, _)) = t.rows.iter_mut().find(|(r, _, _)| r.tx_hash == tx_hash) {
                     r.index_transfers = transfers.to_vec();
                 }
                 Ok(())
@@ -224,7 +258,8 @@ impl HistoryStore {
     pub(crate) async fn cursors(&self, wallet: &str) -> Result<Vec<CursorRow>> {
         match self {
             HistoryStore::Pg(db) => sqlx::query(
-                "SELECT year, direction, category, through_block, listed_late, last_error FROM wallet_scan_cursors WHERE network = $1 AND wallet = $2",
+                "SELECT year, direction, category, through_block, listed_late, last_error, listings, listed_at, settled, unstored \
+                 FROM wallet_scan_cursors WHERE network = $1 AND wallet = $2",
             )
             .bind(HISTORY_NETWORK)
             .bind(wallet)
@@ -239,6 +274,10 @@ impl HistoryStore {
                     through: r.try_get("through_block")?,
                     listed_late: r.try_get("listed_late")?,
                     last_error: r.try_get("last_error")?,
+                    listings: r.try_get("listings")?,
+                    listed_at: r.try_get("listed_at")?,
+                    settled: r.try_get("settled")?,
+                    unstored: serde_json::from_value(r.try_get("unstored")?)?,
                 })
             })
             .collect(),
@@ -251,10 +290,12 @@ impl HistoryStore {
         match self {
             HistoryStore::Pg(db) => {
                 sqlx::query(
-                    "INSERT INTO wallet_scan_cursors (network, wallet, year, direction, category, through_block, listed_late, last_error) \
-                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8) \
+                    "INSERT INTO wallet_scan_cursors (network, wallet, year, direction, category, through_block, listed_late, last_error, \
+                        listings, listed_at, settled, unstored) \
+                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) \
                      ON CONFLICT (network, wallet, year, direction, category) DO UPDATE SET \
-                        through_block = EXCLUDED.through_block, listed_late = EXCLUDED.listed_late, last_error = EXCLUDED.last_error, updated_at = NOW()",
+                        through_block = EXCLUDED.through_block, listed_late = EXCLUDED.listed_late, last_error = EXCLUDED.last_error, \
+                        listings = EXCLUDED.listings, listed_at = EXCLUDED.listed_at, settled = EXCLUDED.settled, unstored = EXCLUDED.unstored, updated_at = NOW()",
                 )
                 .bind(HISTORY_NETWORK)
                 .bind(wallet)
@@ -264,6 +305,10 @@ impl HistoryStore {
                 .bind(c.through)
                 .bind(c.listed_late)
                 .bind(&c.last_error)
+                .bind(c.listings)
+                .bind(c.listed_at)
+                .bind(c.settled)
+                .bind(json!(c.unstored))
                 .execute(db)
                 .await?;
                 Ok(())
@@ -282,7 +327,7 @@ impl HistoryStore {
         match self {
             HistoryStore::Pg(db) => sqlx::query(
                 "SELECT year, first_block, last_block, checked_block, nonce_start, nonce_end, balance_start_wei, balance_end_wei, \
-                        nonces_without_transaction, backlog, not_stored, check_error \
+                        nonces_without_transaction, check_error \
                  FROM wallet_scan_years WHERE network = $1 AND wallet = $2 ORDER BY year",
             )
             .bind(HISTORY_NETWORK)
@@ -293,7 +338,6 @@ impl HistoryStore {
             .map(|r| {
                 let balance = |k: &str| -> Result<Option<u128>> { r.try_get::<Option<String>, _>(k)?.map(|s| wei(s, k)).transpose() };
                 let used: Value = r.try_get("nonces_without_transaction")?;
-                let not_stored: Value = r.try_get("not_stored")?;
                 Ok(YearRow {
                     year: r.try_get("year")?,
                     first_block: r.try_get("first_block")?,
@@ -304,8 +348,6 @@ impl HistoryStore {
                     balance_start_wei: balance("balance_start_wei")?,
                     balance_end_wei: balance("balance_end_wei")?,
                     nonces_without_transaction: serde_json::from_value(used)?,
-                    backlog: r.try_get("backlog")?,
-                    not_stored: serde_json::from_value(not_stored)?,
                     check_error: r.try_get("check_error")?,
                 })
             })
@@ -320,13 +362,13 @@ impl HistoryStore {
             HistoryStore::Pg(db) => {
                 sqlx::query(
                     "INSERT INTO wallet_scan_years (network, wallet, year, first_block, last_block, checked_block, nonce_start, nonce_end, \
-                        balance_start_wei, balance_end_wei, nonces_without_transaction, backlog, not_stored, check_error) \
-                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) \
+                        balance_start_wei, balance_end_wei, nonces_without_transaction, check_error) \
+                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) \
                      ON CONFLICT (network, wallet, year) DO UPDATE SET \
                         first_block = EXCLUDED.first_block, last_block = EXCLUDED.last_block, checked_block = EXCLUDED.checked_block, \
                         nonce_start = EXCLUDED.nonce_start, nonce_end = EXCLUDED.nonce_end, balance_start_wei = EXCLUDED.balance_start_wei, \
                         balance_end_wei = EXCLUDED.balance_end_wei, nonces_without_transaction = EXCLUDED.nonces_without_transaction, \
-                        backlog = EXCLUDED.backlog, not_stored = EXCLUDED.not_stored, check_error = EXCLUDED.check_error, updated_at = NOW()",
+                        check_error = EXCLUDED.check_error, updated_at = NOW()",
                 )
                 .bind(HISTORY_NETWORK)
                 .bind(wallet)
@@ -339,8 +381,6 @@ impl HistoryStore {
                 .bind(y.balance_start_wei.map(|v| v.to_string()))
                 .bind(y.balance_end_wei.map(|v| v.to_string()))
                 .bind(json!(y.nonces_without_transaction))
-                .bind(y.backlog)
-                .bind(Value::Array(y.not_stored.clone()))
                 .bind(&y.check_error)
                 .execute(db)
                 .await?;
@@ -358,7 +398,7 @@ impl HistoryStore {
 
     pub(crate) async fn scan(&self, wallet: &str) -> Result<Option<ScanRow>> {
         match self {
-            HistoryStore::Pg(db) => sqlx::query("SELECT pinned_block, last_error, last_stored, last_read_at FROM wallet_scan_state WHERE network = $1 AND wallet = $2")
+            HistoryStore::Pg(db) => sqlx::query("SELECT pinned_block, last_error, last_stored, last_read_at, known FROM wallet_scan_state WHERE network = $1 AND wallet = $2")
                 .bind(HISTORY_NETWORK)
                 .bind(wallet)
                 .fetch_optional(db)
@@ -369,6 +409,7 @@ impl HistoryStore {
                         last_error: r.try_get("last_error")?,
                         last_stored: r.try_get("last_stored")?,
                         last_read_at: r.try_get("last_read_at")?,
+                        known: r.try_get::<Option<Value>, _>("known")?.map(serde_json::from_value).transpose()?,
                     })
                 })
                 .transpose(),
@@ -377,14 +418,16 @@ impl HistoryStore {
         }
     }
 
-    /// Save how a read ended. A read that reached no block keeps the block of the one before.
+    /// Save how a read ended. A read that reached no block, or not the hashes other
+    /// tables hold, keeps what the one before it said of them.
     pub(crate) async fn save_scan(&self, wallet: &str, s: &ScanRow) -> Result<()> {
         match self {
             HistoryStore::Pg(db) => {
                 sqlx::query(
-                    "INSERT INTO wallet_scan_state (network, wallet, pinned_block, last_error, last_stored, last_read_at) VALUES ($1, $2, $3, $4, $5, $6) \
+                    "INSERT INTO wallet_scan_state (network, wallet, pinned_block, last_error, last_stored, last_read_at, known) VALUES ($1, $2, $3, $4, $5, $6, $7) \
                      ON CONFLICT (network, wallet) DO UPDATE SET pinned_block = COALESCE(EXCLUDED.pinned_block, wallet_scan_state.pinned_block), \
-                        last_error = EXCLUDED.last_error, last_stored = EXCLUDED.last_stored, last_read_at = EXCLUDED.last_read_at",
+                        last_error = EXCLUDED.last_error, last_stored = EXCLUDED.last_stored, last_read_at = EXCLUDED.last_read_at, \
+                        known = COALESCE(EXCLUDED.known, wallet_scan_state.known)",
                 )
                 .bind(HISTORY_NETWORK)
                 .bind(wallet)
@@ -392,6 +435,7 @@ impl HistoryStore {
                 .bind(&s.last_error)
                 .bind(s.last_stored)
                 .bind(s.last_read_at)
+                .bind(s.known.as_ref().map(|k| json!(k)))
                 .execute(db)
                 .await?;
                 Ok(())
@@ -400,7 +444,8 @@ impl HistoryStore {
             HistoryStore::Mem(m) => {
                 let mut t = open(m)?;
                 let pinned_block = s.pinned_block.or(t.scan.as_ref().and_then(|o| o.pinned_block));
-                t.scan = Some(ScanRow { pinned_block, ..s.clone() });
+                let known = s.known.clone().or(t.scan.as_ref().and_then(|o| o.known.clone()));
+                t.scan = Some(ScanRow { pinned_block, known, ..s.clone() });
                 Ok(())
             }
         }
@@ -411,7 +456,7 @@ impl HistoryStore {
     pub(crate) async fn known_hashes(&self, wallet: &str) -> Result<Vec<String>> {
         match self {
             HistoryStore::Pg(db) => Ok(sqlx::query(
-                "SELECT DISTINCT LOWER(h) AS h FROM ( \
+                "SELECT DISTINCT CASE WHEN h ~ '^[0-9A-Fa-f]{64}$' THEN '0x' || LOWER(h) ELSE LOWER(h) END AS h FROM ( \
                     SELECT tx_hash AS h FROM accumulation_events \
                     UNION ALL SELECT tx_hash FROM harvest_events WHERE LOWER(recipient) = $1 \
                     UNION ALL SELECT tx_hash FROM accumulation_candidates WHERE LOWER(wallet) = $1 \

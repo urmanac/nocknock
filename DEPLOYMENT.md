@@ -249,11 +249,19 @@ public certificate authority can vouch for the name, see
    `20261224000015_wallet_transactions` adds the tables. They fill only when a signed-in
    viewer sends `POST /v1/history/backfill`, never from a cycle:
 
-   - Each tap reads for at most 240 seconds. Tap again, a minute or more apart, until the
-     answer's `read.stopped` is null.
-   - `GET /v1/history/status` says, per UTC year, which blocks were read, which of the
-     wallet's nonces are missing, and how much of its ETH the stored transactions do not
-     explain. `not_proved` names what no check covers.
+   - Each tap starts no request after 240 seconds. The answer's `read.stopped` says in words
+     what is left: hashes not stored, a category the node refused, missing nonces, a check
+     that could not be made, a second listing that is due. Tap again, a minute or more
+     apart, until it is null. When the read is still running after 20 seconds, the same
+     words are `last_error` in the status once it ends. If a tap changes nothing, the words
+     name something another tap cannot fix.
+   - Null is not a proof. Then read `GET /v1/history/status`: for every UTC year
+     `nonces.none_missing` must be true and `eth.unexplained_wei` must be `"0"`. Both are
+     null while the account was not read up to the year's last block, and the text names the
+     blocks not checked. `not_proved` names what no check covers.
+   - A closed year is listed twice, because the index can be behind the chain. The second
+     listing counts from one day after the year ended: 2026 needs a tap after
+     2027-01-02 00:00 UTC. `listed_again` says whether it was done.
    - `GET /v1/history/transactions` lists them. Neither GET asks the node for anything.
    - Receipts are stored whole. The size of a full history has not been measured.
    - After a database loss, the same taps bring everything back.

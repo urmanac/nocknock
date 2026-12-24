@@ -16,8 +16,10 @@
 //! No network, no database and no clock here.
 use crate::records::{hex_field, logs_of, receipt_log_time};
 use crate::*;
+use k256::ecdsa::{RecoveryId, Signature, VerifyingKey};
 use serde_json::Value;
-use std::collections::BTreeSet;
+use sha3::Keccak256;
+use std::collections::{BTreeMap, BTreeSet};
 
 pub(crate) const HISTORY_NETWORK: &str = "base";
 /// The index's categories, each its own query, so that a node that refuses one is still
@@ -27,7 +29,7 @@ pub(crate) const INDEX_CATEGORIES: [&str; 5] = ["external", "internal", "erc20",
 pub(crate) const INDEX_DIRECTIONS: [&str; 2] = ["to", "from"];
 /// The most the index returns in one page.
 pub(crate) const INDEX_PAGE_SIZE: usize = 1000;
-/// How many unstorable hashes a year names; `backlog` counts all of them.
+/// How many hashes not stored a year names; `backlog` counts all of them.
 pub(crate) const NOT_STORED_LISTED: usize = 50;
 /// The OP Stack's deposit transaction (sent from L1): it pays no L2 or L1 fee.
 const DEPOSIT_TX_TYPE: &str = "0x7e";
@@ -77,9 +79,38 @@ pub(crate) fn entry_key(entry: &Value) -> String {
     text(entry, "uniqueId").filter(|s| !s.is_empty()).unwrap_or_else(|| entry.to_string())
 }
 
+/// `v` as PostgreSQL's JSONB can hold it: U+0000 becomes U+2400 (its visible symbol). True
+/// when there was one. A token's symbol is a stranger's text, and one such character would
+/// otherwise have the database refuse the row. Pure.
+fn without_nul(v: &Value) -> (Value, bool) {
+    let clean = |s: &str| (s.replace('\0', "\u{2400}"), s.contains('\0'));
+    let mut had = false;
+    let out = match v {
+        Value::String(s) => {
+            let (s, h) = clean(s);
+            had = h;
+            Value::String(s)
+        }
+        Value::Array(a) => a.iter().map(|x| { let (x, h) = without_nul(x); had |= h; x }).collect(),
+        Value::Object(o) => o
+            .iter()
+            .map(|(k, x)| {
+                let ((k, hk), (x, hx)) = (clean(k), without_nul(x));
+                had |= hk || hx;
+                (k, x)
+            })
+            .collect::<serde_json::Map<_, _>>()
+            .into(),
+        other => other.clone(),
+    };
+    (out, had)
+}
+
 /// Parse the `result` of one page: its entries and the next page's key. Every entry must
 /// be of the category and wallet asked for, inside the blocks asked for, and in ascending
-/// order, because the cursor rests on that order. Anything else is an error. Pure.
+/// order, because the cursor rests on that order. Anything else is an error, a key that is
+/// not text included: read as "no key" it would end the list early. An entry whose text
+/// held U+0000 is kept with `nul_replaced`. Pure.
 pub(crate) fn parse_index_page(
     result: &Value,
     wallet: &str,
@@ -103,9 +134,17 @@ pub(crate) fn parse_index_page(
             return Err(format!("transfer {i} is out of order or outside the blocks asked for"));
         }
         last = block;
-        out.push(IndexEntry { tx_hash, block, entry: t.clone() });
+        let (mut entry, replaced) = without_nul(t);
+        if replaced {
+            entry["nul_replaced"] = json!(true);
+        }
+        out.push(IndexEntry { tx_hash, block, entry });
     }
-    let page_key = result.get("pageKey").and_then(|k| k.as_str()).filter(|k| !k.is_empty()).map(str::to_string);
+    let page_key = match result.get("pageKey") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(k)) => Some(k.clone()).filter(|k| !k.is_empty()),
+        Some(_) => return Err("the index's key for the next page cannot be read".to_string()),
+    };
     Ok((out, page_key))
 }
 
@@ -241,6 +280,52 @@ pub(crate) fn names_wallet(receipt: &Value, wallet: &str) -> bool {
         })
 }
 
+// ---------------- One block, for a nonce nobody holds ----------------
+
+/// (nonce, hash) of what the wallet sent in a block asked for with its transactions. None
+/// when it is another block or any entry cannot be read: "not there" may only be said of a
+/// block read whole. Pure.
+pub(crate) fn sent_in_block(block: &Value, number: i64, wallet: &str) -> Option<Vec<(i64, String)>> {
+    if hex_field(block, "number") != Some(number) {
+        return None;
+    }
+    let mut mine = Vec::new();
+    for t in block.get("transactions")?.as_array()? {
+        let (from, hash) = (text(t, "from")?, text(t, "hash").filter(|h| is_valid_tx_hash(h))?);
+        if from == lc(wallet) {
+            mine.push((hex_field(t, "nonce")?, hash));
+        }
+    }
+    Some(mine)
+}
+
+/// Who signed an EIP-7702 authorization: the key recovered from
+/// keccak256(0x05 ‖ rlp([chain_id, address, nonce])). Pure.
+pub(crate) fn authorization_signer(a: &Value) -> Option<String> {
+    let int = |v: u128| -> Vec<u8> {
+        let bytes: Vec<u8> = v.to_be_bytes().into_iter().skip_while(|b| *b == 0).collect();
+        match bytes[..] {
+            [b] if b < 0x80 => bytes,
+            _ => [vec![0x80 + bytes.len() as u8], bytes].concat(),
+        }
+    };
+    let word = |k: &str| -> Option<Vec<u8>> { hex::decode(format!("{:0>64}", a.get(k)?.as_str()?.strip_prefix("0x")?)).ok() };
+    let address = hex::decode(text(a, "address")?.strip_prefix("0x")?).ok().filter(|b| b.len() == 20)?;
+    let items = [int(hex_u128(a, "chainId")?), vec![0x94], address, int(hex_u128(a, "nonce")?)].concat();
+    let digest = Keccak256::digest([vec![0x05, 0xc0 + items.len() as u8], items].concat());
+    let signature = Signature::from_slice(&[word("r")?, word("s")?].concat()).ok()?;
+    let recovery = RecoveryId::from_byte(u8::try_from(hex_u128(a, "yParity")?).ok()?)?;
+    let key = VerifyingKey::recover_from_prehash(&digest, &signature, recovery).ok()?;
+    Some(format!("0x{}", hex::encode(&Keccak256::digest(&key.to_encoded_point(false).as_bytes()[1..])[12..])))
+}
+
+/// True when the block holds an authorization the wallet signed for this nonce: the one
+/// way an account's count passes a nonce that no transaction of its own used. Pure.
+pub(crate) fn authorized_in_block(block: &Value, wallet: &str, nonce: i64) -> bool {
+    let lists = block.get("transactions").and_then(|t| t.as_array()).into_iter().flatten().filter_map(|t| t.get("authorizationList")?.as_array());
+    lists.flatten().any(|a| hex_field(a, "nonce") == Some(nonce) && authorization_signer(a).as_deref() == Some(lc(wallet).as_str()))
+}
+
 impl TxRow {
     pub(crate) fn sent_by(&self, wallet: &str) -> bool {
         self.from == lc(wallet)
@@ -308,7 +393,16 @@ impl TxRow {
 
 // ---------------- The scan's own rows ----------------
 
-#[derive(Debug, Clone, PartialEq)]
+/// A hash the index listed that is not stored.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Unstored {
+    pub(crate) tx_hash: String,
+    pub(crate) block: i64,
+    /// None: the read ended before it was asked for.
+    pub(crate) reason: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Default)]
 pub(crate) struct CursorRow {
     pub(crate) year: i32,
     pub(crate) direction: String,
@@ -316,6 +410,15 @@ pub(crate) struct CursorRow {
     pub(crate) through: i64,
     pub(crate) listed_late: i32,
     pub(crate) last_error: Option<String>,
+    /// How often it was listed up to the end of its blocks, and the time of the finalized
+    /// block the last such listing was read at.
+    pub(crate) listings: i32,
+    pub(crate) listed_at: Option<DateTime<Utc>>,
+    /// The year is closed, and a whole listing made after `listed_again_from` brought
+    /// nothing new. Until then a read lists it again.
+    pub(crate) settled: bool,
+    /// Kept until stored, or until its own query is listed again without it.
+    pub(crate) unstored: Vec<Unstored>,
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -329,19 +432,39 @@ pub(crate) struct YearRow {
     pub(crate) nonce_end: Option<i64>,
     pub(crate) balance_start_wei: Option<u128>,
     pub(crate) balance_end_wei: Option<u128>,
-    /// (nonce, block): used there by no transaction the wallet sent.
+    /// (nonce, block): used there by an EIP-7702 authorization the wallet signed, and by no
+    /// transaction it sent.
     pub(crate) nonces_without_transaction: Vec<(i64, i64)>,
-    pub(crate) backlog: i32,
-    pub(crate) not_stored: Vec<Value>,
     pub(crate) check_error: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct ScanRow {
     pub(crate) pinned_block: Option<i64>,
+    /// What the last read left undone, in words.
     pub(crate) last_error: Option<String>,
     pub(crate) last_stored: i32,
     pub(crate) last_read_at: DateTime<Utc>,
+    /// The last time the hashes other tables hold were gone through. None: not in this read.
+    pub(crate) known: Option<KnownHashes>,
+}
+
+/// The hashes this database holds from elsewhere: up to which block they were asked for,
+/// and those that could not be read, {tx_hash, reason}.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub(crate) struct KnownHashes {
+    pub(crate) checked_to_block: i64,
+    pub(crate) not_stored: Vec<Value>,
+}
+
+pub(crate) fn new_year(year: i32) -> Option<DateTime<Utc>> {
+    Utc.with_ymd_and_hms(year, 1, 1, 0, 0, 0).single()
+}
+
+/// From when a closed year's second whole listing counts: a day after the year ended, so
+/// that an index some hours behind the chain has caught up.
+pub(crate) fn listed_again_from(year: i32) -> Option<DateTime<Utc>> {
+    Some(new_year(year + 1)? + chrono::Duration::days(1))
 }
 
 // ---------------- What the rows prove ----------------
@@ -379,91 +502,239 @@ pub(crate) fn eth_check(year: &YearRow, rows: &[&TxRow], wallet: &str) -> Option
 
 /// What no check on the chain can prove, said with every status.
 pub(crate) const NOT_PROVED: [&str; 3] = [
-    "Tokens and NFTs that other addresses sent to the wallet are found only through the node's transfer index. Nothing on the chain counts them, so none missing cannot be proved. listed_late says how often the index listed one after its block had been read.",
+    "Tokens and NFTs that other addresses sent to the wallet are found only through the node's transfer index. Nothing on the chain counts them, so none missing cannot be proved. listed_late says how often the index listed one after its block had been read; it is null while a query was listed only once, because one listing cannot measure it. A closed year is listed whole a second time, a day or more after it ended.",
     "ETH paid to the wallet inside a contract call is not in a receipt. It is taken from the index (category internal). The balance check would show a missing one as unexplained ETH; it cannot say which transaction it was in, and two errors of equal size would cancel.",
     "A transaction that others sent and that moved no token, NFT or ETH of the wallet is not looked for.",
 ];
 
-fn year_status(y: &YearRow, rows: &[TxRow], cursors: &[CursorRow], wallet: &str, pinned: Option<i64>) -> Value {
-    let end = y.last_block.or(pinned).unwrap_or(y.first_block - 1);
-    let inside: Vec<&TxRow> = rows.iter().filter(|r| r.block >= y.first_block && r.block <= y.last_block.unwrap_or(i64::MAX)).collect();
-    let mut by = Vec::new();
-    let mut covered_to = i64::MAX;
-    for d in INDEX_DIRECTIONS {
-        for c in INDEX_CATEGORIES {
-            let cur = cursors.iter().find(|k| k.year == y.year && k.direction == d && k.category == c);
-            let through = cur.map_or(y.first_block - 1, |k| k.through);
-            covered_to = covered_to.min(through);
-            by.push(json!({
-                "direction": d, "category": c, "through_block": through, "finished": through >= end,
-                "listed_late": cur.map_or(0, |k| k.listed_late), "last_error": cur.and_then(|k| k.last_error.clone()),
-            }));
+/// One year's stored rows held against what the chain said. The status shows it and
+/// `left_to_read` puts what is open into words.
+struct YearView<'a> {
+    y: &'a YearRow,
+    end: i64,
+    inside: Vec<&'a TxRow>,
+    /// The ten queries, in order; None where one was never begun.
+    cursors: Vec<(&'static str, &'static str, Option<&'a CursorRow>)>,
+    /// Every one of the ten has read up to here.
+    covered_to: i64,
+    unstored: BTreeMap<(i64, &'a str), Option<&'a str>>,
+    /// The rows up to the block the account was read at, and the wallet's nonces in them.
+    checked: Vec<&'a TxRow>,
+    held: BTreeSet<i64>,
+    missing: Vec<i64>,
+    /// Nonces held that the year's edges do not span.
+    outside: Vec<i64>,
+}
+
+impl<'a> YearView<'a> {
+    fn of(y: &'a YearRow, rows: &'a [TxRow], cursors: &'a [CursorRow], wallet: &str, pinned: Option<i64>) -> YearView<'a> {
+        let inside: Vec<&TxRow> = rows.iter().filter(|r| r.block >= y.first_block && r.block <= y.last_block.unwrap_or(i64::MAX)).collect();
+        let mut ten = Vec::new();
+        for d in INDEX_DIRECTIONS {
+            for c in INDEX_CATEGORIES {
+                ten.push((d, c, cursors.iter().find(|k| k.year == y.year && k.direction == d && k.category == c)));
+            }
+        }
+        let mut unstored: BTreeMap<(i64, &str), Option<&str>> = BTreeMap::new();
+        for u in ten.iter().filter_map(|t| t.2).flat_map(|c| &c.unstored) {
+            let why = unstored.entry((u.block, u.tx_hash.as_str())).or_default();
+            *why = why.or(u.reason.as_deref());
+        }
+        let checked: Vec<&TxRow> = inside.iter().filter(|r| y.checked_block.is_some_and(|b| r.block <= b)).copied().collect();
+        let held: BTreeSet<i64> = checked.iter().filter(|r| r.sent_by(wallet)).map(|r| r.nonce).collect();
+        let (missing, outside) = match (y.nonce_start, y.nonce_end) {
+            (Some(a), Some(b)) => (missing_nonces(a, b, &held, &y.nonces_without_transaction), held.iter().copied().filter(|n| *n < a || *n >= b).collect()),
+            _ => Default::default(),
+        };
+        YearView {
+            y,
+            end: y.last_block.or(pinned).unwrap_or(y.first_block - 1),
+            covered_to: ten.iter().map(|(_, _, c)| c.map_or(y.first_block - 1, |k| k.through)).min().unwrap_or(y.first_block - 1),
+            inside,
+            cursors: ten,
+            unstored,
+            checked,
+            held,
+            missing,
+            outside,
         }
     }
-    let swept = covered_to >= end && y.backlog == 0;
-    let sent: Vec<&&TxRow> = inside.iter().filter(|r| r.sent_by(wallet)).collect();
-    let failed = sent.iter().filter(|r| !r.succeeded).count();
 
-    let checked: Vec<&TxRow> = inside.iter().filter(|r| y.checked_block.is_some_and(|b| r.block <= b)).copied().collect();
-    let held: BTreeSet<i64> = checked.iter().filter(|r| r.sent_by(wallet)).map(|r| r.nonce).collect();
-    let nonces = match (y.nonce_start, y.nonce_end) {
-        (Some(a), Some(b)) => {
-            let missing = missing_nonces(a, b, &held, &y.nonces_without_transaction);
-            let ranges = as_ranges(&missing);
-            let outside: Vec<i64> = held.iter().copied().filter(|n| *n < a || *n >= b).collect();
-            let text = if a == b && outside.is_empty() {
-                "The wallet sent nothing in these blocks.".to_string()
-            } else if missing.is_empty() && outside.is_empty() {
-                format!("Every nonce from {a} to {} is accounted for: no transaction the wallet sent is missing.", b - 1)
-            } else if !missing.is_empty() {
-                format!("{} transactions the wallet sent are missing: nonces {}.", missing.len(), ranges_text(&ranges))
-            } else {
-                "Stored transactions carry nonces outside this year's count: the year's edges and the rows disagree.".to_string()
-            };
-            json!({
-                "read": true, "from": a, "to": b - 1, "expected": b - a, "held": held.len(),
-                "missing_count": missing.len(),
-                "missing": ranges.iter().map(|(f, t)| json!({ "from": f, "to": t })).collect::<Vec<_>>(),
-                "used_by_no_transaction": y.nonces_without_transaction.iter().map(|(n, b)| json!({ "nonce": n, "block": b })).collect::<Vec<_>>(),
-                "outside": outside,
-                "none_missing": missing.is_empty() && outside.is_empty(),
-                "text": text,
-            })
+    fn swept(&self) -> bool {
+        self.covered_to >= self.end && self.unstored.is_empty()
+    }
+
+    /// The account was read at the year's end, or at the finalized block of an open year.
+    /// An older reading proves nothing about the blocks after it.
+    fn checked_to_the_end(&self) -> bool {
+        self.y.checked_block.is_some_and(|b| b >= self.end)
+    }
+
+    /// Closed, and not yet listed whole a second time.
+    fn to_list_again(&self) -> bool {
+        self.y.last_block.is_some() && !self.cursors.iter().all(|(_, _, c)| c.is_some_and(|k| k.settled))
+    }
+
+    /// `text` as far as the account was read, and no further.
+    fn as_far_as_checked(&self, text: String) -> String {
+        match self.y.checked_block {
+            Some(b) if b < self.end => format!("Up to block {b}: {text} Blocks {} to {} are not checked.", b + 1, self.end),
+            _ => text,
         }
-        _ => json!({ "read": false, "none_missing": null, "text": "The wallet's transaction count was not read for this year, so nothing proves that none is missing." }),
+    }
+
+    fn nonces_text(&self) -> String {
+        let (Some(a), Some(b)) = (self.y.nonce_start, self.y.nonce_end) else {
+            return "The wallet's transaction count was not read for this year, so nothing proves that none is missing.".to_string();
+        };
+        self.as_far_as_checked(if a == b && self.outside.is_empty() {
+            "The wallet sent nothing in these blocks.".to_string()
+        } else if self.missing.is_empty() && self.outside.is_empty() {
+            format!("Every nonce from {a} to {} is accounted for: no transaction the wallet sent is missing.", b - 1)
+        } else if !self.missing.is_empty() {
+            format!("{} transactions the wallet sent are missing: nonces {}.", self.missing.len(), ranges_text(&as_ranges(&self.missing)))
+        } else {
+            "Stored transactions carry nonces outside this year's count: the year's edges and the rows disagree.".to_string()
+        })
+    }
+}
+
+fn year_status(v: &YearView, wallet: &str) -> Value {
+    let y = v.y;
+    let sent: Vec<&&TxRow> = v.inside.iter().filter(|r| r.sent_by(wallet)).collect();
+    let cursors: Vec<Value> = v
+        .cursors
+        .iter()
+        .map(|(d, c, cur)| {
+            let through = cur.map_or(y.first_block - 1, |k| k.through);
+            json!({
+                "direction": d, "category": c, "through_block": through, "finished": through >= v.end,
+                "listings": cur.map_or(0, |k| k.listings),
+                "listed_at": cur.and_then(|k| k.listed_at).map(|t| t.to_rfc3339()),
+                // One listing cannot tell whether the index was late.
+                "listed_late": cur.filter(|k| k.listed_late > 0 || k.listings > 1).map(|k| k.listed_late),
+                "last_error": cur.and_then(|k| k.last_error.clone()),
+            })
+        })
+        .collect();
+    let listed_again = json!({
+        "done": y.last_block.map(|_| !v.to_list_again()),
+        "from": y.last_block.and_then(|_| listed_again_from(y.year)).map(|t| t.to_rfc3339()),
+        "text": if y.last_block.is_none() {
+            "The year is open. After it ends it is listed whole a second time."
+        } else if v.to_list_again() {
+            "The index was not yet listed whole a second time, a day or more after the year ended, with nothing new in it. A transfer it lists late could still be missing."
+        } else {
+            "The index was listed whole a second time, a day or more after the year ended, and listed nothing new."
+        },
+    });
+    let nonces = match (y.nonce_start, y.nonce_end) {
+        (Some(a), Some(b)) => json!({
+            "read": true, "from": a, "to": b - 1, "expected": b - a, "held": v.held.len(),
+            "missing_count": v.missing.len(),
+            "missing": as_ranges(&v.missing).iter().map(|(f, t)| json!({ "from": f, "to": t })).collect::<Vec<_>>(),
+            "used_by_no_transaction": y.nonces_without_transaction.iter().map(|(n, b)| json!({ "nonce": n, "block": b })).collect::<Vec<_>>(),
+            "outside": v.outside,
+            "none_missing": if !v.missing.is_empty() || !v.outside.is_empty() { Some(false) } else { v.checked_to_the_end().then_some(true) },
+            "text": v.nonces_text(),
+        }),
+        _ => json!({ "read": false, "none_missing": null, "text": v.nonces_text() }),
     };
-    let unexplained = eth_check(y, &checked, wallet);
+    let unexplained = eth_check(y, &v.checked, wallet);
     let eth = json!({
         "read": y.balance_start_wei.is_some() && y.balance_end_wei.is_some(),
         "balance_start_wei": y.balance_start_wei.map(|v| v.to_string()),
         "balance_end_wei": y.balance_end_wei.map(|v| v.to_string()),
-        "unexplained_wei": unexplained.map(|v| v.to_string()),
+        "unexplained_wei": unexplained.filter(|_| v.checked_to_the_end()).map(|v| v.to_string()),
         "text": match unexplained {
-            Some(0) => "The change in the wallet's ETH equals what the stored transactions moved, less their fees.".to_string(),
-            Some(u) => format!("{u} wei of the change in the wallet's ETH is not explained by the stored transactions."),
+            Some(0) => v.as_far_as_checked("The change in the wallet's ETH equals what the stored transactions moved, less their fees.".to_string()),
+            Some(u) => v.as_far_as_checked(format!("{u} wei of the change in the wallet's ETH is not explained by the stored transactions.")),
             None => "Not computed: a balance or a fee was not read.".to_string(),
         },
     });
+    // Those that were asked for first: they have a reason.
+    let mut not_stored: Vec<_> = v.unstored.iter().collect();
+    not_stored.sort_by_key(|(_, why)| why.is_none());
     json!({
         "year": y.year,
         "first_block": y.first_block,
         "last_block": y.last_block,
         "open": y.last_block.is_none(),
-        "transactions": inside.len(),
+        "transactions": v.inside.len(),
         "sent_by_the_wallet": sent.len(),
-        "failed": failed,
-        "not_sent_by_the_wallet": inside.len() - sent.len(),
-        "not_listed_by_the_index": inside.iter().filter(|r| r.found_by != "index").count(),
-        "covered": if covered_to >= y.first_block { json!({ "from_block": y.first_block, "to_block": covered_to }) } else { Value::Null },
-        "swept": swept,
-        "cursors": by,
+        "failed": sent.iter().filter(|r| !r.succeeded).count(),
+        "not_sent_by_the_wallet": v.inside.len() - sent.len(),
+        "not_listed_by_the_index": v.inside.iter().filter(|r| r.index_transfers.is_empty()).count(),
+        "covered": if v.covered_to >= y.first_block { json!({ "from_block": y.first_block, "to_block": v.covered_to }) } else { Value::Null },
+        "swept": v.swept(),
+        "listed_again": listed_again,
+        "cursors": cursors,
         "checked_to_block": y.checked_block,
         "nonces": nonces,
         "eth": eth,
-        "backlog": y.backlog,
-        "not_stored": y.not_stored,
+        "backlog": v.unstored.len(),
+        "not_stored": not_stored.iter().take(NOT_STORED_LISTED)
+            .map(|((block, hash), why)| json!({ "tx_hash": hash, "block": block, "reason": why.unwrap_or("not asked for yet") })).collect::<Vec<_>>(),
         "last_error": y.check_error,
     })
+}
+
+/// The years in the order they are read: the configured one first, later ones, then back.
+fn in_reading_order(years: &[YearRow], first_year: i32) -> Vec<&YearRow> {
+    let mut ordered: Vec<&YearRow> = years.iter().collect();
+    ordered.sort_by_key(|y| if y.year >= first_year { (0, y.year) } else { (1, -y.year) });
+    ordered
+}
+
+fn how_many(n: usize, one: &str) -> String {
+    format!("{n} {one}{}", if n == 1 { "" } else { "s" })
+}
+
+/// What a read that went through every year still left open, in sentences. Empty only when
+/// another tap has nothing to ask for at this block. `pinned_at` is that block's time. Pure.
+pub(crate) fn left_to_read(wallet: &str, first_year: i32, rows: &[TxRow], years: &[YearRow], cursors: &[CursorRow], scan: &ScanRow, pinned_at: DateTime<Utc>) -> Vec<String> {
+    let mut out = Vec::new();
+    let (mut again_now, mut again_later) = (Vec::new(), Vec::new());
+    for y in in_reading_order(years, first_year) {
+        let v = YearView::of(y, rows, cursors, wallet, scan.pinned_block);
+        let year = y.year;
+        let mut refused: BTreeMap<&str, Vec<String>> = BTreeMap::new();
+        for (d, c, cur) in &v.cursors {
+            if let Some(why) = cur.and_then(|k| k.last_error.as_deref()) {
+                refused.entry(why).or_default().push(format!("{c} {d} the wallet"));
+            }
+        }
+        for (why, which) in &refused {
+            out.push(format!("{year}: {} not listed ({why}).", which.join(", ")));
+        }
+        if !v.unstored.is_empty() {
+            out.push(format!("{year}: {} not stored; not_stored says why, and another tap asks again.", how_many(v.unstored.len(), "listed transaction")));
+        } else if v.covered_to < v.end && refused.is_empty() {
+            out.push(format!("{year}: the index is not listed to block {}; another tap goes on.", v.end));
+        }
+        if !v.missing.is_empty() || !v.outside.is_empty() {
+            out.push(format!("{year}: {} Another tap looks again.", v.nonces_text()));
+        } else if !v.checked_to_the_end() && y.check_error.is_none() {
+            out.push(format!("{year}: the wallet's transaction count and balance are not read at block {}.", v.end));
+        }
+        if let Some(why) = &y.check_error {
+            out.push(format!("{year}: {why}."));
+        }
+        if v.covered_to >= v.end && v.to_list_again() {
+            match listed_again_from(year).filter(|from| pinned_at < *from) {
+                Some(from) => again_later.push(format!("The transfers of {year} are listed again by a tap after {}, in case the index was behind the chain.", from.format("%Y-%m-%d %H:%M UTC"))),
+                None => again_now.push(year.to_string()),
+            }
+        }
+    }
+    if !again_now.is_empty() {
+        out.push(format!("The transfers of {} are listed again by another tap, in case the index left one out.", again_now.join(", ")));
+    }
+    out.extend(again_later);
+    if let Some(n) = scan.known.as_ref().map(|k| k.not_stored.len()).filter(|n| *n > 0) {
+        out.push(format!("{} that other tables name could not be read; known_hashes says why.", how_many(n, "transaction")));
+    }
+    out
 }
 
 /// The body of GET /v1/history/status: per year, what is stored, which blocks were read,
@@ -471,10 +742,18 @@ fn year_status(y: &YearRow, rows: &[TxRow], cursors: &[CursorRow], wallet: &str,
 /// its three parts are proved by different means or not at all. Pure.
 pub(crate) fn history_status(wallet: &str, first_year: i32, rows: &[TxRow], years: &[YearRow], cursors: &[CursorRow], scan: Option<&ScanRow>) -> Value {
     let pinned = scan.and_then(|s| s.pinned_block);
-    let reaches_the_first_block = years.iter().any(|y| y.first_block == 0);
-    // In the order they are read: the configured year first, later ones, then back.
-    let mut ordered: Vec<&YearRow> = years.iter().collect();
-    ordered.sort_by_key(|y| if y.year >= first_year { (0, y.year) } else { (1, -y.year) });
+    let views: Vec<YearView> = in_reading_order(years, first_year).into_iter().map(|y| YearView::of(y, rows, cursors, wallet, pinned)).collect();
+    // Every year from the chain's first to the open one, each swept.
+    let chain_began = views.iter().find(|v| v.y.first_block == 0).map(|v| v.y.year);
+    let open = views.iter().find(|v| v.y.last_block.is_none()).map(|v| v.y.year);
+    let reaches_the_first_block =
+        chain_began.zip(open).is_some_and(|(from, to)| (from..=to).all(|n| views.iter().any(|v| v.y.year == n && v.swept())));
+    // A hash from another table that the index passed over: all ten queries are past its block.
+    let missed = |r: &&TxRow| {
+        r.found_by == "known_hash" && r.index_transfers.is_empty() && views.iter().any(|v| v.covered_to >= r.block && v.inside.iter().any(|i| i.tx_hash == r.tx_hash))
+    };
+    let known = scan.and_then(|s| s.known.as_ref());
+    let unread: Vec<&Value> = known.map(|k| k.not_stored.iter().filter(|n| !rows.iter().any(|r| n["tx_hash"] == r.tx_hash.as_str())).collect()).unwrap_or_default();
     let first = rows.iter().min_by_key(|r| (r.block, r.tx_index));
     json!({
         "network": HISTORY_NETWORK,
@@ -488,8 +767,16 @@ pub(crate) fn history_status(wallet: &str, first_year: i32, rows: &[TxRow], year
         "last_error": scan.and_then(|s| s.last_error.clone()),
         "reaches_the_first_block": reaches_the_first_block,
         "earliest_transaction": first.map(|r| json!({ "tx_hash": r.tx_hash, "block": r.block, "at": r.at.to_rfc3339() })),
-        "known_hashes_the_index_missed": rows.iter().filter(|r| r.found_by == "known_hash").map(|r| r.tx_hash.clone()).collect::<Vec<_>>(),
-        "years": ordered.iter().map(|y| year_status(y, rows, cursors, wallet, pinned)).collect::<Vec<_>>(),
+        "known_hashes_the_index_missed": rows.iter().filter(missed).map(|r| r.tx_hash.clone()).collect::<Vec<_>>(),
+        "known_hashes": {
+            "checked_to_block": known.map(|k| k.checked_to_block),
+            "not_stored": unread,
+            "text": match known {
+                None => "The transactions that other tables of this database name have not been compared with the stored ones yet.".to_string(),
+                Some(k) => format!("The transactions that other tables of this database name were last compared with the stored ones at block {}.", k.checked_to_block),
+            },
+        },
+        "years": views.iter().map(|v| year_status(v, wallet)).collect::<Vec<_>>(),
         "years_are": "UTC, by block time",
         "not_proved": NOT_PROVED,
     })

@@ -8,6 +8,14 @@
   1263, 1264, 1267, 1270) were in none of the earlier receipt sweeps and were found by
   bisecting the transaction count. 1261 failed. 1264 and 1265 share a block.
 
+- `real_eip7702_block_74429853.json`: real. One type 0x4 transaction of Base block
+  74,429,853 that has nothing to do with the tracked wallet, as `eth_getBlockByNumber`
+  answered, and `accounts`: the signer of each of its three authorizations with
+  `eth_getTransactionCount` at the block before and at the block. Each count passed the
+  authorization's nonce there. Read from `https://base-rpc.publicnode.com` on 2026-12-23. The
+  addresses were recovered by `authorization_signer`; the node's counts, and the delegation
+  code each account carries, confirm them.
+
 There is no recorded page of `alchemy_getAssetTransfers` here: it needs the operator's key.
 `tests_history.rs` assembles those pages from the receipts above, in the shape Alchemy
 documents and `../fills/alchemy_getAssetTransfers_nock_in.json` (real) shows. It also alters

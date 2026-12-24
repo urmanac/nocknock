@@ -1,0 +1,69 @@
+{
+ "transaction": {
+  "type": "0x4",
+  "chainId": "0x2105",
+  "nonce": "0x2668",
+  "gas": "0x23a50",
+  "maxFeePerGas": "0x9f1b09",
+  "maxPriorityFeePerGas": "0x1",
+  "to": "0x61b060fd4d87243a9090fa114149877a00f6bed1",
+  "value": "0x0",
+  "accessList": [],
+  "authorizationList": [
+   {
+    "chainId": "0x2105",
+    "address": "0x8a67b5020ee254ef48e3b6a04927f39baf7e408a",
+    "nonce": "0x53",
+    "yParity": "0x1",
+    "r": "0x126c108bd66c2fd37c7109a9f012675d1febbb9832f0f385740d83ac2061320",
+    "s": "0x16616f39506af048a6ffde964e635f203b71cfa680e1cc9ed4ac84855dad61d3"
+   },
+   {
+    "chainId": "0x2105",
+    "address": "0x8a67b5020ee254ef48e3b6a04927f39baf7e408a",
+    "nonce": "0x53",
+    "yParity": "0x1",
+    "r": "0xb061d1d79468c685fb783bf5a5413158d08e0a6121f18b9f0ebf53fbb975c1cf",
+    "s": "0x5a7c603a36a5ee0539d4922a0d71c33ea821604b6a9709b9d626c41433bc161"
+   },
+   {
+    "chainId": "0x2105",
+    "address": "0x8a67b5020ee254ef48e3b6a04927f39baf7e408a",
+    "nonce": "0x55",
+    "yParity": "0x0",
+    "r": "0x18cdb081b4bd1a796bd46b0682cfacab14b33f2b685a46cf7bc4d86e4af59a3d",
+    "s": "0x371f5cdfd10754532d76db5d0c6a5da593f3800e07f139c075479b9d01d1ef29"
+   }
+  ],
+  "input": "0x",
+  "r": "0x73603dd7e0cedbf1487920e86defca9d9ce8c630b3a6f33b84248e9bc2853ba9",
+  "s": "0x39d16dcd29316333a70ae51d216713887bad7bbf1c36942ed51544e7e1bf9622",
+  "yParity": "0x1",
+  "v": "0x1",
+  "hash": "0x0ce0bc6cee549f7f9dd3b272ef367732d5d55f70e8f7bcc99be8788f28d74d82",
+  "blockHash": "0x795f849bcd78c8b4fce4c885ff99633980184f9c87caa5826fd926d8e97f2d75",
+  "blockNumber": "0x46fb59d",
+  "transactionIndex": "0x21",
+  "blockTimestamp": "0x6b2c77ba",
+  "blockTimestampMs": "0x1a2a5b3af58",
+  "from": "0x80ed97ff038cae9be7d9132347b9a3128d5f09fc",
+  "gasPrice": "0x4c79a3"
+ },
+ "accounts": [
+  {
+   "address": "0xbb358e8816256ad095bf0298d51f91d86935b6a0",
+   "count_before": "0x53",
+   "count_after": "0x54"
+  },
+  {
+   "address": "0xbe54d7feba8af9d5b603d7d6d3c78bc98a4109eb",
+   "count_before": "0x53",
+   "count_after": "0x54"
+  },
+  {
+   "address": "0x1e3a80cca35ee6994b0de9b35fec1a758e52a19c",
+   "count_before": "0x55",
+   "count_after": "0x56"
+  }
+ ]
+}

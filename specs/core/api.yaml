@@ -486,19 +486,25 @@ paths:
         questions, one per direction (`to`, `from`) and category (`external`, `internal`,
         `erc20`, `erc721`, `erc1155`), each with its own cursor, and stores the receipt and
         the transaction of every hash listed, oldest first. A cursor never passes a hash
-        that was not stored. When a year is swept it reads the wallet's transaction count
-        and balance at the year's edges, and looks for each nonce nobody holds by bisecting
-        the count; failed transactions are found this way when the index does not list them.
+        that was not stored. A closed year is listed whole again by later reads, until a
+        listing made a day or more after the year ended brings nothing new. The read then
+        takes the wallet's transaction count and balance at the year's edges, also when a
+        hash could not be stored, and looks for each nonce nobody holds by bisecting the
+        count; failed transactions are found this way when the index does not list them.
+        Last, it reads the hashes other tables of the database name and the index did not.
 
-        The answer comes within 20 seconds. The read runs in its own task for up to 240
-        seconds, 2,000 transactions, 10 pages a query and 150 nonces, and a client that goes
-        away does not stop it. Reads start at least 60 seconds apart. HTTP 429 from the node
+        The answer comes within 20 seconds. The read runs in its own task. It starts no
+        request after 240 seconds and stops at 2,000 transactions, 10 new pages a query and
+        150 nonces, and a client that goes away does not stop it. Reads start at least 60 seconds apart. HTTP 429 from the node
         ends the read; what was stored is kept and the next tap goes on from the cursors.
       responses:
         '200':
           description: |
-            The status body with `read`: `finished` (with `stored`, and `stopped` in words
-            when something is left to read), or `cooldown` with `retry_after_seconds`.
+            The status body with `read`: `finished` (with `stored`, and `stopped`), or
+            `cooldown` with `retry_after_seconds`. `stopped` says in words why the read ended
+            or what it left open: hashes not stored, a refused category, missing nonces, a
+            check that could not be made, a listing still due. Null only when none of these
+            is left. Null is not a proof: `none_missing` and `unexplained_wei` are.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/HistoryStatus' }
@@ -1485,10 +1491,13 @@ components:
         pinned_block: { type: integer, format: int64, nullable: true, description: 'The finalized block of the last read' }
         last_read_at: { type: string, format: date-time, nullable: true }
         last_stored: { type: integer, nullable: true }
-        last_error: { type: string, nullable: true, description: 'Why the last read ended before it was done, in words' }
-        reaches_the_first_block: { type: boolean, description: 'The year the chain began in is among the years below' }
+        last_error: { type: string, nullable: true, description: 'Why the last read ended, or what it left open, in words (as read.stopped). Null when nothing is left' }
+        reaches_the_first_block: { type: boolean, description: 'Every year from the one the chain began in to the current one is below, and swept' }
         earliest_transaction: { type: object, nullable: true }
-        known_hashes_the_index_missed: { type: array, items: { type: string }, description: 'Other tables held these and no query listed them' }
+        known_hashes_the_index_missed: { type: array, items: { type: string }, description: 'Other tables held these, all ten queries are past their blocks, and none listed them' }
+        known_hashes:
+          type: object
+          description: 'The hashes other tables hold: checked_to_block (null: never compared), not_stored (tx_hash and reason of each that could not be read), text'
         years_are: { type: string }
         not_proved: { type: array, items: { type: string } }
         years:
@@ -1508,16 +1517,19 @@ components:
               not_listed_by_the_index: { type: integer }
               covered: { type: object, nullable: true, description: 'from_block to to_block: the blocks every one of the ten queries has read' }
               swept: { type: boolean, description: 'All ten have reached the end, and nothing listed is unstored' }
-              cursors: { type: array, items: { type: object }, description: 'direction, category, through_block, finished, listed_late, last_error' }
+              listed_again:
+                type: object
+                description: 'done (null while the year is open), from (when a second whole listing counts), text'
+              cursors: { type: array, items: { type: object }, description: 'direction, category, through_block, finished, listings, listed_at (the time of the finalized block the last whole listing was read at), listed_late (null while listed only once: not measured), last_error' }
               checked_to_block: { type: integer, format: int64, nullable: true }
               nonces:
                 type: object
-                description: 'read, from, to, expected, held, missing_count, missing (ranges), used_by_no_transaction, outside, none_missing (null when not read), text'
+                description: 'read, from, to, expected, held, missing_count, missing (ranges), used_by_no_transaction (an EIP-7702 authorization the wallet signed used it), outside, none_missing (null when not read up to the end of the year, or to the finalized block of an open one), text (names the blocks not checked)'
               eth:
                 type: object
-                description: 'read, balance_start_wei, balance_end_wei, unexplained_wei (null when not computed, "0" when every movement is accounted for), text'
+                description: 'read, balance_start_wei, balance_end_wei, unexplained_wei (null when not computed, or not read up to the end; "0" when every movement is accounted for), text'
               backlog: { type: integer, description: 'Hashes listed and not stored' }
-              not_stored: { type: array, items: { type: object }, description: 'At most 50: tx_hash, block, reason' }
+              not_stored: { type: array, items: { type: object }, description: 'At most 50: tx_hash, block, reason. Kept until stored, or until its query is listed again without it' }
               last_error: { type: string, nullable: true, description: 'Why the nonce or balance check could not be made or finished' }
     HistoryTransaction:
       type: object

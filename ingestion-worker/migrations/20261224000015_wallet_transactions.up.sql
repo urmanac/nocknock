@@ -64,6 +64,15 @@ CREATE TABLE IF NOT EXISTS wallet_scan_cursors (
     -- Transfers the index listed only after the cursor had passed their block.
     listed_late INTEGER NOT NULL DEFAULT 0,
     last_error TEXT,
+    -- How often it was listed to the end of its blocks, and the time of the finalized block
+    -- the last such listing was read at.
+    listings INTEGER NOT NULL DEFAULT 0,
+    listed_at TIMESTAMPTZ,
+    -- The year is closed, and a second whole listing a day or more after its end brought
+    -- nothing new. Until then a read lists it again.
+    settled BOOLEAN NOT NULL DEFAULT FALSE,
+    -- [{tx_hash, block, reason}]: listed and not stored. Reason null: not asked for yet.
+    unstored JSONB NOT NULL DEFAULT '[]',
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     PRIMARY KEY (network, wallet, year, direction, category)
 );
@@ -81,10 +90,9 @@ CREATE TABLE IF NOT EXISTS wallet_scan_years (
     nonce_end BIGINT,
     balance_start_wei TEXT,
     balance_end_wei TEXT,
-    -- [[nonce, block]]: the account's count rose there and no transaction the wallet sent used it.
+    -- [[nonce, block]]: an EIP-7702 authorization the wallet signed used it there, and no
+    -- transaction the wallet sent.
     nonces_without_transaction JSONB NOT NULL DEFAULT '[]',
-    backlog INTEGER NOT NULL DEFAULT 0,       -- hashes listed and not stored
-    not_stored JSONB NOT NULL DEFAULT '[]',   -- [{tx_hash, block, reason}], the first 50 asked for
     check_error TEXT,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     PRIMARY KEY (network, wallet, year)
@@ -94,9 +102,12 @@ CREATE TABLE IF NOT EXISTS wallet_scan_state (
     network TEXT NOT NULL DEFAULT 'base',
     wallet TEXT NOT NULL,
     pinned_block BIGINT,       -- the finalized block the last read stopped at
-    last_error TEXT,
+    last_error TEXT,           -- what the last read left undone, in words
     last_stored INTEGER NOT NULL DEFAULT 0,
     last_read_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    -- {checked_to_block, not_stored: [{tx_hash, reason}]}: the hashes other tables hold,
+    -- when they were last asked for, and those that could not be read. NULL: never.
+    known JSONB,
     PRIMARY KEY (network, wallet)
 );
 

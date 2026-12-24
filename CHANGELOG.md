@@ -21,7 +21,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Tokens that others sent have no such proof, and the status says so. They are kept and
     marked as not sent by the wallet, never hidden or judged.
   - Fees are gas used × effective gas price + Base's L1 fee, as each receipt states them.
-  - A read is bounded, resumable, stops on HTTP 429 and never runs in a cycle.
+  - A read is bounded, resumable, stops on HTTP 429 and never runs in a cycle. It ends by
+    saying in words what it left open, and says nothing only when nothing is left.
+  - A proof covers the blocks the account was read for and no others: the status names the
+    blocks not checked. A nonce that no transaction used is accepted only on an EIP-7702
+    authorization the wallet signed.
+  - A closed year is listed whole a second time, a day or more after it ended, because the
+    index can be behind the chain.
+  - A hash that could not be stored stays named, with the reason, and one row the database
+    refuses does not hold up the others.
 
   One migration, `20261224000015_wallet_transactions`, forward-only. No snapshot field,
   dashboard card or class is added, and nothing here computes tax.
