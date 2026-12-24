@@ -1,4 +1,5 @@
 import unittest
+from decimal import Decimal
 
 from synthetic import (ROUTER, SETTINGS, check, exchange, export, fee, full, got, h, merge, out, recost, run_check,
                        sol, v4)
@@ -253,7 +254,20 @@ class OtherRows(Check):
         self.flagged(self.edit(h(12), "NOCK", **{"Sent Cost Basis": "1.20", "Gain (USD)": "0.30"}), "older than")
 
     def test_gain_that_does_not_follow_from_its_cost(self):
-        self.flagged(self.edit(h(11), "NOCK", **{"Gain (USD)": "9.00"}), "not its value less its cost")
+        self.flagged(self.edit(h(11), "NOCK", **{"Gain (USD)": "9.00"}), "did not move by what its cost moved")
+
+    def test_a_swap_whose_fee_is_not_in_its_gain(self):
+        # Koinly adds a swap's network fee to its gain: value less cost is off by it, before and after.
+        for r in self.account.rows:
+            if r["TxHash"] == h(3):
+                r["Gain (USD)"] = str(Decimal(r["Gain (USD)"]) + Decimal("0.03"))
+        self.plan = self.account.plan(**SETTINGS)
+        rows = self.merged()
+        for r in rows:
+            if r["TxHash"] == h(3):
+                r["Gain (USD)"] = str(Decimal(r["Gain (USD)"]) + Decimal("0.03"))
+        self.check(rows)
+        self.expect("merge:" + h(1), check.DONE, "as_expected")
 
     def test_costs_that_do_not_add_up(self):
         # Each row alone looks like a recalculation. Together they are more than the merge explains.
