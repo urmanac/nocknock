@@ -84,8 +84,8 @@ not show **stops the check**: Koinly may still be calculating, or the merge did 
 
 Then every other row that changed is listed, so that a wrong click shows:
 
-- **Koinly's recalculation**: only the cost or gain of a sale moved, its gain is still its value less its
-  cost, a done item touches that asset, and the sale is not older than the item. Asset by asset, the
+- **Koinly's recalculation**: only the cost or gain of a sale moved, the gain fell by what the cost
+  rose, a done item touches that asset, and the sale is not older than the item. Asset by asset, the
   moved costs also have to add up to what the done items brought in.
 - **Not explained**: every other change. A tag, a type, a value, an amount, a row that is gone, or a row
   added in the past.

@@ -16,7 +16,7 @@ NOT_SHOWN = "said_merged_not_shown"
 SPAM_TAGS = {"spam", "ignored", "ignore", "scam"}
 HOW_TOLD_APART = (
     "A change counts as Koinly's recalculation only when all of this is true: only the cost or the "
-    "gain of a sale moved; the gain is still its value less its cost; the asset is one that a done "
+    "gain of a sale moved; the gain fell by what the cost rose; the asset is one that a done "
     "item touches; the sale is not older than that item; and, asset by asset, the moved costs add "
     "up to what the done items brought in. Everything else is listed as not explained. A wrong "
     "click normally changes something else as well (a tag, a type, a value, an amount, or a row "
@@ -370,9 +370,10 @@ class Checker:
         if self.old.when[i] < self.reach[asset][0]:
             return "it is older than the first done item that touches %s" % asset
         if old["Type"] != "transfer":
-            off = money(new, "Net Value (USD)") - money(new, "Sent Cost Basis") - money(new, "Gain (USD)")
+            # The two moves, not the gain itself: Koinly can add a swap's network fee to its gain.
+            off = sum((money(new, c) - money(old, c) for c in ("Sent Cost Basis", "Gain (USD)")), ZERO)
             if abs(off) > Decimal("0.021"):
-                return "its gain is not its value less its cost"
+                return "its gain did not move by what its cost moved"
         return None
 
     def by_asset(self, knock, results):
