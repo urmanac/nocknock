@@ -1488,8 +1488,13 @@ to block 61,419,844 that day, and state at every one of those blocks.
 pays what the added liquidity costs, rounded up, less the fees the range had earned; no token is
 sent to it. Read for the two such deposits after block 61,068,415, both into #3163450 (blocks
 62,215,393 and 62,568,378): cost less payment equals `liquidity before × fee growth / 2^128` in
-both tokens, to the raw unit. `record-harvest` refuses them as `NOT_A_CLAIM`, so these fees are in
-no ledger row; `docs/kb/reconciliation-2026-12-23-harvest-ledger.md` lists them.
+both tokens, to the raw unit. `record-harvest` books them (`ingestion-worker/src/v4_deposit.rs`)
+when both computations agree and nothing else is in the transaction. The cost uses the price of the
+pool's last `Swap` before the deposit; the growth is `getPositionInfo` and `getFeeGrowthInside` at
+the block before. The second is needed: with the last `Swap` left out of the node's answer, cost
+less payment is still above zero in both tokens on both deposits, and wrong. Both receipts hold
+three logs only: the `ModifyLiquidity` and one transfer per token from the wallet to the
+PoolManager. `docs/kb/reconciliation-2026-12-23-harvest-ledger.md` lists them.
 
 **Not read:**
 - **An Aero basic liquidity removal, or a Uniswap v4 one other than the kind above.** These

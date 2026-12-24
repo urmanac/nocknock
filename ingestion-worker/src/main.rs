@@ -133,12 +133,14 @@ mod below_bottom_text;
 mod reserve_path;
 mod structural_channels;
 use structural_channels::*;
-#[allow(dead_code)] // staged (#188): v4_withdrawal uses its receipt helpers; the records read calls the rest later in v0.13.0
+#[allow(dead_code)] // staged (#188): v4_withdrawal and v4_deposit use its receipt helpers; the records read calls the rest later in v0.13.0
 mod records;
-#[allow(dead_code)] // staged (#188), as above; v4_withdrawal uses the split of one withdrawal
+#[allow(dead_code)] // staged (#188), as above; they use the reading of one liquidity change
 mod records_range;
 mod v4_withdrawal;
 use v4_withdrawal::*;
+mod v4_deposit;
+use v4_deposit::*;
 
 // ============================================================
 // Configuration
@@ -3082,6 +3084,10 @@ struct HarvestExportRow {
     amount_human: String,
     usd_value: Option<String>,
     confirmed_at: String,
+    /// Set for fees netted into a deposit, which never arrived in the wallet (#229). The CSV
+    /// has it as the row's description; a JSON row without it has no such key.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    note: Option<String>,
 }
 
 /// Decoded `positions(uint256)` return (12 words).
@@ -3186,3 +3192,5 @@ mod tests_gauge_reward;
 mod tests_structural_channels;
 #[cfg(test)]
 mod tests_v4_withdrawal;
+#[cfg(test)]
+mod tests_v4_deposit;

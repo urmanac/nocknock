@@ -154,8 +154,8 @@ half of #222.
 
 - **Fees netted into a deposit.** When liquidity is added to an open Uniswap v4 range, the pool
   takes the fees the range had earned off what the wallet pays. Nothing is sent to the wallet, so
-  the method above, which reads transfers into it, cannot see them, and `record-harvest` refuses
-  the transaction (`NOT_A_CLAIM`). Two such deposits in the period netted 0.507962 USDC and
+  the method above, which reads transfers into it, cannot see them, and on the day of the
+  reconciliation `record-harvest` refused the transaction (`NOT_A_CLAIM`). Two such deposits in the period netted 0.507962 USDC and
   29.4971011263748511 NOCK, and there were earlier ones. None of it is in the ledger. The second
   addendum lists them; #229 tracks them.
 - **Claims before about 2026-11-23 that paid no NOCK.** The public node does not serve logs
@@ -227,14 +227,32 @@ The receipts, the logs and the pool's stored state are kept in
 `ingestion-worker/testdata/harvest/v4_withdrawals_2026-12.json`, because the public node drops
 logs older than about 31 days.
 
-## Addendum, 2026-12-23: fees netted into deposits, not in the ledger
+## Addendum, 2026-12-23: fees netted into deposits
+
+**Update, later on 2026-12-23 (#229).** The operator decided that these fees are income by default,
+unless their CPA says otherwise. `record-harvest` can now book them for a deposit that is alone in
+its transaction. **At the time of this update none of them had been recorded:** that needs the
+version with this change deployed, and each transaction sent to `record-harvest`. Question for the
+CPA: are fees that a pool took off the price of a deposit, and never paid out, income at the
+deposit's block? Until she answers, the ledger treats them as income at that block.
+
+What such a row means in the tax export:
+
+- The amount stands under "Received Amount", because the export's columns did not change, but it
+  never arrived in the wallet as a transfer. The description says so. Someone adding up wallet
+  receipts will not find it.
+- The deposit's cost is what the wallet paid plus the fees netted: the column "Cost of the
+  liquidity" in the table below. Counting the payment alone would leave the fees out of it.
+
+The rest of this addendum is as it was written before that change, except the sentence that said no
+route records these fees.
 
 Found while the change above was reviewed. Adding liquidity to an open Uniswap v4 range settles
 the fees it has earned: the pool takes them off the payment, and the wallet pays less than the
 added liquidity costs. No token reaches the wallet. `record-harvest` refuses such a transaction
 with `NOT_A_CLAIM`, because the wallet pays out USDC and NOCK in it. **None of these fees are in
-the ledger, and no route records them.** They are in no total of this document. Issue #229 tracks
-them; whether and how they are reported is for the operator and their CPA.
+the ledger.** They are in no total of this document. Issue #229 tracks them; whether and how they
+are reported is for the operator and their CPA.
 
 All of them are on one position, #3163450. For the two below the amounts are exact. Two
 computations agree to the last raw unit in both tokens: the liquidity before the deposit times the
