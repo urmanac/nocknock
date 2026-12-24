@@ -16,7 +16,7 @@
  * the fields it does hold (ticks, nock, weth, the pool's usd_per_nock and the cycle's
  * ETH/USD); a figure that cannot be worked out is left out and said, never zero.
  */
-import { betSuggestionOf, type BetLine, type BetSuggestion } from './betSuggestion';
+import { betSuggestionOf, isEmptyBet, type BetLine, type BetSuggestion } from './betSuggestion';
 import { timeMs, toChartSeries, type ChartSeries, type HistoryEntry } from './timeline';
 
 /** WETH on Base. The pool's token0 decides which way its ticks read. */
@@ -49,9 +49,10 @@ export function venueTag(l: BetLine): string {
   return l.earns === 'swap_fees' && typeof l.venue === 'string' ? ` · ${l.venue}` : '';
 }
 
-/** The bets of the card valued at their own pool's price, not the bet pool's (#211). */
+/** The bets of the card valued at their own pool's price, not the bet pool's (#211). An
+ *  empty bet (#216) has nothing to value. */
 export function ownPoolBets(b: BetSuggestion): BetLine[] {
-  return b.bets.filter((l) => l.price_from === 'own_pool');
+  return b.bets.filter((l) => l.price_from === 'own_pool' && !isEmptyBet(l));
 }
 
 /** What the split's legend says the field is priced at. */
@@ -87,7 +88,7 @@ export interface BetRanges {
   /** The pool's NOCK per WETH this cycle, or null when the pool was not read. */
   price: number | null;
   block: number | null;
-  /** Bets with no range to draw, each with why. */
+  /** Bets not drawn, each with why: no range known, or empty (#216). */
   notDrawn: string[];
 }
 
@@ -108,6 +109,10 @@ export function betRanges(b: BetSuggestion): BetRanges {
   const notDrawn: string[] = [];
   for (const l of b.bets) {
     const id = nftIdOf(l.position_id);
+    if (isEmptyBet(l)) {
+      notDrawn.push(`#${id}: empty, holding nothing (its NFT still exists)`);
+      continue;
+    }
     const r = rangeOf(l, b);
     if (!r) {
       notDrawn.push(`#${id}: its range in NOCK per WETH is not known (no pool read this cycle)`);
@@ -192,6 +197,8 @@ export function betSplit(b: BetSuggestion, ethUsd: number | null): BetSplit {
   const rows: BetSplitRow[] = [];
   const notSplit: string[] = [];
   for (const l of b.bets) {
+    // An empty bet (#216) is no part of the field, and not a figure that is missing.
+    if (isEmptyBet(l)) continue;
     const id = nftIdOf(l.position_id);
     const legs = betLegs(l, b, ethUsd);
     if (!legs) {
@@ -287,6 +294,11 @@ export function betFieldSeries(history: HistoryEntry[], latestData: any, latestG
   }
   const series = toChartSeries(points, syncWindowSeconds);
   return { ...series, read, drawn: points.length };
+}
+
+/** True when no bet holds anything: none tracked, or every one empty (#216). */
+export function noBetsHeld(b: BetSuggestion): boolean {
+  return b.bets.every(isEmptyBet);
 }
 
 /** With no bets counted, the section is one quiet line. */

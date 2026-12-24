@@ -401,8 +401,18 @@ fn bet_line(p: &Position, pool: Option<&BetPoolRead>, eth_usd: Option<f64>, own_
         (a.min(b), a.max(b))
     });
     let (weth, nock) = if weth0 { (p.amount0.clone(), p.amount1.clone()) } else { (p.amount1.clone(), p.amount0.clone()) };
-    let status = if p.in_range { "in_range" } else { "out_of_range" };
-    let holds = if p.in_range {
+    // Empty first (#216): `in_range` compares ticks only, so a withdrawn bet can still carry it.
+    let empty = is_empty_position(p);
+    let status = if empty {
+        "empty"
+    } else if p.in_range {
+        "in_range"
+    } else {
+        "out_of_range"
+    };
+    let holds = if empty {
+        "empty: its liquidity was withdrawn and its NFT still exists".to_string()
+    } else if p.in_range {
         "in range".to_string()
     } else if num(&nock).unwrap_or(0.0) > 0.0 && num(&weth).unwrap_or(0.0) <= 0.0 {
         "out of range, cashed out: it holds only NOCK".to_string()
@@ -839,10 +849,17 @@ pub(crate) fn bet_suggestion(data: &SnapshotData, profile: &OperatorProfile, cfg
     gates.push(json!({ "gate": "nock_floor", "status": if nock_ok { "pass" } else { "fail" }, "text": nock_text }));
     let nock_covered = wallet_nock.is_some_and(|w| w + 1e-9 >= size.nock);
 
-    // Gate 4: no bet in range. A bet out of range is cashed out and blocks nothing.
-    let in_range: Vec<&&Position> = bets.iter().filter(|p| p.in_range).collect();
+    // Gate 4: no bet in range. A bet out of range is cashed out and blocks nothing; an empty
+    // one holds nothing and blocks nothing (#216).
+    let in_range: Vec<&&Position> = bets.iter().filter(|p| p.in_range && !is_empty_position(p)).collect();
+    let empty = bets.iter().filter(|p| is_empty_position(p)).count();
     let range_text = if in_range.is_empty() {
-        if bets.is_empty() { "No bet in range: none is tracked.".to_string() } else { format!("No bet in range: {} tracked, all out of range (cashed out).", bets.len()) }
+        match (bets.len(), empty) {
+            (0, _) => "No bet in range: none is tracked.".to_string(),
+            (n, 0) => format!("No bet in range: {n} tracked, all out of range (cashed out)."),
+            (n, e) if n == e => format!("No bet in range: {n} tracked, {} empty (withdrawn).", if n == 1 { "and it is" } else { "all" }),
+            (n, e) => format!("No bet in range: {n} tracked, {} out of range (cashed out) and {e} empty (withdrawn).", n - e),
+        }
     } else {
         format!("A bet is in range ({} of {} tracked): it is shown instead of a new one.", in_range.len(), bets.len())
     };

@@ -23,7 +23,8 @@ export interface BetGate {
 export interface BetLine {
   position_id: string;
   source?: string | null;
-  status: 'in_range' | 'out_of_range' | string;
+  /** `empty` (2.17.0, #216): its liquidity was withdrawn and its NFT still exists. */
+  status: 'in_range' | 'out_of_range' | 'empty' | string;
   tick_lower: number;
   tick_upper: number;
   low_usd: string | null;
@@ -128,6 +129,9 @@ export function betSuggestionOf(data: any): BetSuggestion | null {
   return b && typeof b === 'object' && typeof b.status === 'string' ? (b as BetSuggestion) : null;
 }
 
+/** A bet that holds nothing (#216), as the worker states it: neither in range nor cashed out. */
+export const isEmptyBet = (l: BetLine): boolean => l.status === 'empty';
+
 /** Whether the card belongs at the top of the page: a bet suggested now, or a bet found in
  *  the gauge waiting for one tap. Everything else is a quiet line. */
 export function betAtTop(b: BetSuggestion | null | undefined): boolean {
@@ -149,9 +153,10 @@ export function betCardView(b: BetSuggestion, syncStatus: SyncStatus | undefined
 /** The one quiet line of a card that is not at the top. */
 export function betQuietLine(b: BetSuggestion): string {
   const open = b.bets.filter((l) => l.status === 'in_range').length;
-  const out = b.bets.length - open;
+  const empty = b.bets.filter(isEmptyBet).length;
+  const out = b.bets.length - open - empty;
   const parts = [b.headline ?? 'Bets: not measured this cycle.'];
-  if (b.bets.length > 0) parts.push(`${open} in range, ${out} cashed out`);
+  if (b.bets.length > 0) parts.push(`${open} in range, ${out} cashed out${empty > 0 ? `, ${empty} empty` : ''}`);
   return parts.join(' · ');
 }
 

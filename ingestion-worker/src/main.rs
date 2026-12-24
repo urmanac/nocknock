@@ -3039,6 +3039,8 @@ mod tests_bet_field;
 #[cfg(test)]
 mod tests_v3_bet;
 #[cfg(test)]
+mod tests_empty_bet;
+#[cfg(test)]
 mod tests_exit;
 #[cfg(test)]
 mod tests_below_bottom;

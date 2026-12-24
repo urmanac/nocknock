@@ -3,7 +3,8 @@
 //! The bet field is every tracked WETH/NOCK bet together. Its split is the sum of the bets'
 //! NOCK legs over the sum of both legs, in USD at the bet pool's price (`nock_usd` and
 //! `weth_usd` of each `bets[]` line, snapshot 2.16.0); a bet with either leg unknown is left
-//! out and counted. The rule reads the whole field only, never one bet: a bet out of its
+//! out and counted, and an empty bet (its liquidity withdrawn, #216) is no part of the field.
+//! The rule reads the whole field only, never one bet: a bet out of its
 //! range holds one token only by construction, so on its own it is always 100% one side.
 //!
 //! `operator_profile.nock_bets.heavy_side_levels_pct` is a list of levels, each above 50 and
@@ -98,6 +99,8 @@ fn legs_cents(b: &Value, usd_per_nock: Option<f64>, eth_usd: Option<f64>) -> Opt
 pub(crate) struct FieldSplit<'a> {
     pub(crate) counted: Vec<(&'a Value, i64, i64)>,
     pub(crate) left_out: Vec<String>,
+    /// Bets with no liquidity (#216): they hold nothing, so they are not in `bets`.
+    pub(crate) empty: Vec<String>,
     pub(crate) bets: usize,
     pub(crate) block: Option<i64>,
 }
@@ -123,11 +126,17 @@ impl FieldSplit<'_> {
 pub(crate) fn field_split(card: &Value, eth_usd: Option<f64>) -> FieldSplit<'_> {
     let u = card.pointer("/pool/usd_per_nock").and_then(|v| v.as_str()).and_then(num);
     let bets: &[Value] = card.get("bets").and_then(|v| v.as_array()).map(Vec::as_slice).unwrap_or(&[]);
-    let mut out = FieldSplit { counted: Vec::new(), left_out: Vec::new(), bets: bets.len(), block: card.pointer("/pool/block").and_then(|v| v.as_i64()) };
+    let mut out = FieldSplit { counted: Vec::new(), left_out: Vec::new(), empty: Vec::new(), bets: 0, block: card.pointer("/pool/block").and_then(|v| v.as_i64()) };
     for b in bets {
+        let id = || b.get("position_id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+        if b.get("status").and_then(|v| v.as_str()) == Some("empty") {
+            out.empty.push(id());
+            continue;
+        }
+        out.bets += 1;
         match legs_cents(b, u, eth_usd) {
             Some((n, w)) => out.counted.push((b, n, w)),
-            None => out.left_out.push(b.get("position_id").and_then(|v| v.as_str()).unwrap_or("").to_string()),
+            None => out.left_out.push(id()),
         }
     }
     out
@@ -255,6 +264,14 @@ pub(crate) fn bet_field_block(card: &Value, eth_usd: Option<f64>, cfg: &NockBets
             },
         )
     };
+    // Why nothing is counted while bets are still tracked (#216).
+    let empty_text = if now.empty.is_empty() {
+        String::new()
+    } else {
+        let ids: Vec<String> = now.empty.iter().map(|p| format!("#{}", nft_tail(p))).collect();
+        let one = ids.len() == 1;
+        format!(" {} bet{} {} empty ({}): withdrawn, holding nothing.", ids.len(), if one { "" } else { "s" }, if one { "is" } else { "are" }, ids.join(", "))
+    };
     // The previous share, or why it is not known.
     let previous: std::result::Result<((f64, f64), Option<i64>), String> = match prev {
         Err(why) => Err(why.to_string()),
@@ -275,8 +292,8 @@ pub(crate) fn bet_field_block(card: &Value, eth_usd: Option<f64>, cfg: &NockBets
     let mut heavy_bets: Vec<Value> = Vec::new();
     let split_text = |np: f64, wp: f64| format!("Bet field: {}% NOCK, {}% WETH", fx(np, 1), fx(wp, 1));
     let (status, text) = match (&levels, shares) {
-        (Err(e), _) if now.bets == 0 => ("invalid", format!("Bet field: no bets counted this cycle; {e}, so no heavy-side rule applies.")),
-        (_, _) if now.bets == 0 => ("no_bets", "Bet field: no bets counted this cycle.".to_string()),
+        (Err(e), _) if now.bets == 0 => ("invalid", format!("Bet field: no bets counted this cycle; {e}, so no heavy-side rule applies.{empty_text}")),
+        (_, _) if now.bets == 0 => ("no_bets", format!("Bet field: no bets counted this cycle.{empty_text}")),
         (Err(e), Some((np, wp))) => ("invalid", format!("{}; {e}, so no heavy-side rule applies.{left_out_text}", split_text(np, wp))),
         (Err(e), None) => ("invalid", format!("Bet field: no bet's NOCK and WETH were valued at the bet pool's price this cycle; {e}, so no heavy-side rule applies.{left_out_text}")),
         (Ok(_), None) => ("not_valued", format!("Bet field: no bet's NOCK and WETH were valued at the bet pool's price this cycle, so the split is not known.{left_out_text}")),

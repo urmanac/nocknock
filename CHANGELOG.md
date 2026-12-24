@@ -58,6 +58,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A withdrawn bet whose NFT was not burned no longer blocks a new one (#216, worker and
+  dashboard; snapshot spec 2.17.0).** The Uniswap v3 bet #6991992 was withdrawn on
+  2026-12-23 and its NFT kept. A position's `in_range` compares ticks only, so the bet was
+  still "in range; $0.00 now" and the gate "a bet is in range" held back every new
+  suggestion while the other gates passed. Now:
+  - A bet whose liquidity is zero is `empty` in `bet_suggestion.bets[].status`. It does not
+    count as in range and blocks nothing. Its line says its liquidity was withdrawn and its
+    NFT still exists, and still states its uncollected fees. Its event is BET EMPTY.
+  - The bet field and its heavy-side levels leave it out. With no other bet, the field is
+    one line that names it; before, it said the bet had not been valued.
+  - The directive's count says "1 empty" where it said "1 cashed out", and so do the
+    dashboard's summary, badge and quiet line. The dashboard's summary also counted other
+    empty ranges as in range; it now counts them as empty, as the directive does.
+  - Liquidity that was not read is not zero: that bet counts as before. `in_range` itself
+    is unchanged.
+
+  Tests on the deployed worker's snapshot of that evening
+  (`testdata/bets/live_empty_v3_bet_2026-12-23.json`).
+
 - **Bets are labelled as bets, and the rows that hold nothing go in one tap (#202).**
   The tracked-from-the-chain list called every WETH/NOCK bet "LP, never a rebuild target;
   tracked by itself: it matched a suggested rung". A bet is found staked in the bet gauge
