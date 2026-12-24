@@ -164,22 +164,22 @@ fn word_i128(w: &str) -> Option<i128> {
 
 /// One `ModifyLiquidity` made through the v4 position manager.
 #[derive(Debug, Clone, PartialEq)]
-struct Modify {
-    pool: String,
-    lower: i32,
-    upper: i32,
-    delta: i128,
-    nft_id: u64,
-    log_index: i64,
+pub(crate) struct Modify {
+    pub(crate) pool: String,
+    pub(crate) lower: i32,
+    pub(crate) upper: i32,
+    pub(crate) delta: i128,
+    pub(crate) nft_id: u64,
+    pub(crate) log_index: i64,
 }
 
-fn is_modify(log: &serde_json::Value) -> bool {
+pub(crate) fn is_modify(log: &serde_json::Value) -> bool {
     log_address(log) == V4_POOL_MANAGER_BASE && topics_of(log).first().is_some_and(|t| t == V4_MODIFY_LIQUIDITY_TOPIC)
 }
 
 /// None when the event was not made through the position manager; an error when it was and
 /// cannot be read.
-fn read_modify(log: &serde_json::Value) -> Option<std::result::Result<Modify, String>> {
+pub(crate) fn read_modify(log: &serde_json::Value) -> Option<std::result::Result<Modify, String>> {
     let t = topics_of(log);
     if t.get(2)?.trim_start_matches("0x") != addr_word(UNISWAP_V4_POSM_BASE) {
         return None;
@@ -224,12 +224,33 @@ fn pool_pays_another(receipt: &serde_json::Value, wallet: &str) -> bool {
     })
 }
 
+/// What the position's one liquidity change moved to the wallet, less what the wallet paid,
+/// or why the transaction's transfers are not that change alone. Pure.
+pub(crate) fn position_transfers(receipt: &serde_json::Value, wallet: &str) -> std::result::Result<Legs, String> {
+    // Any second ModifyLiquidity, whoever made it, may share the wallet's transfers.
+    let events = logs_of(receipt).iter().filter(|l| is_modify(l)).count();
+    if events != 1 {
+        return Err(format!("the transaction has {events} ModifyLiquidity events, so its transfers cannot be split between them"));
+    }
+    if has_swap(receipt) {
+        return Err("the transaction also swaps, so its transfers are not the position's alone".to_string());
+    }
+    if pool_pays_another(receipt, wallet) {
+        return Err("USDC or NOCK moved between the pool and an address other than the wallet, so the wallet's transfers are not all of the position's".to_string());
+    }
+    let net = |token: &str| net_transferred(receipt, token, V4_POOL_MANAGER_BASE, wallet);
+    match (net(USDC_BASE_LC), net(NOCK_BASE_LC)) {
+        (Some(usdc), Some(nock)) => Ok(Legs { usdc, nock }),
+        _ => Err("a token transfer in the transaction could not be read".to_string()),
+    }
+}
+
 /// (block, log index) of a log: its place in the chain.
-fn log_place(log: &serde_json::Value) -> Option<(i64, i64)> {
+pub(crate) fn log_place(log: &serde_json::Value) -> Option<(i64, i64)> {
     Some((hex_field(log, "blockNumber")?, hex_field(log, "logIndex")?))
 }
 
-fn is_pool_swap(log: &serde_json::Value, pool: &str) -> bool {
+pub(crate) fn is_pool_swap(log: &serde_json::Value, pool: &str) -> bool {
     let t = topics_of(log);
     log_address(log) == V4_POOL_MANAGER_BASE && t.first().is_some_and(|x| x == V4_SWAP_TOPIC) && t.get(1).is_some_and(|x| x == pool)
 }
@@ -246,7 +267,7 @@ pub(crate) fn last_swap_before<'a>(logs: &'a [serde_json::Value], pool: &str, be
 
 /// The tick and sqrt price an evidence log leaves the pool at, checked: a swap of this pool,
 /// before the withdrawal's own event.
-fn evidence_price(log: &serde_json::Value, pool: &str, before: (i64, i64)) -> std::result::Result<(i32, Big), String> {
+pub(crate) fn evidence_price(log: &serde_json::Value, pool: &str, before: (i64, i64)) -> std::result::Result<(i32, Big), String> {
     if !is_pool_swap(log, pool) {
         return Err("evidence_inconsistent: the price log is not a swap of this range's pool".to_string());
     }
@@ -262,8 +283,12 @@ fn evidence_price(log: &serde_json::Value, pool: &str, before: (i64, i64)) -> st
 }
 
 /// What the liquidity a withdrawal removed was worth without fees, rounded down as the pool
-/// rounds it, or why that is not known. `received` is what the withdrawal paid the wallet. Pure.
-fn withdrawn_principal(m: &Modify, block: i64, received: Legs, evidence: Option<&std::result::Result<serde_json::Value, String>>) -> std::result::Result<Legs, String> {
+/// rounds it, or why that is not known. `received` is what the withdrawal paid the wallet.
+/// A withdrawal that paid exactly zero of one token is read as entirely in the other. If the
+/// price was in fact inside the range by less than one raw unit of the missing token, that
+/// overstates the principal by at most one raw unit's worth (0.000001 USDC, or what
+/// 0.000001 USDC buys in NOCK), so fees are never overstated. Pure.
+pub(crate) fn withdrawn_principal(m: &Modify, block: i64, received: Legs, evidence: Option<&std::result::Result<serde_json::Value, String>>) -> std::result::Result<Legs, String> {
     let l = Big::from_u128(m.delta.unsigned_abs());
     let (tick, sqrt_p) = match (received.usdc, received.nock) {
         (0, 0) => return Err(format!("the withdrawal in block {block} paid the wallet nothing")),
@@ -320,28 +345,10 @@ pub(crate) fn range_records(receipts: &[&RecordReceipt], inputs: &RecordInputs) 
     let mut by_nft: BTreeMap<u64, Vec<Step>> = BTreeMap::new();
     let mut not_read: Vec<String> = Vec::new();
     for r in receipts {
-        // Any second ModifyLiquidity, whoever made it, may share the wallet's transfers.
-        let events: Vec<&serde_json::Value> = logs_of(&r.receipt).iter().filter(|l| is_modify(l)).collect();
-        let received = || -> std::result::Result<Legs, String> {
-            if events.len() != 1 {
-                return Err(format!("the transaction has {} ModifyLiquidity events, so its transfers cannot be split between them", events.len()));
-            }
-            if has_swap(&r.receipt) {
-                return Err("the transaction also swaps, so its transfers are not the position's alone".to_string());
-            }
-            if pool_pays_another(&r.receipt, inputs.wallet) {
-                return Err("USDC or NOCK moved between the pool and an address other than the wallet, so the wallet's transfers are not all of the position's".to_string());
-            }
-            let net = |token: &str| net_transferred(&r.receipt, token, V4_POOL_MANAGER_BASE, inputs.wallet);
-            match (net(USDC_BASE_LC), net(NOCK_BASE_LC)) {
-                (Some(usdc), Some(nock)) => Ok(Legs { usdc, nock }),
-                _ => Err("a token transfer in the transaction could not be read".to_string()),
-            }
-        };
-        for m in events.iter().filter_map(|l| read_modify(l)) {
+        for m in logs_of(&r.receipt).iter().filter(|l| is_modify(l)).filter_map(read_modify) {
             match m {
                 Err(why) => not_read.push(format!("{}: {why}", r.tx_hash)),
-                Ok(m) => by_nft.entry(m.nft_id).or_default().push(Step { r, m, received: received() }),
+                Ok(m) => by_nft.entry(m.nft_id).or_default().push(Step { r, m, received: position_transfers(&r.receipt, inputs.wallet) }),
             }
         }
     }

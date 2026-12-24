@@ -522,6 +522,8 @@ pub(crate) const INSERT_HARVEST_SQL: &str = "INSERT INTO harvest_events \
 /// (approved but not yet broadcast): the client should surface that state and retry.
 /// A transaction refused as PRINCIPAL_NOT_SEPARABLE or NOT_A_CLAIM still books the AERO its
 /// gauge's own event proves, alone, and names every leg left out (#222, gauge_reward.rs).
+/// A Uniswap v4 USDC/NOCK withdrawal books its fees: its principal is computed and left out
+/// (#222, v4_withdrawal.rs).
 pub(crate) async fn record_harvest_handler(
     Extension(state): Extension<Arc<AppState>>,
     Json(req): Json<RecordHarvestRequest>,
@@ -576,6 +578,9 @@ pub(crate) struct VerifiedHarvest {
     pub(crate) tx_hash: String,
     pub(crate) transfers: Vec<ParsedHarvestTransfer>,
     pub(crate) principal_excluded: Vec<ParsedHarvestTransfer>,
+    /// How that principal was computed, for a Uniswap v4 withdrawal (#222). None when the
+    /// receipt itself states it.
+    pub(crate) principal_evidence: Option<PrincipalEvidence>,
     /// Set when only the gauge-proven AERO of an otherwise refused transaction is booked (#222).
     pub(crate) left_out: Option<LeftOut>,
     pub(crate) block_number: i64,
@@ -645,10 +650,13 @@ pub(crate) async fn verify_harvest(
     // A liquidity removal that cannot be split is named as one (#156) before the claim
     // check below: an Aero basic withdrawal also pays the LP token out of the wallet, and
     // "swap or deposit" would be the wrong explanation.
-    let mut only_aero = match scan_liquidity_decreases(&receipt) {
-        Ok(_) => None,
-        Err(refusal) => Some(proven_or(refusal)?),
+    // A Uniswap v4 withdrawal that is nothing else has a principal that can be computed (#222).
+    let (v4, refusal) = match read_v4_withdrawal(&receipt, wallet) {
+        Ok(Some(w)) => (Some(w), None),
+        Ok(None) => (None, scan_liquidity_decreases(&receipt).err()),
+        Err(refusal) => (None, Some(refusal)),
     };
+    let mut only_aero = refusal.map(proven_or).transpose()?;
     // A claim only pays the wallet (#157): a swap, deposit or purchase is refused. The
     // ETH it sent is on the transaction, not the receipt.
     let tx_payload = json!({
@@ -671,7 +679,9 @@ pub(crate) async fn verify_harvest(
         }
     }
 
+    let no_block = || unavailable("The receipt has no block number, so the claim cannot be dated; not recorded");
     let mut fees = FeeSplit { fees: Vec::new(), principal: Vec::new() };
+    let mut evidence = None;
     if only_aero.is_none() {
         // One row per token: several payments of one token in the transaction are summed.
         let transfers = merge_harvest_transfers(parse_harvest_transfers(&receipt, wallet))
@@ -685,10 +695,20 @@ pub(crate) async fn verify_harvest(
         // Principal is not income (#156). Liquidity removed in this transaction is taken out
         // of what the wallet received before anything is booked; principal that cannot be
         // read from the receipt is refused with nothing recorded.
-        match split_principal(http, rpc_url, &receipt, wallet, block_number, transfers).await {
-            Ok(split) => fees = split,
-            Err((_, refusal)) if refusal.code == "PRINCIPAL_NOT_SEPARABLE" => only_aero = Some(proven_or(refusal)?),
-            Err((status, refusal)) => return Err(harvest_refusal(status, refusal.code, format!("{}; nothing recorded", refusal.detail))),
+        let nothing = |(status, refusal): (StatusCode, PrincipalRefusal)| harvest_refusal(status, refusal.code, format!("{}; nothing recorded", refusal.detail));
+        match v4 {
+            // Its transfers are all the pool's USDC and NOCK, so there is no AERO to prove.
+            Some(_) if block_number <= 0 => return Err(no_block()),
+            Some(w) => {
+                let (split, how) = fetch_v4_split(http, rpc_url, &w, transfers).await.map_err(nothing)?;
+                fees = split;
+                evidence = Some(how);
+            }
+            None => match split_principal(http, rpc_url, &receipt, wallet, block_number, transfers).await {
+                Ok(split) => fees = split,
+                Err((_, refusal)) if refusal.code == "PRINCIPAL_NOT_SEPARABLE" => only_aero = Some(proven_or(refusal)?),
+                Err(e) => return Err(nothing(e)),
+            },
         }
     }
     let left_out = match only_aero {
@@ -707,7 +727,7 @@ pub(crate) async fn verify_harvest(
             json!({
                 "error": "PRINCIPAL_ONLY",
                 "detail": "The transaction only returns liquidity (principal); it pays no fees, so nothing is recorded",
-                "principal_excluded": principal_json(&fees.principal),
+                "principal_excluded": principal_json(&fees.principal, evidence.as_ref()),
             }),
         ));
     }
@@ -716,12 +736,12 @@ pub(crate) async fn verify_harvest(
     // the tax year. There is no wall-clock fallback (#218): a claim recorded in January for
     // a December transaction would land in the wrong year. No block, or no block time: no row.
     if block_number <= 0 {
-        return Err(unavailable("The receipt has no block number, so the claim cannot be dated; not recorded"));
+        return Err(no_block());
     }
     let Some(confirmed_at) = fetch_block_time(http, rpc_url, block_number).await else {
         return Err(unavailable("Could not read the block timestamp; not recorded"));
     };
-    Ok(VerifiedHarvest { tx_hash, transfers: fees.fees, principal_excluded: fees.principal, left_out, block_number, confirmed_at })
+    Ok(VerifiedHarvest { tx_hash, transfers: fees.fees, principal_excluded: fees.principal, principal_evidence: evidence, left_out, block_number, confirmed_at })
 }
 
 /// Records what `verify_harvest` allows: each row priced at the transaction's block and
@@ -732,7 +752,7 @@ pub(crate) async fn record_harvest_from(state: &AppState, alchemy_url: &str, wal
         let snapshot = state.latest_snapshot.lock().await;
         known_gauges(&state.config.positions, snapshot.as_ref().map(|s| &s.data))
     };
-    let VerifiedHarvest { tx_hash, transfers, principal_excluded, left_out, block_number, confirmed_at } =
+    let VerifiedHarvest { tx_hash, transfers, principal_excluded, principal_evidence, left_out, block_number, confirmed_at } =
         match verify_harvest(&state.http_client, alchemy_url, wallet, &req.tx_hash, &gauges).await {
             Ok(v) => v,
             Err((status, body)) => return (status, Json(body)).into_response(),
@@ -870,7 +890,8 @@ pub(crate) async fn record_harvest_from(state: &AppState, alchemy_url: &str, wal
     }
     // `priced`: rows that were already in the ledger without a USD value and now have one.
     // `principal_excluded`: liquidity returned in the transaction, not booked (#156).
-    Json(recorded_answer(recorded, skipped, priced, &principal_excluded, left_out.as_ref())).into_response()
+    let principal = principal_json(&principal_excluded, principal_evidence.as_ref());
+    Json(recorded_answer(recorded, skipped, priced, principal, left_out.as_ref())).into_response()
 }
 
 /// The 200 answer. `left_out` is present only when just the proven AERO of a refused
@@ -879,14 +900,14 @@ pub(crate) fn recorded_answer(
     recorded: Vec<serde_json::Value>,
     skipped: usize,
     priced: Vec<serde_json::Value>,
-    principal_excluded: &[ParsedHarvestTransfer],
+    principal_excluded: serde_json::Value,
     left_out: Option<&LeftOut>,
 ) -> serde_json::Value {
     let mut answer = json!({
         "recorded": recorded,
         "already_present": skipped,
         "priced": priced,
-        "principal_excluded": principal_json(principal_excluded),
+        "principal_excluded": principal_excluded,
     });
     if let Some(l) = left_out {
         answer["left_out"] = json!(l);
@@ -908,12 +929,19 @@ pub(crate) fn already_recorded_answer(skipped: usize, left_out: Option<&LeftOut>
     }
 }
 
-/// Response shape of the principal a recording left out (#156).
-fn principal_json(principal: &[ParsedHarvestTransfer]) -> serde_json::Value {
-    json!(principal
+/// Response shape of the principal a recording left out (#156). `evidence` is present only
+/// for a principal that was computed, a Uniswap v4 withdrawal's (#222). Pure.
+pub(crate) fn principal_json(principal: &[ParsedHarvestTransfer], evidence: Option<&PrincipalEvidence>) -> serde_json::Value {
+    principal
         .iter()
-        .map(|p| json!({ "token_symbol": p.token_symbol, "token_address": p.token_address, "amount_human": p.amount_human }))
-        .collect::<Vec<_>>())
+        .map(|p| {
+            let mut row = json!({ "token_symbol": p.token_symbol, "token_address": p.token_address, "amount_human": p.amount_human });
+            if let Some(e) = evidence {
+                row["evidence"] = json!(e);
+            }
+            row
+        })
+        .collect()
 }
 
 /// Take the principal of every liquidity decrease in the receipt out of the merged

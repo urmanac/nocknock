@@ -146,7 +146,28 @@ export interface RecordHarvestResponse {
   }>;
   already_present: number;
   /** Liquidity the transaction returned, left out of the ledger (#156). */
-  principal_excluded?: Array<{ token_symbol: string; token_address: string; amount_human: string }>;
+  principal_excluded?: Array<{
+    token_symbol: string;
+    token_address: string;
+    amount_human: string;
+    /** How a Uniswap v4 withdrawal's principal was computed (#222). */
+    evidence?: {
+      position_id: string;
+      pool_id: string;
+      tick_lower: number;
+      tick_upper: number;
+      liquidity_removed: string;
+      swap: {
+        tx_hash: string;
+        block_number: number;
+        log_index: number;
+        sqrt_price_x96: string;
+        tick: number;
+        usdc_per_nock: string;
+      } | null;
+      statement: string;
+    };
+  }>;
   /** Only the gauge-proven AERO of an otherwise refused transaction was recorded (#222). */
   left_out?: {
     code: string;

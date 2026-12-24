@@ -1023,7 +1023,7 @@ paths:
         by a position manager). Only the remainder is booked; the principal left out is
         returned in `principal_excluded`. Principal that cannot be read from the receipt
         is refused with nothing recorded (422 PRINCIPAL_NOT_SEPARABLE): a Uniswap v4
-        liquidity removal (negative ModifyLiquidity; the event has no amounts), an Aero
+        liquidity removal other than the ones described next, an Aero
         basic or v2-style pool Burn, a concentrated pool Burn for an owner that is not
         one of those position managers, a decrease whose principal is not collected in
         the same transaction to the wallet, the position manager or the contract the
@@ -1036,6 +1036,21 @@ paths:
         position's liquidity decreased in one transaction and collected in a later one,
         while the position still holds liquidity, is booked in full by the later one;
         the Uniswap and Aero apps decrease and collect in one transaction.
+        A Uniswap v4 USDC/NOCK withdrawal books its fees (#222). The pool pays principal and
+        fees in one transfer per token and its ModifyLiquidity event states no amounts, so
+        the principal is computed: what the pool returns for the liquidity removed, on the
+        event's ticks, at the price the pool's last Swap before the event (by block and log
+        index) left it at, rounded down as the pool rounds it. Fees are what the wallet
+        received less that, in raw units. When one token came out as exactly zero the range
+        was entirely in the other and no price is read. This holds only when the wallet sent
+        the transaction, it has one ModifyLiquidity, through the position manager, in a known
+        USDC/NOCK pool, it has no swap, and every ERC-20 transfer in it is USDC or NOCK from
+        the PoolManager to the wallet; otherwise it is refused as PRINCIPAL_NOT_SEPARABLE
+        with the reason. The Swap is read with eth_getLogs in at most four windows of 45,000
+        blocks that end at the withdrawal. No Swap in them, or more principal than was
+        received in either token, is PRINCIPAL_NOT_SEPARABLE; a node that refuses, or whose
+        answer does not hold the withdrawal itself, is 503 POOL_PRICE_UNREADABLE. The
+        evidence is in `principal_excluded[].evidence`, also on a PRINCIPAL_ONLY answer.
         AERO proven by its gauge is recorded even when the rest is refused (#222). The Aero
         app claims a staked position's AERO inside the transaction that withdraws or tops up
         the position. When the transaction is refused as PRINCIPAL_NOT_SEPARABLE or
@@ -1047,9 +1062,7 @@ paths:
         proves nothing. Known gauges are the ones the operator's positions have been staked
         in (a list in the worker, so a claim stays provable after its position is closed or
         untracked), each gauge_address in config.yaml, and those the latest cycle read.
-        No route records the legs left out yet: a repeat answers 409 and adds nothing. A row
-        is unique by (transaction, token) and an insert never changes one, so they can be
-        added once the worker can split them (#222, second half).
+        No route records the legs left out: a repeat answers 409 and adds nothing.
         tx_hash is accepted in any letter case, with or without 0x, and is stored and
         answered in lower case with 0x, so one transaction is never booked twice.
         A row is dated by its block's time, never by the time of recording (#218): when the
@@ -1121,6 +1134,31 @@ paths:
                         token_symbol: { type: string }
                         token_address: { type: string }
                         amount_human: { type: string }
+                        evidence:
+                          type: object
+                          description: >
+                            Present only for a Uniswap v4 withdrawal, whose principal is
+                            computed: from what. The same on each entry. (#222)
+                          properties:
+                            position_id: { type: string }
+                            pool_id: { type: string }
+                            tick_lower: { type: integer }
+                            tick_upper: { type: integer }
+                            liquidity_removed: { type: string }
+                            swap:
+                              type: object
+                              nullable: true
+                              description: >
+                                The pool's last Swap before the withdrawal. Null when one
+                                token came out as exactly zero and no price is needed.
+                              properties:
+                                tx_hash: { type: string }
+                                block_number: { type: integer }
+                                log_index: { type: integer }
+                                sqrt_price_x96: { type: string }
+                                tick: { type: integer }
+                                usdc_per_nock: { type: string, description: The same price, cut to 10 places }
+                            statement: { type: string }
                   left_out:
                     type: object
                     description: >
@@ -1169,7 +1207,8 @@ paths:
           description: >
             No RPC key configured; the receipt, the transaction or its block's time could
             not be read, or the receipt has no block number (RPC_UNAVAILABLE); or a position the transaction touches could not be read
-            (POSITION_UNREADABLE). Nothing is recorded.
+            (POSITION_UNREADABLE); or the pool's price before a Uniswap v4 withdrawal could
+            not be read (POOL_PRICE_UNREADABLE, #222). Nothing is recorded.
 
   /tax/export:
     get:

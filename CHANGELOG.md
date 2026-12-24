@@ -65,6 +65,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The fees inside a Uniswap v4 withdrawal are booked (#222, second half; worker).** A v4
+  withdrawal pays principal and fees in one transfer per token, and its event states no
+  amounts, so `record-harvest` refused it whole. For a USDC/NOCK withdrawal the wallet sent,
+  with one liquidity change, no swap and no other transfer, the principal is now computed: what
+  the pool returns for that liquidity on those ticks at the price its last swap before the
+  withdrawal left it at, rounded down as the pool rounds it. The fees are what was received
+  less that. When one token came out as exactly zero no price is needed.
+  - The swap is read with `eth_getLogs` in at most four windows of 45,000 blocks. The answer has
+    to hold the withdrawal's own event, or the node is taken to be behind. A node that refuses
+    is 503 `POOL_PRICE_UNREADABLE`; no swap in the windows, more principal than was received, or
+    a transaction that is not the withdrawal alone is 422 `PRINCIPAL_NOT_SEPARABLE`. Nothing is
+    recorded, and the detail says why.
+  - `principal_excluded` gains `evidence` on these withdrawals: the position, the liquidity, and
+    the swap's hash, block and price. A withdrawal without fees answers `PRINCIPAL_ONLY` with
+    the same evidence.
+  - The wallet's fifteen v4 withdrawals since 2026-11-24 paid 2.555798 USDC and
+    3057.2772305530460147 NOCK in fees, twelve of them any. The pool's own fee bookkeeping gives
+    the same amounts to the last raw unit. They are not in the ledger until they are recorded;
+    the addendum of `docs/kb/reconciliation-2026-12-23-harvest-ledger.md` lists each.
 - **AERO claimed inside a withdrawal or a top-up is booked (#222, first half; worker).**
   The Aero app claims a staked position's AERO in the transaction that withdraws it or adds
   to it. `record-harvest` refused those transactions whole, so 7.119379 AERO in eight of them
@@ -74,11 +93,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   minted to the wallet. The answer gains `left_out`: every other leg, and why it was refused.
   A repeat (409) says the same instead of "all transfers are already in the ledger". An event
   from an unknown contract proves nothing, and amounts that differ are refused with the
-  reason. Nothing records the other legs yet: a repeat answers 409 and adds nothing. The
-  ledger's key (transaction, token) leaves room for them once the worker can split them
-  (#222, second half). Answers to claims accepted before are
+  reason. Nothing records the other legs: a repeat answers 409 and adds nothing. The
+  ledger's key (transaction, token) leaves room for them. Answers to claims accepted before are
   unchanged: the 48 claims recorded on 2026-12-23 were replayed and compared with the
-  deployed worker's own answers (all but the NOCK price, which its database holds). Fees inside a Uniswap v4 withdrawal are still refused (#222, second half).
+  deployed worker's own answers (all but the NOCK price, which its database holds).
 - **One transaction is one set of ledger rows however its hash is written (#222, worker).**
   `record-harvest` stored the hash as it was sent, and the ledger's key is case-sensitive.
   The same transaction sent again without `0x`, or in upper case, would have been verified
