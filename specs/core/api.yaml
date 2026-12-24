@@ -486,15 +486,18 @@ paths:
         questions, one per direction (`to`, `from`) and category (`external`, `internal`,
         `erc20`, `erc721`, `erc1155`), each with its own cursor, and stores the receipt and
         the transaction of every hash listed, oldest first; those that failed in an earlier
-        read come last. A cursor never passes a hash that was not stored. When the index no
-        longer lists such a hash, its receipt is asked for all the same. It is let go only
-        when the node has no receipt for it and its block, read whole, does not hold it
-        (`not_on_chain`). A closed year is listed whole again by later reads, until a
-        listing made a day or more after the year ended brings nothing new. The read then
-        takes the wallet's transaction count and balance at the year's edges, also when a
-        hash could not be stored, and looks for each nonce nobody holds by bisecting the
-        count; failed transactions are found this way when the index does not list them. A
-        hash, nonce or block the node refuses is named and passed over.
+        read come last. A cursor never passes a hash that was not stored. What a listing
+        brought is stored or named, also when a later page is refused or the read stops.
+        When the index no longer lists such a hash, its receipt is asked for all the same. It
+        is let go only when two reads found no receipt for it and its block, read whole,
+        without it (`not_on_chain`); later reads still ask for its receipt. A closed
+        year is listed whole again by later reads, until a listing made a day or more
+        after the year ended brings nothing new. The read then takes the wallet's
+        transaction count and balance at the year's edges, also when a hash could not be
+        stored, and looks for each nonce nobody holds by bisecting the count; failed
+        transactions are found this way when the index does not list them. A
+        page of the index, hash, nonce, balance or block the node refuses or does not answer
+        is named and passed over.
         Last, it reads the hashes other tables of the database name and the index did not.
 
         The answer comes within 20 seconds. The read runs in its own task. It starts no
@@ -510,7 +513,7 @@ paths:
           description: |
             The status body with `read`: `finished` (with `stored`, and `stopped`), or
             `cooldown` with `retry_after_seconds`. `stopped` says in words why the read ended
-            or what it left open: hashes not stored, a refused category, missing nonces, a
+            or what it left open: hashes not stored, a query not listed to its end, missing nonces, a
             check that could not be made, a listing still due. Null only when none of these
             is left. Null is not a proof: `none_missing` and `unexplained_wei` are.
           content:
@@ -1581,16 +1584,16 @@ components:
                 type: object
                 description: 'done (null while the year is open), from (when a second whole listing counts), text'
               cursors: { type: array, items: { type: object }, description: 'direction, category, through_block, finished, listed_to_block (the furthest block a listing has reached; beyond through_block while a hash not stored holds that), listings, listed_at (the time of the finalized block the last whole listing was read at), listed_late (null while listed only once: not measured), last_error' }
-              checked_to_block: { type: integer, format: int64, nullable: true }
+              checked_to_block: { type: integer, format: int64, nullable: true, description: 'Where the transaction count was read' }
               nonces:
                 type: object
                 description: 'read, from, to, expected, held, missing_count, missing (ranges), used_by_no_transaction (an EIP-7702 authorization the wallet signed used it), outside, none_missing (null when not read up to the end of the year, or to the finalized block of an open one), text (names the blocks not checked)'
               eth:
                 type: object
-                description: 'read, balance_start_wei, balance_end_wei, unexplained_wei (null when not computed, or not read up to the end; "0" when every movement is accounted for), text'
+                description: 'read, checked_to_block (where the balance was read, apart from the count), balance_start_wei, balance_end_wei, unexplained_wei (null when not computed, or not read up to the end; "0" when every movement is accounted for), text'
               backlog: { type: integer, description: 'Hashes listed and not stored' }
               not_stored: { type: array, items: { type: object }, description: 'At most 50: tx_hash, block, reason (it says so when the index no longer lists the hash). Kept until stored, or until it is in not_on_chain' }
-              not_on_chain: { type: array, items: { type: object }, description: 'tx_hash, block, reason: the index listed it once and then no longer, the node has no receipt for it, and its block, read whole, does not hold it. No longer waited for' }
+              not_on_chain: { type: array, items: { type: object }, description: 'tx_hash, block, reason: the index listed it once and then no longer, and two reads found no receipt for it and its block, read whole, without it. No longer waited for; its receipt is still asked for, and one that is stored after all is not here' }
               last_error: { type: string, nullable: true, description: 'Why the nonce or balance check could not be made or finished' }
     HistoryTransaction:
       type: object

@@ -126,8 +126,19 @@ struct Faults {
     /// Methods refused, with this many characters before the URL in the refusal.
     no_method: Vec<String>,
     refusal_padding: usize,
-    /// Methods answered with HTTP 429.
+    /// Methods, and categories of the index, answered with HTTP 429.
     limited_methods: Vec<String>,
+    /// Categories of the index answered with HTTP 500 and no JSON.
+    silent: Vec<String>,
+    /// (category, page key) the index refuses.
+    refused_pages: Vec<(String, String)>,
+    /// The same, answered with HTTP 429, and answered after 1.5 seconds.
+    limited_pages: Vec<(String, String)>,
+    slow_pages: Vec<(String, String)>,
+    /// Hashes whose entry in the index cannot be read.
+    garbled: HashSet<String>,
+    /// Hashes the index lists in another block than theirs.
+    index_block: HashMap<String, i64>,
     /// Blocks list their transactions as hashes, though objects were asked for.
     bare_blocks: bool,
     /// A page is cut at its size and no key says that more follows.
@@ -159,7 +170,8 @@ impl Chain {
     fn entries(&self, direction: &str, category: &str, from: i64, to: i64) -> Vec<Value> {
         let mut out = Vec::new();
         for (tx, r) in &self.txs {
-            let (hash, block) = (r["transactionHash"].as_str().unwrap(), num(tx, "blockNumber"));
+            let hash = r["transactionHash"].as_str().unwrap();
+            let block = self.faults.index_block.get(hash).copied().unwrap_or_else(|| num(tx, "blockNumber"));
             if block < from || block > to || r["status"] != "0x1" || self.faults.unlisted.contains(hash) {
                 continue;
             }
@@ -192,6 +204,9 @@ impl Chain {
             }
         }
         out.sort_by_key(|e| num(e, "blockNum"));
+        for e in out.iter_mut().filter(|e| self.faults.garbled.contains(e["hash"].as_str().unwrap())) {
+            e["category"] = Value::Null;
+        }
         out
     }
 
@@ -246,6 +261,9 @@ impl Chain {
                 if self.faults.refused.iter().any(|c| c == category) {
                     return json!({ "error": { "code": -32602, "message": format!("category {category} is not supported on this network") } });
                 }
+                if self.faults.refused_pages.iter().any(|(c, k)| c == category && q["pageKey"] == k.as_str()) {
+                    return refusal("this page");
+                }
                 let direction = if q.get("toAddress").is_some() { "to" } else { "from" };
                 let all = self.entries(direction, category, block_arg(&q["fromBlock"]).unwrap(), block_arg(&q["toBlock"]).unwrap());
                 let at: usize = q.get("pageKey").map_or(0, |k| k.as_str().unwrap().parse().unwrap());
@@ -276,16 +294,22 @@ async fn node(txs: Vec<(Value, Value)>, faults: Faults) -> (String, SharedChain)
             let (answer, delay) = {
                 let mut c = chain.lock().unwrap();
                 let method = req["method"].as_str().unwrap().to_string();
+                let category = req["params"][0]["category"][0].as_str().unwrap_or_default().to_string();
+                let page = (category.clone(), req["params"][0]["pageKey"].as_str().unwrap_or_default().to_string());
                 c.asked.push((method.clone(), req["params"].clone()));
-                let limited = c.faults.limit_after.is_some_and(|n| c.asked.len() > n) || c.faults.limited_methods.contains(&method);
-                (if limited { None } else { Some(c.answer(&method, &req["params"])) }, c.faults.delay)
+                let limited = c.faults.limit_after.is_some_and(|n| c.asked.len() > n) || c.faults.limited_methods.iter().any(|m| *m == method || *m == category) || c.faults.limited_pages.contains(&page);
+                let delay = if c.faults.slow_pages.contains(&page) { Duration::from_millis(1500) } else { c.faults.delay };
+                if c.faults.silent.contains(&category) {
+                    return (StatusCode::INTERNAL_SERVER_ERROR, "upstream error").into_response();
+                }
+                (if limited { None } else { Some(c.answer(&method, &req["params"])) }, delay)
             };
             tokio::time::sleep(delay).await;
             match answer {
-                None => (StatusCode::TOO_MANY_REQUESTS, Json(json!({ "error": { "code": 429, "message": "compute units per second capacity exceeded" } }))),
+                None => (StatusCode::TOO_MANY_REQUESTS, Json(json!({ "error": { "code": 429, "message": "compute units per second capacity exceeded" } }))).into_response(),
                 Some(mut a) => {
                     a["jsonrpc"] = json!("2.0");
-                    (StatusCode::OK, Json(a))
+                    (StatusCode::OK, Json(a)).into_response()
                 }
             }
         }
@@ -432,26 +456,31 @@ fn test_a_page_that_is_not_what_was_asked_for_is_an_error() {
     let chain = Chain { txs: real_txs(), page: 1000, pinned: PINNED, faults: Faults::default(), asked: vec![], host: String::new(), wallet: WALLET.to_string() };
     let good = chain.entries("from", "external", 0, PINNED);
     assert_eq!(good.len(), 15, "the failed one is not listed");
-    let parse = |v: &Value| parse_index_page(v, WALLET, "from", "external", (0, PINNED));
-    let (entries, key) = parse(&page(good.clone())).unwrap();
-    assert_eq!((entries.len(), key), (15, None));
-    assert_eq!(parse(&json!({ "transfers": [], "pageKey": "" })).unwrap(), (vec![], None));
-    assert_eq!(parse(&json!({ "transfers": [], "pageKey": "k" })).unwrap().1.as_deref(), Some("k"));
+    let parse = |v: &Value| parse_index_page(v, WALLET, "from", "external", (0, PINNED), 0);
+    let whole = parse(&page(good.clone()));
+    assert_eq!((whole.entries.len(), whole.in_order_to, whole.next), (15, num(&good[14], "blockNum"), Ok(None)));
+    assert_eq!(parse(&json!({ "transfers": [], "pageKey": "" })), IndexPage { entries: vec![], in_order_to: 0, next: Ok(None) });
+    assert_eq!(parse(&json!({ "transfers": [], "pageKey": "k" })).next, Ok(Some("k".to_string())));
     let broken = |change: &dyn Fn(&mut Vec<Value>)| {
         let mut e = good.clone();
         change(&mut e);
-        parse(&page(e)).unwrap_err()
+        let p = parse(&page(e));
+        // The others are given all the same, and the cursor rests on none after the fault.
+        assert!(p.entries.len() >= 14 && p.in_order_to <= num(&good[14], "blockNum"));
+        (p.next.unwrap_err(), p.in_order_to)
     };
-    assert_eq!(parse(&json!({})).unwrap_err(), "the index's answer has no transfers array");
-    assert_eq!(broken(&|e| e.reverse()), "transfer 1 is out of order or outside the blocks asked for");
-    assert_eq!(broken(&|e| e[2]["hash"] = Value::Null), "transfer 2 has no transaction hash");
-    assert_eq!(broken(&|e| e[2]["blockNum"] = Value::Null), "transfer 2 has no block number");
-    assert_eq!(broken(&|e| e[2]["category"] = json!("erc20")), "transfer 2 is not of the category asked for (external)");
-    assert_eq!(broken(&|e| e[2]["from"] = json!(STRANGER)), "transfer 2 is not from the wallet");
+    let second = num(&good[1], "blockNum");
+    assert_eq!(parse(&json!({})).next.unwrap_err(), "the index's answer has no transfers array");
+    assert_eq!(broken(&|e| e.swap(1, 2)), ("transfer 2 is out of order".to_string(), num(&good[2], "blockNum")));
+    assert_eq!(broken(&|e| e[2]["blockNum"] = json!(format!("0x{:x}", PINNED + 1))), ("transfer 2 is outside the blocks asked for".to_string(), second));
+    assert_eq!(broken(&|e| e[2]["hash"] = Value::Null), ("transfer 2 has no transaction hash".to_string(), second));
+    assert_eq!(broken(&|e| e[2]["blockNum"] = Value::Null), ("transfer 2 has no block number".to_string(), second));
+    assert_eq!(broken(&|e| e[2]["category"] = json!("erc20")), ("transfer 2 is not of the category asked for (external)".to_string(), second));
+    assert_eq!(broken(&|e| e[2]["from"] = json!(STRANGER)), ("transfer 2 is not from the wallet".to_string(), second));
     // A contract created by the wallet has no `to`.
     let mut created = good.clone();
     created[0]["to"] = Value::Null;
-    assert!(parse(&page(created)).is_ok());
+    assert_eq!(parse(&page(created)).next, Ok(None));
 }
 
 #[test]
@@ -460,7 +489,8 @@ fn test_the_real_page_of_the_index_parses() {
     let mut result = load("fills/alchemy_getAssetTransfers_nock_in.json")["result"].clone();
     result["transfers"].as_array_mut().unwrap().reverse();
     let n = result["transfers"].as_array().unwrap().len();
-    let (entries, _) = parse_index_page(&result, WALLET, "to", "erc20", (0, PINNED)).unwrap();
+    let IndexPage { entries, next, .. } = parse_index_page(&result, WALLET, "to", "erc20", (0, PINNED), 0);
+    assert!(next.is_ok(), "{next:?}");
     assert_eq!(entries.len(), n);
     assert!(entries.iter().all(|e| entry_key(&e.entry).contains(":log:")));
 }
@@ -1044,10 +1074,10 @@ async fn test_a_block_that_cannot_be_read_proves_nothing_about_a_nonce() {
 #[test]
 fn test_a_page_key_that_is_not_text_is_an_error() {
     for key in [json!(5), json!({ "k": 1 }), json!(true)] {
-        let why = parse_index_page(&json!({ "transfers": [], "pageKey": key }), WALLET, "to", "erc20", (0, PINNED)).unwrap_err();
+        let why = parse_index_page(&json!({ "transfers": [], "pageKey": key }), WALLET, "to", "erc20", (0, PINNED), 0).next.unwrap_err();
         assert_eq!(why, "the index's key for the next page cannot be read");
     }
-    assert_eq!(parse_index_page(&json!({ "transfers": [], "pageKey": null }), WALLET, "to", "erc20", (0, PINNED)).unwrap(), (vec![], None));
+    assert_eq!(parse_index_page(&json!({ "transfers": [], "pageKey": null }), WALLET, "to", "erc20", (0, PINNED), 0).next, Ok(None));
 }
 
 #[tokio::test]
@@ -1084,7 +1114,7 @@ async fn test_a_row_the_database_refuses_is_named_and_the_others_are_stored() {
 #[test]
 fn test_a_symbol_the_database_cannot_hold_is_made_visible() {
     let chain = Chain { txs: vec![unsolicited(63_640_000)], page: 1000, pinned: PINNED, faults: Faults { asset: Some("SPAM\0\0".to_string()), ..Default::default() }, asked: vec![], host: String::new(), wallet: WALLET.to_string() };
-    let (entries, _) = parse_index_page(&json!({ "transfers": chain.entries("to", "erc20", 0, PINNED) }), WALLET, "to", "erc20", (0, PINNED)).unwrap();
+    let entries = parse_index_page(&json!({ "transfers": chain.entries("to", "erc20", 0, PINNED) }), WALLET, "to", "erc20", (0, PINNED), 0).entries;
     assert_eq!((&entries[0].entry["asset"], &entries[0].entry["nul_replaced"]), (&json!("SPAM\u{2400}\u{2400}"), &json!(true)));
 }
 
@@ -1130,13 +1160,15 @@ async fn test_a_full_page_without_a_key_is_not_the_last_one() {
     let rows = store.rows(WALLET).await.unwrap();
     let entries: Vec<usize> = rows.iter().filter(|r| !r.sent_by(WALLET)).map(|r| r.index_transfers.len()).collect();
     assert_eq!(entries, vec![600, 600, 3]);
-    // A page full of one block cannot be gone past: said, and the cursor stays.
+    // A page full of one block cannot be gone past: said, and the cursor stays below it. The
+    // transaction it named is stored.
     chain.lock().unwrap().txs.push(many(1200, 'd', PINNED + 5));
     chain.lock().unwrap().pinned = PINNED + 10;
-    let words = tap(&url, &store).await.stopped.unwrap();
+    let read = tap(&url, &store).await;
+    let words = read.stopped.unwrap();
     assert!(words.contains("a full page of one block and no key for the next page"), "{words}");
     let y = year_2026(&store).await;
-    assert_eq!((&y["swept"], &y["covered"]["to_block"]), (&json!(false), &json!(PINNED)));
+    assert_eq!((read.stored, &y["swept"], &y["covered"]["to_block"]), (1, &json!(false), &json!(PINNED + 4)));
 }
 
 #[tokio::test]
@@ -1253,9 +1285,7 @@ async fn test_known_hashes_the_node_always_refuses_are_named_and_passed() {
     let refused: HashSet<String> = hashes[..3].iter().cloned().collect();
     let (url, _) = node(txs, Faults { unlisted: hashes.clone().into(), refused_receipts: refused, ..Default::default() }).await;
     let store = store_after_1255().await;
-    if let HistoryStore::Mem(m) = &store {
-        m.lock().unwrap().known = hashes.to_vec();
-    }
+    know(&store, &hashes);
     let budgets = HistoryBudgets { at_once: 1, ..quick() };
     let words = tap_with(&url, &store, budgets).await.stopped.unwrap();
     assert!(words.contains(&hashes[2]), "it names the last one asked for: {words}");
@@ -1304,6 +1334,7 @@ async fn test_a_hash_that_does_not_exist_is_let_go_on_its_blocks_word() {
     // It was never there: no list, no receipt, and a block without it.
     chain.lock().unwrap().txs.pop();
     faults(&chain, |_| {});
+    assert!(tap(&url, &store).await.stopped.unwrap().contains("2026: 1 listed transaction not stored"), "one read's word is not enough");
     assert_eq!(tap(&url, &store).await, HistoryRead { stored: 0, stopped: None });
     let y = year_2026(&store).await;
     assert_eq!((&y["backlog"], &y["swept"]), (&json!(0), &json!(true)));
@@ -1314,6 +1345,7 @@ async fn test_a_hash_that_does_not_exist_is_let_go_on_its_blocks_word() {
     chain.lock().unwrap().pinned += 10;
     faults(&chain, |f| f.no_receipt.clear());
     assert_eq!(tap(&url, &store).await.stored, 1);
+    assert_eq!(year_2026(&store).await["not_on_chain"], json!([]), "what is stored is on the chain");
 }
 
 #[tokio::test]
@@ -1398,6 +1430,206 @@ async fn test_a_refusal_in_the_nonce_walk_does_not_hide_the_nonces_after_it() {
     assert_eq!(year_2026(&store).await["nonces"]["missing"], json!([{ "from": 1257, "to": 1257 }]));
     faults(&chain, |f| f.refused_blocks.clear());
     assert_eq!(tap(&url, &store).await, HistoryRead { stored: 1, stopped: None });
+}
+
+// ---------------- What a listing brought before it ended early ----------------
+
+fn know(store: &HistoryStore, hashes: &[String]) {
+    if let HistoryStore::Mem(m) = store {
+        m.lock().unwrap().known = hashes.to_vec();
+    }
+}
+
+/// A store whose closed years are done, and transactions that came after that.
+async fn settled_with(txs: Vec<(Value, Value)>) -> (String, SharedChain, HistoryStore) {
+    let (url, chain) = node(real_txs(), Faults::default()).await;
+    let store = store_after_1255().await;
+    tap(&url, &store).await;
+    assert_eq!(tap(&url, &store).await, HistoryRead { stored: 0, stopped: None });
+    let mut c = chain.lock().unwrap();
+    c.txs.extend(txs);
+    c.pinned = PINNED + 100;
+    drop(c);
+    (url, chain, store)
+}
+
+#[tokio::test]
+async fn test_what_a_listing_brought_before_the_node_limited_it_is_not_lost() {
+    let hash = hash_with('a');
+    let (url, chain, store) = settled_with(vec![incoming('a', PINNED + 10)]).await;
+    // The erc20 query lists it, and the next one is answered with HTTP 429.
+    faults(&chain, |f| f.limited_methods = vec!["erc721".to_string()]);
+    let read = tap(&url, &store).await;
+    assert_eq!(read, left(0, "the node limited the read (HTTP 429) after 0 transactions were stored"));
+    assert_eq!(asked(&chain, "alchemy_getAssetTransfers"), 4, "it is not asked again");
+    let y = year_2026(&store).await;
+    assert_eq!(y["not_stored"], json!([{ "tx_hash": hash, "block": PINNED + 10, "reason": "not asked for yet" }]));
+    assert_eq!((&y["backlog"], &y["swept"]), (&json!(1), &json!(false)));
+    // Another replica of the index is behind and leaves it out.
+    faults(&chain, |f| (f.limited_methods, f.unlisted) = (vec![], [hash.clone()].into()));
+    assert_eq!(tap(&url, &store).await, HistoryRead { stored: 1, stopped: None });
+    assert_eq!(year_2026(&store).await["backlog"], 0);
+}
+
+#[tokio::test]
+async fn test_a_limit_or_the_clock_inside_a_query_loses_none_of_its_pages() {
+    let txs: Vec<_> = "abcdef".chars().zip(1i64..).map(|(d, i)| incoming(d, PINNED + i)).collect();
+    for by_clock in [false, true] {
+        let (url, chain, store) = settled_with(txs.clone()).await;
+        chain.lock().unwrap().page = 2;
+        // Two or three of the six are on the pages before this one.
+        let real = chain.lock().unwrap().entries("to", "erc20", 0, PINNED).len();
+        let page = ("erc20".to_string(), ((real + 3) / 2 * 2).to_string());
+        faults(&chain, |f| if by_clock { f.slow_pages = vec![page] } else { f.limited_pages = vec![page] });
+        let read = tap_with(&url, &store, HistoryBudgets { whole_read: Duration::from_millis(1500), ..quick() }).await;
+        assert!(read.stopped.unwrap().contains(if by_clock { "the read used its time" } else { "HTTP 429" }));
+        let y = year_2026(&store).await;
+        assert!(y["backlog"].as_u64().unwrap() >= 2, "by_clock {by_clock}: {y}");
+        assert_eq!(y["covered"]["to_block"], PINNED, "below the first not stored");
+        // What it named is asked for, though the index no longer lists it.
+        faults(&chain, |f| *f = Faults { unlisted: y["not_stored"].as_array().unwrap().iter().map(|n| n["tx_hash"].as_str().unwrap().to_string()).collect(), ..Default::default() });
+        assert_eq!(tap(&url, &store).await, HistoryRead { stored: 6, stopped: None });
+    }
+}
+
+#[tokio::test]
+async fn test_a_page_that_never_comes_keeps_out_only_what_is_on_it() {
+    // Six transfers to the wallet, two entries a page, and one page that is always refused.
+    let (url, chain, store) = settled_with("abcdef".chars().zip(1i64..).map(|(d, i)| incoming(d, PINNED + i)).collect()).await;
+    chain.lock().unwrap().page = 2;
+    let real = chain.lock().unwrap().entries("to", "erc20", 0, PINNED).len();
+    // Pages begin at even entries: this one holds the last of the six, or the last two.
+    let key = (real + 5) / 2 * 2;
+    faults(&chain, |f| f.refused_pages = vec![("erc20".to_string(), key.to_string())]);
+    let read = tap(&url, &store).await;
+    let came = key - real;
+    assert_eq!((read.stored, came < 6), (came, true));
+    assert!(read.stopped.unwrap().contains("2026: erc20 to the wallet not listed (the RPC answered with error -32000: this page is not available)"));
+    let y = year_2026(&store).await;
+    // The last block listed may go on in the page that did not come.
+    assert_eq!((&y["covered"]["to_block"], &y["swept"], &y["checked_to_block"]), (&json!(PINNED + came as i64 - 1), &json!(false), &json!(PINNED + 100)));
+    // A refusal on the first page takes nothing back.
+    faults(&chain, |f| (f.refused_pages, f.refused) = (vec![], vec!["erc20".to_string()]));
+    tap(&url, &store).await;
+    assert_eq!(year_2026(&store).await["covered"]["to_block"], PINNED + came as i64 - 1);
+    faults(&chain, |f| f.refused.clear());
+    assert_eq!(tap(&url, &store).await, HistoryRead { stored: 6 - came, stopped: None });
+}
+
+#[tokio::test]
+async fn test_an_entry_that_never_parses_keeps_out_only_itself() {
+    let (url, chain, store) = settled_with("abc".chars().zip(1i64..).map(|(d, i)| incoming(d, PINNED + i)).collect()).await;
+    faults(&chain, |f| f.garbled = [hash_with('b')].into());
+    let read = tap(&url, &store).await;
+    assert_eq!(read.stored, 2);
+    assert!(read.stopped.unwrap().contains("is not of the category asked for (erc20)"));
+    let y = year_2026(&store).await;
+    assert_eq!((&y["swept"], &y["covered"]["to_block"]), (&json!(false), &json!(PINNED)), "not past the entry before it");
+    faults(&chain, |f| f.garbled.clear());
+    assert_eq!(tap(&url, &store).await, HistoryRead { stored: 1, stopped: None });
+}
+
+#[tokio::test]
+async fn test_a_query_the_node_never_answers_does_not_keep_the_others_out() {
+    let (url, chain) = node(real_txs(), Faults { silent: vec!["internal".to_string()], ..Default::default() }).await;
+    let store = store_after_1255().await;
+    let read = tap(&url, &store).await;
+    assert_eq!(read.stored, 16);
+    assert!(read.stopped.unwrap().contains("2026: internal to the wallet, internal from the wallet not listed (the node answered HTTP 500 and no JSON)"));
+    faults(&chain, |f| f.silent.clear());
+    tap(&url, &store).await;
+    assert_eq!(year_2026(&store).await["eth"]["unexplained_wei"], "0");
+}
+
+#[tokio::test]
+async fn test_a_closed_year_listed_again_in_part_is_not_done() {
+    // The second listing of 2025 finds one more, then a page is refused.
+    let txs: Vec<_> = "abcdef".chars().zip(1i64..).map(|(d, i)| incoming(d, 45_000_000 + i)).collect();
+    let (url, chain) = node([real_txs(), txs].concat(), Faults { unlisted: [hash_with('a')].into(), ..Default::default() }).await;
+    let store = store_after_1255().await;
+    assert_eq!(tap(&url, &store).await.stored, 21);
+    chain.lock().unwrap().page = 2;
+    faults(&chain, |f| (f.unlisted, f.refused_pages) = (HashSet::new(), vec![("erc20".to_string(), "2".to_string())]));
+    assert_eq!(tap(&url, &store).await.stored, 1);
+    let of_2025 = |s: Value| s["years"].as_array().unwrap().iter().find(|y| y["year"] == 2025).unwrap().clone();
+    let y = of_2025(status(&store).await);
+    assert_eq!((&y["swept"], &y["listed_again"]["done"]), (&json!(true), &json!(false)));
+    faults(&chain, |f| f.refused_pages = vec![]);
+    assert_eq!(tap(&url, &store).await, HistoryRead { stored: 0, stopped: None });
+    assert_eq!(of_2025(status(&store).await)["listed_again"]["done"], true);
+}
+
+#[tokio::test]
+async fn test_a_transaction_the_index_put_in_another_block_is_not_given_up() {
+    // The index names the block before its own, and the receipt is missing for one read.
+    let (hash, block) = (hash_with('a'), 63_640_000);
+    let mut txs = real_txs();
+    txs.push(incoming('a', block));
+    let (url, chain) = node(txs, Faults { no_receipt: [hash.clone()].into(), index_block: [(hash.clone(), block - 1)].into(), ..Default::default() }).await;
+    let store = store_after_1255().await;
+    tap(&url, &store).await;
+    faults(&chain, |f| f.unlisted = [hash.clone()].into());
+    let read = tap(&url, &store).await;
+    assert!(read.stopped.expect("the same evidence is asked for once more").contains("2026: 1 listed transaction not stored"));
+    assert_eq!(year_2026(&store).await["not_on_chain"], json!([]));
+    // The evidence twice, and it is let go; but its receipt is still asked for.
+    assert_eq!(tap(&url, &store).await, HistoryRead { stored: 0, stopped: None });
+    assert_eq!(year_2026(&store).await["not_on_chain"][0]["tx_hash"], hash);
+    faults(&chain, |f| f.no_receipt.clear());
+    assert_eq!(tap(&url, &store).await, HistoryRead { stored: 1, stopped: None });
+    let y = year_2026(&store).await;
+    assert_eq!((&y["not_on_chain"], &y["not_sent_by_the_wallet"]), (&json!([]), &json!(1)));
+}
+
+#[tokio::test]
+async fn test_hashes_let_go_hold_nothing_open() {
+    // Four that do not exist; another table names them too.
+    let digits = ['a', 'b', 'c', 'd'];
+    let hashes = digits.map(hash_with);
+    let mut txs = real_txs();
+    txs.extend(digits.map(|d| incoming(d, 63_640_000)));
+    let (url, chain) = node(txs, Faults { no_receipt: hashes.clone().into(), ..Default::default() }).await;
+    let store = store_after_1255().await;
+    know(&store, &hashes);
+    tap(&url, &store).await;
+    chain.lock().unwrap().txs.truncate(16);
+    for _ in 0..2 {
+        tap(&url, &store).await;
+    }
+    assert_eq!(tap(&url, &store).await, HistoryRead { stored: 0, stopped: None });
+    let s = status(&store).await;
+    assert_eq!((s["years"][0]["not_on_chain"].as_array().unwrap().len(), &s["known_hashes"]["not_stored"]), (4, &json!([])));
+    // Nor when the node refuses to speak of them.
+    faults(&chain, |f| (f.no_receipt, f.refused_receipts) = (HashSet::new(), hashes.clone().into()));
+    assert_eq!(tap(&url, &store).await, HistoryRead { stored: 0, stopped: None });
+}
+
+#[tokio::test]
+async fn test_the_count_and_the_balance_are_read_apart() {
+    let (url, chain) = node(real_txs(), Faults { no_method: vec!["eth_getBalance".to_string()], ..Default::default() }).await;
+    let store = store_after_1255().await;
+    let read = tap(&url, &store).await;
+    assert_eq!(read.stored, 16, "the failed one is found by its nonce");
+    assert!(read.stopped.unwrap().contains("the balance at block 63700000: the RPC answered with error -32600"));
+    let y = year_2026(&store).await;
+    assert_eq!((&y["nonces"]["none_missing"], &y["checked_to_block"]), (&json!(true), &json!(PINNED)));
+    assert_eq!((&y["eth"]["read"], &y["eth"]["unexplained_wei"], &y["eth"]["checked_to_block"]), (&json!(false), &Value::Null, &Value::Null));
+    faults(&chain, |f| f.no_method.clear());
+    assert_eq!(tap(&url, &store).await, HistoryRead { stored: 0, stopped: None });
+    assert_eq!(year_2026(&store).await["eth"]["unexplained_wei"], "0");
+    // The other way round, at a later block: each proof reaches as far as it was read.
+    faults(&chain, |f| f.no_method = vec!["eth_getTransactionCount".to_string()]);
+    chain.lock().unwrap().pinned = PINNED + 10;
+    assert!(tap(&url, &store).await.stopped.unwrap().contains("the transaction count at block 63700010: the RPC"));
+    let y = year_2026(&store).await;
+    assert_eq!((&y["nonces"]["none_missing"], &y["checked_to_block"]), (&Value::Null, &json!(PINNED)));
+    assert_eq!((&y["eth"]["unexplained_wei"], &y["eth"]["checked_to_block"]), (&json!("0"), &json!(PINNED + 10)));
+    faults(&chain, |f| f.no_method = vec!["eth_getBalance".to_string()]);
+    chain.lock().unwrap().pinned = PINNED + 20;
+    tap(&url, &store).await;
+    let y = year_2026(&store).await;
+    assert_eq!((&y["nonces"]["none_missing"], &y["eth"]["unexplained_wei"]), (&json!(true), &Value::Null));
+    assert_eq!(y["eth"]["text"], "Up to block 63700010: The change in the wallet's ETH equals what the stored transactions moved, less their fees. Blocks 63700011 to 63700020 are not checked.");
 }
 
 // ---------------- The routes ----------------

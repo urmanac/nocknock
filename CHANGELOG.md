@@ -28,10 +28,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     authorization the wallet signed.
   - A closed year is listed whole a second time, a day or more after it ended, because the
     index can be behind the chain.
-  - A hash that could not be stored stays named, with the reason, also when the index no
-    longer lists it. It is let go only when the node has no receipt for it and its block
-    does not hold it, and the status names it then too. Neither such a hash, nor a nonce the
-    node gives no answer for, nor a row the database refuses holds up the others.
+  - A hash the index named once is stored or named with the reason, also when the listing it
+    came in was cut short or the index no longer lists it. It is let go only when two reads
+    found no receipt for it and its block without it. The status names it then too, and
+    later reads still ask for its receipt. Neither such a hash, nor a page, nonce or balance
+    the node gives no answer for, nor a row the database refuses holds up the others.
 
   One migration, `20261224000015_wallet_transactions`, forward-only. No snapshot field,
   dashboard card or class is added, and nothing here computes tax.

@@ -8,21 +8,23 @@
 //!    Base's block time has changed.
 //! 2. In a year, ten queries of the node's transfer index (two directions, five
 //!    categories), each with its own cursor, then receipts and transactions oldest first.
-//!    A cursor stops below the first hash that was not stored. A hash it waits for that
-//!    the index no longer lists is asked for all the same (`let_go`). A closed year is
-//!    listed whole again by later reads until a listing a day or more after its end
-//!    brings nothing new: the index can be behind the chain.
+//!    A cursor stops below the first hash that was not stored. What a listing brought is
+//!    kept on it, however the listing ended. A hash it waits for that the index no longer
+//!    lists is asked for all the same (`let_go`). A closed year is listed whole again by
+//!    later reads until a listing a day or more after its end brings nothing new: the
+//!    index can be behind the chain.
 //! 3. The account's nonce and balance at the year's edges, whether or not every hash was
 //!    stored. A nonce nobody holds is looked for by bisecting eth_getTransactionCount and
 //!    reading that block: this is how a failed transaction is found if the index does not
 //!    list it.
 //! 4. Last, the hashes other tables hold and the sweep did not list.
 //!
-//! HTTP 429 stops the read, as a node that does not answer does. One hash, nonce or block
-//! the node does not give is named and passed over, so that nothing after it waits for it
-//! for ever; what failed in an earlier read is asked for last. What was stored stays,
-//! and the next tap goes on from the cursors. A read that went through every year says
-//! what it left open (`left_to_read`). The RPC URL is in no log, error or answer.
+//! HTTP 429 stops the read, and so do the time limit and three transactions in a row that
+//! the node does not give. One page, hash, nonce, balance or block it does not give is
+//! named and passed over, so that nothing after it waits for it for ever; what failed in an
+//! earlier read is asked for last. What was stored stays, and the next tap goes on from the
+//! cursors. A read that went through every year says what it left open (`left_to_read`).
+//! The RPC URL is in no log, error or answer.
 use crate::history::*;
 use crate::history_store::*;
 use crate::*;
@@ -322,6 +324,8 @@ struct Reader<'a> {
     /// Known hashes whose receipt does not name the wallet.
     of_others: BTreeSet<String>,
     known: Option<KnownHashes>,
+    /// (block, hash) of those this read found neither a receipt for nor in their block.
+    absent: BTreeSet<(i64, String)>,
     stored: usize,
     walked: usize,
 }
@@ -330,8 +334,11 @@ struct Reader<'a> {
 struct Listed {
     cursor: usize,
     entries: Vec<IndexEntry>,
-    /// Every transfer at or below it was listed.
+    /// Every transfer at or below it was listed. `entries` can hold later ones, and is in
+    /// no order after a fault of the index.
     through: i64,
+    /// Why it was not listed further, in words.
+    error: Option<String>,
     /// A closed year, listed whole again.
     again: bool,
     /// Transfers in it that an earlier listing of the same blocks did not have.
@@ -400,63 +407,64 @@ impl Reader<'_> {
     }
 
     /// The transfers of one query, from below its cursor to `end`; the whole of a closed
-    /// year that was listed to its end before. A refusal is kept on the cursor, which then
-    /// does not move, and the other queries go on.
-    async fn list(&mut self, cursor: usize, Span { first, end, .. }: Span) -> std::result::Result<Option<Listed>, Stop> {
-        let c = self.cursors[cursor].clone();
+    /// year that was listed to its end before. Whatever ends it early, what it brought is
+    /// given back: the index may leave a hash out the next time. A page that is refused,
+    /// not answered or not readable ends this query only (`Listed.error`). A `Stop` ends
+    /// the read.
+    async fn list(&self, cursor: usize, Span { first, end, .. }: Span) -> (Listed, Option<Stop>) {
+        let c = &self.cursors[cursor];
         let again = c.through >= end;
         let mut from = if again { first } else { first.max(c.through.saturating_add(1).saturating_sub(self.budgets.overlap_blocks)) };
-        let mut entries: Vec<IndexEntry> = Vec::new();
+        let mut l = Listed { cursor, entries: Vec::new(), through: from - 1, error: None, again, late: 0 };
         let mut key: Option<String> = None;
         // The limit counts pages that go beyond what an earlier listing reached. What lies
         // below was listed before, and a read that stopped in there would never get past it.
         let reached = c.listed_to.max(c.through);
         let (mut pages, mut empty) = (0, 0);
+        let mut at = from; // the last block listed
         loop {
             let params = index_params(&self.wallet, &c.direction, &c.category, from, end, key.as_deref());
             let page = match self.node.ask("alchemy_getAssetTransfers", params).await {
-                Ok(result) => parse_index_page(&result, &self.wallet, &c.direction, &c.category, (entries.last().map_or(from, |e| e.block.max(from)), end)),
-                Err(NodeFailure::Refused(why)) => Err(why),
-                Err(f) => return Err(f.into()),
-            };
-            let page = page.and_then(|(more, next)| {
-                let full_at = more.last().filter(|_| next.is_none() && more.len() >= INDEX_PAGE_SIZE).map(|e| e.block);
-                empty = if more.is_empty() { empty + 1 } else { 0 };
-                match full_at {
-                    Some(block) if block == from => Err(format!("block {block}: a full page of one block and no key for the next page")),
-                    _ if next.is_some() && next == key => Err("the index gave the same key for the next page twice".to_string()),
-                    _ if next.is_some() && empty >= self.budgets.pages => Err(format!("the index gave {empty} empty pages in a row and a key for one more")),
-                    _ => Ok((more, next, full_at)),
-                }
-            });
-            let through = match page {
-                Ok((more, next, full_at)) => {
-                    entries.extend(more);
-                    key = next;
-                    match full_at {
-                        // A full page and no key: not taken for the last one. Its last block is
-                        // listed again, from its start.
-                        Some(block) => {
-                            entries.retain(|e| e.block < block);
-                            from = block;
-                            block - 1
-                        }
-                        None if key.is_none() => return Ok(Some(Listed { cursor, entries, through: end, again, late: 0 })),
-                        // The last block listed may go on in the next page.
-                        None => entries.last().map_or(from, |e| e.block) - 1,
+                Ok(result) => parse_index_page(&result, &self.wallet, &c.direction, &c.category, (from, end), at),
+                Err(f) => match passed_over(f) {
+                    Ok(why) => IndexPage { entries: Vec::new(), in_order_to: at, next: Err(why) },
+                    Err(stop) => {
+                        l.error = c.last_error.clone(); // not asked again, so not taken back
+                        return (l, Some(stop));
                     }
-                }
-                Err(why) => {
-                    self.cursors[cursor].last_error = Some(why);
-                    self.store.save_cursor(&self.wallet, &self.cursors[cursor]).await.map_err(database)?;
-                    return Ok(None);
-                }
+                },
             };
+            // A full page and no key: not taken for the last one.
+            let full_at = (page.next == Ok(None) && page.entries.len() >= INDEX_PAGE_SIZE).then_some(page.in_order_to);
+            empty = if page.entries.is_empty() { empty + 1 } else { 0 };
+            at = page.in_order_to;
+            l.entries.extend(page.entries);
+            let next = page.next.and_then(|next| match full_at {
+                Some(block) if block == from => Err(format!("block {block}: a full page of one block and no key for the next page")),
+                _ if next.is_some() && next == key => Err("the index gave the same key for the next page twice".to_string()),
+                _ if next.is_some() && empty >= self.budgets.pages => Err(format!("the index gave {empty} empty pages in a row and a key for one more")),
+                _ => Ok(next),
+            });
+            match next {
+                Ok(None) if full_at.is_none() => {
+                    l.through = end;
+                    return (l, None);
+                }
+                Ok(next) => key = next,
+                Err(why) => l.error = Some(why),
+            }
+            // Its last block is listed again, from its start.
+            from = full_at.unwrap_or(from);
+            // The last block listed may go on in the next page.
+            l.through = at - 1;
+            if l.error.is_some() {
+                return (l, None);
+            }
             // Only a page that gained a block can be the last of a read.
-            if through > reached {
+            if l.through > reached {
                 pages += 1;
                 if pages >= self.budgets.pages {
-                    return Ok(Some(Listed { cursor, entries, through, again, late: 0 }));
+                    return (l, None);
                 }
             }
         }
@@ -558,14 +566,20 @@ impl Reader<'_> {
     async fn sweep(&mut self, span: Span) -> std::result::Result<Vec<Listed>, Stop> {
         let Span { year, first, last, end } = span;
         let mut listed: Vec<Listed> = Vec::new();
-        for direction in INDEX_DIRECTIONS {
+        let mut stopped = None;
+        'queries: for direction in INDEX_DIRECTIONS {
             for category in INDEX_CATEGORIES {
                 let cursor = self.cursor(year, direction, category, first);
                 let c = &self.cursors[cursor];
                 if c.through >= end && (last.is_none() || c.settled) {
                     continue;
                 }
-                listed.extend(self.list(cursor, span).await?);
+                let (l, stop) = self.list(cursor, span).await;
+                listed.push(l);
+                stopped = stop;
+                if stopped.is_some() {
+                    break 'queries;
+                }
             }
         }
         // One hash can be in several queries, and in one of them several times.
@@ -577,8 +591,9 @@ impl Reader<'_> {
             let c = &mut self.cursors[l.cursor];
             let is_held = |e: &IndexEntry| self.rows.get(&e.tx_hash).is_some_and(|r| r.index_transfers.iter().any(|t| entry_key(t) == entry_key(&e.entry)));
             // Listed below the cursor now, and not held: the index had not listed it when
-            // the cursor passed. A hash the cursor waits for is above it.
-            l.late = l.entries.iter().filter(|e| e.block <= c.through && !is_held(e)).count();
+            // the cursor passed. A hash the cursor waits for is above it. A block listed
+            // twice in a row counts once.
+            l.late = l.entries.iter().filter(|e| e.block <= c.through && !is_held(e)).map(|e| entry_key(&e.entry)).collect::<BTreeSet<_>>().len();
             c.listed_late += l.late as i32;
             if l.through >= end {
                 c.listings += 1;
@@ -593,7 +608,9 @@ impl Reader<'_> {
             .filter(|u| !listed_now.contains(&u.tx_hash) && !self.is_let_go(year, &u.tx_hash, u.block))
             .map(|u| (u.block, u.tx_hash.clone()))
             .collect();
-        let asked_for: BTreeSet<&String> = unlisted.iter().map(|(_, hash)| hash).filter(|h| !self.rows.contains_key(*h)).collect();
+        // Those let go are asked for again as well: the index may have named a wrong block.
+        let let_go = self.years[&year].not_on_chain.iter().map(|(hash, _)| hash).filter(|h| !listed_now.contains(h));
+        let asked_for: BTreeSet<&String> = unlisted.iter().map(|(_, hash)| hash).chain(let_go).filter(|h| !self.rows.contains_key(*h)).collect();
         let mut todo: Vec<Wanted> = asked_for.into_iter().map(|hash| Wanted { hash: hash.clone(), block: None, entries: Vec::new(), known: false }).collect();
         for ((block, hash), entries) in found {
             match self.rows.get(&hash) {
@@ -618,13 +635,17 @@ impl Reader<'_> {
                 None => todo.push(Wanted { hash, block: Some(block), entries, known: false }),
             }
         }
-        let outcome = match self.store_all(todo).await {
-            Ok(()) => self.let_go(year, &unlisted).await,
-            stopped => stopped,
+        let outcome = match stopped {
+            // Nothing more may be asked for: `move_cursors` keeps what was listed.
+            Some(stop) => Err(stop),
+            None => match self.store_all(todo).await {
+                Ok(()) => self.let_go(year, &unlisted).await,
+                stopped => stopped,
+            },
         };
         self.move_cursors(span, &listed).await?;
         outcome?;
-        if listed.iter().any(|l| l.through < end) {
+        if listed.iter().any(|l| l.through < end && l.error.is_none()) {
             return Err(Stop::Because(format!("{year} has more transfers than one read lists; another tap goes on from here")));
         }
         Ok(listed)
@@ -637,7 +658,8 @@ impl Reader<'_> {
     /// Of the hashes no query lists any more: those that do not exist are kept on the year
     /// and waited for no longer. Only on evidence, because an index that is behind leaves
     /// out real ones: the node has no receipt, and the finalized block the index had named,
-    /// read whole, does not hold it. Without both answers the cursor waits on.
+    /// read whole, does not hold it. Two reads must find both, for a node can lack a receipt
+    /// for a while and the index can name a wrong block. Until then the cursor waits on.
     async fn let_go(&mut self, year: i32, unlisted: &BTreeSet<(i64, String)>) -> std::result::Result<(), Stop> {
         for (block, hash) in unlisted {
             if self.rows.contains_key(hash) || *block > self.pinned {
@@ -649,6 +671,9 @@ impl Reader<'_> {
             };
             match evidence.await {
                 Ok(false) => {}
+                Ok(true) if !self.cursors.iter().flat_map(|c| &c.unstored).any(|u| u.absent && u.tx_hash == *hash && u.block == *block) => {
+                    self.absent.insert((*block, hash.clone()));
+                }
                 Ok(true) => {
                     let mut y = self.years[&year].clone();
                     y.not_on_chain.push((hash.clone(), *block));
@@ -671,7 +696,7 @@ impl Reader<'_> {
             let mut unstored: BTreeMap<(i64, String), Unstored> = BTreeMap::new();
             let why = |hash: &str| self.missed.get(hash).or_else(|| self.failed_before.get(hash)).cloned();
             for e in l.entries.iter().filter(|e| !self.is_stored(&e.tx_hash, e.block)) {
-                unstored.insert((e.block, e.tx_hash.clone()), Unstored { tx_hash: e.tx_hash.clone(), block: e.block, reason: why(&e.tx_hash), unlisted: false });
+                unstored.insert((e.block, e.tx_hash.clone()), Unstored { tx_hash: e.tx_hash.clone(), block: e.block, reason: why(&e.tx_hash), unlisted: false, absent: false });
             }
             for u in &self.cursors[l.cursor].unstored {
                 let left_out = u.block <= l.through;
@@ -682,17 +707,24 @@ impl Reader<'_> {
                     self.is_stored(&u.tx_hash, u.block)
                 };
                 if !done {
-                    unstored.entry((u.block, u.tx_hash.clone())).or_insert_with(|| Unstored { reason: why(&u.tx_hash), unlisted: left_out || u.unlisted, ..u.clone() });
+                    unstored.entry((u.block, u.tx_hash.clone())).or_insert_with(|| Unstored {
+                        reason: why(&u.tx_hash),
+                        unlisted: left_out || u.unlisted,
+                        absent: u.absent || self.absent.contains(&(u.block, u.tx_hash.clone())),
+                        ..u.clone()
+                    });
                 }
             }
             let first_unstored = unstored.keys().next().map_or(i64::MAX, |(block, _)| block - 1);
             let c = &mut self.cursors[l.cursor];
-            c.through = l.through.min(first_unstored).max(span.first - 1);
+            // A listing that ended early takes back nothing an earlier one reached.
+            c.through = l.through.max(c.through).min(first_unstored).max(span.first - 1);
             c.listed_to = c.listed_to.max(l.through);
             c.unstored = unstored.into_values().collect();
-            c.last_error = None;
+            c.last_error = l.error.clone();
             c.settled = span.last.is_some()
                 && l.again
+                && l.through >= span.end
                 && l.late == 0
                 && c.unstored.is_empty()
                 && listed_again_from(span.year).is_some_and(|from| self.pinned_at >= from);
@@ -707,9 +739,11 @@ impl Reader<'_> {
     async fn check(&mut self, Span { year, first, end, .. }: Span, listed: &[Listed]) -> std::result::Result<(), Stop> {
         let mut y = self.years[&year].clone();
         let mut problems = Vec::new();
-        let outcome = match self.check_edges(&mut y, first, end).await {
-            Ok(()) => self.walk(&mut y, first, end, listed, &mut problems).await,
-            Err(f) => passed_over(f).map(|why| problems.push(why)),
+        let outcome = match self.check_edges(&mut y, first, end, &mut problems).await {
+            // Only where the count was just read: a node that does not give it would be asked
+            // in vain for every nonce.
+            Ok(()) if y.checked_block == Some(end) => self.walk(&mut y, first, end, listed, &mut problems).await,
+            edges => edges,
         };
         if let Err(stop) = &outcome {
             problems.push(stop.words());
@@ -724,18 +758,37 @@ impl Reader<'_> {
         outcome
     }
 
-    async fn check_edges(&mut self, y: &mut YearRow, first: i64, end: i64) -> std::result::Result<(), NodeFailure> {
-        if y.nonce_start.is_none() || y.balance_start_wei.is_none() {
-            (y.nonce_start, y.balance_start_wei) = if first == 0 {
-                (Some(0), Some(0))
-            } else {
-                (Some(self.node.nonce_count(&self.wallet, first - 1).await?), Some(self.node.quantity("eth_getBalance", &self.wallet, first - 1).await?))
-            };
+    /// The count and the balance before the year and at `end`, each kept as far as it was
+    /// read: one the node does not give is named and keeps back none of the others.
+    async fn check_edges(&self, y: &mut YearRow, first: i64, end: i64, problems: &mut Vec<String>) -> std::result::Result<(), Stop> {
+        if first == 0 {
+            (y.nonce_start, y.balance_start_wei) = (Some(0), Some(0));
+        }
+        let (node, wallet) = (&self.node, &self.wallet);
+        let mut named = |what: &str, block: i64, f: NodeFailure| passed_over(f).map(|why| problems.push(format!("the {what} at block {block}: {why}")));
+        if y.nonce_start.is_none() {
+            match node.nonce_count(wallet, first - 1).await {
+                Ok(n) => y.nonce_start = Some(n),
+                Err(f) => named("transaction count", first - 1, f)?,
+            }
         }
         if y.checked_block != Some(end) {
-            let nonce = self.node.nonce_count(&self.wallet, end).await?;
-            let balance = self.node.quantity("eth_getBalance", &self.wallet, end).await?;
-            (y.checked_block, y.nonce_end, y.balance_end_wei) = (Some(end), Some(nonce), Some(balance));
+            match node.nonce_count(wallet, end).await {
+                Ok(n) => (y.checked_block, y.nonce_end) = (Some(end), Some(n)),
+                Err(f) => named("transaction count", end, f)?,
+            }
+        }
+        if y.balance_start_wei.is_none() {
+            match node.quantity("eth_getBalance", wallet, first - 1).await {
+                Ok(wei) => y.balance_start_wei = Some(wei),
+                Err(f) => named("balance", first - 1, f)?,
+            }
+        }
+        if y.balance_block != Some(end) {
+            match node.quantity("eth_getBalance", wallet, end).await {
+                Ok(wei) => (y.balance_block, y.balance_end_wei) = (Some(end), Some(wei)),
+                Err(f) => named("balance", end, f)?,
+            }
         }
         Ok(())
     }
@@ -841,9 +894,10 @@ impl Reader<'_> {
     /// is named first, those not asked for included.
     async fn read_known(&mut self) -> std::result::Result<(), Stop> {
         let waiting: BTreeSet<&String> = self.cursors.iter().flat_map(|c| &c.unstored).map(|u| &u.tx_hash).collect();
+        let let_go: BTreeSet<&String> = self.years.values().flat_map(|y| &y.not_on_chain).map(|(hash, _)| hash).collect();
         // Not those that are stored, or named by their year already.
-        let hashes: Vec<String> =
-            self.store.known_hashes(&self.wallet).await.map_err(database)?.into_iter().filter(|h| !self.rows.contains_key(h) && !waiting.contains(h)).collect();
+        let named = |h: &String| self.rows.contains_key(h) || waiting.contains(h) || let_go.contains(h);
+        let hashes: Vec<String> = self.store.known_hashes(&self.wallet).await.map_err(database)?.into_iter().filter(|h| !named(h)).collect();
         let (valid, invalid): (Vec<String>, Vec<String>) = hashes.iter().cloned().partition(|h| is_valid_tx_hash(h));
         self.missed.extend(invalid.into_iter().map(|h| (h, "it is not a transaction hash".to_string())));
         let outcome = self.store_all(valid.into_iter().map(|hash| Wanted { hash, block: None, entries: Vec::new(), known: true }).collect()).await;
@@ -915,8 +969,10 @@ pub(crate) async fn read_history(client: &Client, url: &str, store: &HistoryStor
         scan.pinned_block = Some(pinned);
         let cursors = store.cursors(wallet).await.map_err(database)?;
         let known = store.scan(wallet).await.map_err(database)?.and_then(|s| s.known).unwrap_or_default();
+        let years: BTreeMap<i32, YearRow> = store.years(wallet).await.map_err(database)?.into_iter().map(|y| (y.year, y)).collect();
+        let let_go = years.values().flat_map(|y| &y.not_on_chain).map(|(hash, _)| (hash.clone(), "the node has no receipt for it".to_string()));
         let of_years = cursors.iter().flat_map(|c| &c.unstored).filter_map(|u| Some((u.tx_hash.clone(), u.reason.clone()?)));
-        let failed_before = of_years.chain(known.not_stored.into_iter().filter_map(|k| Some((k.tx_hash, k.reason?)))).collect();
+        let failed_before = let_go.chain(of_years).chain(known.not_stored.into_iter().filter_map(|k| Some((k.tx_hash, k.reason?)))).collect();
         let mut reader = Reader {
             node: node.clone(),
             store,
@@ -925,12 +981,13 @@ pub(crate) async fn read_history(client: &Client, url: &str, store: &HistoryStor
             pinned,
             pinned_at: at,
             rows: store.rows(wallet).await.map_err(database)?.into_iter().map(|r| (r.tx_hash.clone(), r)).collect(),
-            years: store.years(wallet).await.map_err(database)?.into_iter().map(|y| (y.year, y)).collect(),
+            years,
             cursors,
             missed: BTreeMap::new(),
             failed_before,
             of_others: BTreeSet::new(),
             known: None,
+            absent: BTreeSet::new(),
             stored: 0,
             walked: 0,
         };

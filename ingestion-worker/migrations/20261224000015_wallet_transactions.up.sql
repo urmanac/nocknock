@@ -74,8 +74,9 @@ CREATE TABLE IF NOT EXISTS wallet_scan_cursors (
     -- The year is closed, and a second whole listing a day or more after its end brought
     -- nothing new. Until then a read lists it again.
     settled BOOLEAN NOT NULL DEFAULT FALSE,
-    -- [{tx_hash, block, reason, unlisted}]: listed and not stored. Reason null: not asked
-    -- for yet. Unlisted: the last listing of its blocks left it out.
+    -- [{tx_hash, block, reason, unlisted, absent}]: listed and not stored. Reason null: not
+    -- asked for yet. Unlisted: the last listing of its blocks left it out. Absent: one read
+    -- found neither a receipt nor the hash in its block.
     unstored JSONB NOT NULL DEFAULT '[]',
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     PRIMARY KEY (network, wallet, year, direction, category)
@@ -88,8 +89,11 @@ CREATE TABLE IF NOT EXISTS wallet_scan_years (
     year INTEGER NOT NULL,
     first_block BIGINT NOT NULL,
     last_block BIGINT,         -- NULL while the year is still open
-    -- eth_getTransactionCount and eth_getBalance before the first block, and at checked_block.
+    -- eth_getTransactionCount and eth_getBalance before the first block, and at these two:
+    -- the count at checked_block, the balance at balance_block. The node can give one and
+    -- not the other.
     checked_block BIGINT,
+    balance_block BIGINT,
     nonce_start BIGINT,
     nonce_end BIGINT,
     balance_start_wei TEXT,
@@ -97,8 +101,9 @@ CREATE TABLE IF NOT EXISTS wallet_scan_years (
     -- [[nonce, block]]: an EIP-7702 authorization the wallet signed used it there, and no
     -- transaction the wallet sent.
     nonces_without_transaction JSONB NOT NULL DEFAULT '[]',
-    -- [[tx_hash, block]]: the index listed it there once and then no longer, the node has no
-    -- receipt for it, and the block, read whole, does not hold it. No longer waited for.
+    -- [[tx_hash, block]]: the index listed it there once and then no longer, and two reads
+    -- found no receipt for it and the block, read whole, without it. No longer waited for,
+    -- but each read asks for its receipt again; one that is stored after all counts no more.
     not_on_chain JSONB NOT NULL DEFAULT '[]',
     check_error TEXT,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),

@@ -254,15 +254,18 @@ public certificate authority can vouch for the name, see
      that could not be made, a second listing that is due. Tap again, a minute or more
      apart, until it is null. When the read is still running after 20 seconds, the same
      words are `last_error` in the status once it ends. If a tap changes nothing, the words
-     name something another tap cannot fix. A hash or nonce the node keeps refusing stays
-     named and holds up nothing else.
-   - A hash the index listed once and then no longer is asked for directly. Only when the
-     node has no receipt for it and its block does not hold it does a read stop waiting;
-     the year's `not_on_chain` names it.
+     name something another tap cannot fix. A hash, a nonce, a balance or a page of the
+     index the node keeps refusing stays named and holds up nothing else. What the index
+     listed before a page was refused, or before HTTP 429 or the time limit, is stored or
+     named in `not_stored`.
+   - A hash the index listed once and then no longer is asked for directly. Only when two
+     reads found no receipt for it, and its block without it, does a read stop waiting; the
+     year's `not_on_chain` names it. Later reads still ask for its receipt, and it leaves
+     `not_on_chain` if it is stored after all.
    - Null is not a proof. Then read `GET /v1/history/status`: for every UTC year
      `nonces.none_missing` must be true and `eth.unexplained_wei` must be `"0"`. Both are
      null while the account was not read up to the year's last block, and the text names the
-     blocks not checked. `not_proved` names what no check covers.
+     blocks not checked. The count and the balance are read apart: one can be ahead. `not_proved` names what no check covers.
    - A closed year is listed twice, because the index can be behind the chain. The second
      listing counts from one day after the year ended: 2026 needs a tap after
      2027-01-02 00:00 UTC. `listed_again` says whether it was done.
