@@ -34,6 +34,8 @@ export const INVENTORY_COOLDOWN_MS = 60_000;
 export const INVENTORY_POLL_MS = 10_000;
 /** How long after a status that could not be had it is asked for again. */
 export const INVENTORY_RETRY_MS = 30_000;
+/** How often it is asked for while nothing runs: another tab or phone can start a read. */
+export const INVENTORY_IDLE_MS = 300_000;
 
 // ------------------------------------------------------------------
 // The status body, as far as the card reads it. Every field may be missing.
@@ -87,8 +89,11 @@ export interface InventoryStatus {
   reading?: Maybe<boolean>;
   read?: Maybe<InventoryRead>;
   transactions?: Maybe<number>;
+  /** The block of the last read that reached the chain, and when that read ended. */
   pinned_block?: Maybe<number>;
   last_read_at?: Maybe<string>;
+  /** False: a try after that read (or the first ever) failed on its first request. */
+  last_try_reached_the_chain?: Maybe<boolean>;
   last_stored?: Maybe<number>;
   last_error?: Maybe<string>;
   known_hashes_the_index_missed?: Maybe<string[]>;
@@ -131,6 +136,9 @@ export function ethOfWei(wei: string): string | null {
   return fraction === '' ? whole : `${whole}.${fraction}`;
 }
 
+/** How far the last read went, of a status. */
+type InventoryRange = Pick<InventoryStatus, 'pinned_block' | 'last_read_at' | 'last_try_reached_the_chain'>;
+
 /** One line of a year. `open` is true for everything that is not proved. */
 export interface InventoryFact {
   id: 'stored' | 'sent' | 'eth' | 'not_stored' | 'checked';
@@ -171,6 +179,12 @@ function endOf(y: InventoryYear, pinned: Maybe<number>): number | null {
 const reaches = (block: Maybe<number>, end: number | null): boolean => isNumber(block) && end !== null && block >= end;
 
 const NO_END = 'How far the chain had come is known only once a read has ended.';
+
+/** What makes the open year's end older than the last try. Null: nothing does. */
+function laterTry(s: InventoryRange): string | null {
+  if (s.last_try_reached_the_chain === true) return null;
+  return s.last_try_reached_the_chain === false ? 'A later try did not reach the chain' : 'Whether a later try failed is not known';
+}
 
 function storedFact(y: InventoryYear): InventoryFact {
   const parts = [
@@ -223,14 +237,17 @@ function notStoredFact(y: InventoryYear, end: number | null): InventoryFact {
   return fact('None so far', end === null ? null : `The node's list is read only to block ${count(to)}.`, true);
 }
 
-function checkedFact(y: InventoryYear, end: number | null): InventoryFact {
+function checkedFact(y: InventoryYear, end: number | null, later: string | null): InventoryFact {
   const parts: [string, Maybe<number>][] = [
     ["the node's list", y.covered?.to_block],
     ['the sent count', y.checked_to_block],
     ['the ETH balance', y.eth?.checked_to_block],
   ];
   const blocks = parts.map(([, b]) => b);
-  const open = !blocks.every((b) => reaches(b, end));
+  const behind = !blocks.every((b) => reaches(b, end));
+  // Of the open year only: a closed one ends where it ends.
+  const stale = isNumber(y.last_block) ? null : later;
+  const open = behind || stale !== null;
   const fact = (text: string, detail: string | null): InventoryFact => ({ id: 'checked', label: 'Checked to', text, detail, open });
   if (blocks.every((b) => !isNumber(b))) return fact(INVENTORY_NOT_CHECKED, null);
   const same = isNumber(blocks[0]) && blocks.every((b) => b === blocks[0]);
@@ -238,7 +255,7 @@ function checkedFact(y: InventoryYear, end: number | null): InventoryFact {
     ? `Block ${count(blocks[0] as number)}`
     : parts.map(([what, b]) => `${what}: ${isNumber(b) ? `block ${count(b)}` : 'not checked yet'}`).join('; ').replace(/^t/, 'T');
   if (end === null) return fact(text, NO_END);
-  if (!open) return fact(text, null);
+  if (!behind) return fact(text, stale === null ? null : `${stale}. Nothing after this block is checked.`);
   return fact(text, isNumber(y.last_block) ? `The year ends at block ${count(end)}.` : `The last read was at block ${count(end)}.`);
 }
 
@@ -252,8 +269,19 @@ function refusedQueries(y: InventoryYear): string[] {
   return [...by].map(([why, which]) => `Not listed: ${which.join(', ')} (${why}).`);
 }
 
-export function inventoryYear(y: InventoryYear, pinned: Maybe<number>): InventoryYearView {
-  const end = endOf(y, pinned);
+/**
+ * "2026", or how far the open year was read: "2026, as read on 2026-12-23". Its lines are
+ * proved up to that read and not up to today.
+ */
+function titleOf(y: InventoryYear, s: InventoryRange): string {
+  if (isNumber(y.last_block)) return String(y.year);
+  if (!isNumber(s.pinned_block)) return `${y.year}, so far`;
+  const at = inventoryTime(s.last_read_at);
+  return at ? `${y.year}, as read on ${at.slice(0, 10)}` : `${y.year}, up to block ${count(s.pinned_block)}`;
+}
+
+export function inventoryYear(y: InventoryYear, s: InventoryRange): InventoryYearView {
+  const end = endOf(y, s.pinned_block);
   const listed = list(y.not_stored);
   const total = isNumber(y.backlog) ? Math.max(y.backlog, listed.length) : listed.length;
   const gone = list(y.not_on_chain);
@@ -264,8 +292,8 @@ export function inventoryYear(y: InventoryYear, pinned: Maybe<number>): Inventor
   if (isNumber(y.last_block) && y.listed_again?.done !== true) notes.push(words(y.listed_again?.text) ?? "The node's list was not read a second time yet.");
   return {
     year: y.year,
-    title: isNumber(y.last_block) ? String(y.year) : `${y.year}, so far`,
-    facts: [storedFact(y), sentFact(y, end), ethFact(y, end), notStoredFact(y, end), checkedFact(y, end)],
+    title: titleOf(y, s),
+    facts: [storedFact(y), sentFact(y, end), ethFact(y, end), notStoredFact(y, end), checkedFact(y, end, laterTry(s))],
     notStored:
       total > 0
         ? {
@@ -297,7 +325,7 @@ export function inventoryYears(s: InventoryStatus, nowMs: number): InventoryYear
   const out: InventoryYearView[] = [];
   for (let year = newest; year >= oldest; year--) {
     const y = have.get(year);
-    out.push(y ? inventoryYear(y, s.pinned_block) : { year, title: String(year), facts: null, notStored: null, notOnChain: null, notes: [] });
+    out.push(y ? inventoryYear(y, s) : { year, title: String(year), facts: null, notStored: null, notOnChain: null, notes: [] });
   }
   return out;
 }
@@ -314,13 +342,19 @@ export function inventoryNeverRead(s: InventoryStatus): boolean {
   return s.status === 'not_read' && s.years.length === 0 && (s.transactions ?? 0) === 0;
 }
 
-/** "16 transactions stored. The last read was on 2026-12-23 14:05 UTC, at block 63,700,000." */
+/**
+ * "16 transactions stored. The last read was on 2026-12-23 14:05 UTC, at block 63,700,000."
+ * The date and the block are one read's: a try that did not reach the chain changes neither
+ * (history_store.rs, `save_scan`) and is said after them.
+ */
 export function inventoryHeadline(s: InventoryStatus): string {
   const stored = isNumber(s.transactions) ? `${howMany(s.transactions, 'transaction')} stored.` : 'How many transactions are stored is not known.';
   if (s.status === 'not_read') return `${stored} No read has ended yet.`;
   const at = inventoryTime(s.last_read_at);
-  const block = isNumber(s.pinned_block) ? `, at block ${count(s.pinned_block)}` : '';
-  return `${stored} The last read was ${at ? `on ${at}` : 'at a time that is not known'}${block}.`;
+  if (!at && !isNumber(s.pinned_block)) return `${stored} No read has reached the chain yet.`;
+  const block = isNumber(s.pinned_block) ? `at block ${count(s.pinned_block)}` : 'at a block that is not known';
+  const later = laterTry(s);
+  return `${stored} The last read was ${at ? `on ${at}` : 'at a time that is not known'}, ${block}.${later ? ` ${later}.` : ''}`;
 }
 
 /** What the last read left open, in the worker's words. */
@@ -343,7 +377,7 @@ export function inventoryKnown(s: InventoryStatus): { text: string; open: boolea
   const hashes = list(k?.not_stored);
   if (hashes.length > 0) return { text: `${howMany(hashes.length, 'transaction')} named elsewhere in this database ${hashes.length === 1 ? 'is' : 'are'} not stored.`, open: true, hashes };
   if (!isNumber(k?.checked_to_block) || !Array.isArray(k.not_stored)) return { text: 'Not compared yet with the transactions named elsewhere in this database.', open: true, hashes };
-  if (!isNumber(s.pinned_block) || k.checked_to_block < s.pinned_block) {
+  if (!isNumber(s.pinned_block) || k.checked_to_block < s.pinned_block || laterTry(s) !== null) {
     return { text: `Last compared with the transactions named elsewhere in this database at block ${count(k.checked_to_block)}. Not compared since.`, open: true, hashes };
   }
   return { text: `Compared at block ${count(k.checked_to_block)} with the transactions named elsewhere in this database: none is left out.`, open: false, hashes };
@@ -407,23 +441,33 @@ const httpStatus = (e: unknown): number | null => {
 };
 const errorText = (e: unknown): string => (e instanceof Error && e.message ? e.message : String(e)).replace(/[.\s]+$/, '');
 
-/** What a tap's answer says about the read it asked for. */
-export function inventoryTapMessage(s: InventoryStatus): string | null {
+const NOT_REACHED = 'The read did not reach the chain, so nothing was checked.';
+
+/** What a tap's answer says about the read it asked for. `before`: the status until then. */
+export function inventoryTapMessage(s: InventoryStatus, before: InventoryStatus | null): string | null {
   const r = s.read;
-  if (r?.state === 'running') return null; // the card says that a read is running
+  // The card says that a read is running, unless it ended while the answer was written.
+  if (r?.state === 'running') return s.reading === true ? null : inventoryEndedMessage(before, s);
   if (r?.state === 'cooldown') return 'No new read: reads start at least a minute apart.';
   if (r?.state !== 'finished') return 'The worker did not say whether a read was made.';
+  if (s.last_try_reached_the_chain === false && words(r.stopped) === words(s.last_error)) return NOT_REACHED;
   const ended = isNumber(r.stored) ? `The read ended: ${howMany(r.stored, 'new transaction')} stored.` : 'The read broke off.';
   // Normally the status's own last words; they differ when the end could not be stored.
   const stopped = words(r.stopped);
   return stopped && stopped !== words(s.last_error) ? `${ended} It said: ${stopped}` : ended;
 }
 
-/** The status changed from "a read is running" to "none is". */
-export function inventoryEndedMessage(before: InventoryStatus, after: InventoryStatus): string {
-  if (!after.last_read_at || after.last_read_at === before.last_read_at) {
-    return 'The read is over, and how it ended was not stored. Read again.';
-  }
+/** A read ended between the two. One that did not reach the chain has its time in the words only. */
+const endedBetween = (before: InventoryStatus | null, after: InventoryStatus): boolean =>
+  before ? after.last_read_at !== before.last_read_at || after.last_error !== before.last_error : after.status === 'read';
+
+/**
+ * The status changed from "a read is running" to "none is". The worker says "none is" only
+ * with the figures of that end (history_read.rs, `status_body`).
+ */
+export function inventoryEndedMessage(before: InventoryStatus | null, after: InventoryStatus): string {
+  if (!endedBetween(before, after)) return 'The read is over, and how it ended was not stored. Read again.';
+  if (after.last_try_reached_the_chain === false) return NOT_REACHED;
   return isNumber(after.last_stored) ? `The read ended: ${howMany(after.last_stored, 'new transaction')} stored.` : 'The read ended.';
 }
 
@@ -431,7 +475,8 @@ export function inventoryEndedMessage(before: InventoryStatus, after: InventoryS
  * The card's behaviour, apart from React so it can be run in a test. `load` asks for the
  * status, which costs no chain read; `tap` asks for one read. Requests are numbered: an
  * older answer never replaces a newer one. While a read runs, the status is asked for
- * again until it has ended.
+ * again until it has ended, and now and then after that: a read can be made elsewhere, and
+ * what this page says would stay as it was before it.
  */
 export function createInventoryController(deps: InventoryControllerDeps): InventoryController {
   let state = INVENTORY_VIEW_START;
@@ -444,13 +489,15 @@ export function createInventoryController(deps: InventoryControllerDeps): Invent
     if (!live) return;
     state = { ...state, ...change };
     cancel?.();
-    const wait = state.tooOld || state.busy ? null : state.error !== null ? INVENTORY_RETRY_MS : state.status?.reading ? INVENTORY_POLL_MS : null;
+    const wait = state.tooOld || state.busy ? null : state.error !== null ? INVENTORY_RETRY_MS : state.status?.reading ? INVENTORY_POLL_MS : INVENTORY_IDLE_MS;
     cancel = wait === null ? null : deps.later(() => void load(), wait);
     deps.onChange(state);
   };
 
-  const load = async () => {
-    if (!live) return;
+  /** `afterTap`: the message says why a tap failed, and stays. */
+  const ask = async (afterTap: boolean) => {
+    // The answer to a tap is a status too, and a newer one.
+    if (!live || state.busy) return;
     const mine = ++issued;
     try {
       const status = inventoryOf(await deps.api.historyStatus());
@@ -460,8 +507,12 @@ export function createInventoryController(deps: InventoryControllerDeps): Invent
         set({ error: 'the worker answered with something that is not a status' });
         return;
       }
-      const ended = state.status?.reading === true && status.reading !== true;
-      set({ status, error: null, tooOld: false, ...(ended ? { message: inventoryEndedMessage(state.status!, status) } : {}) });
+      const before = state.status;
+      const change: Partial<InventoryViewState> = { status, error: null, tooOld: false };
+      if (before?.reading === true && status.reading !== true) change.message = inventoryEndedMessage(before, status);
+      // A read this page did not see: what was said of an older one is over.
+      else if (!afterTap && before && endedBetween(before, status)) change.message = null;
+      set(change);
     } catch (e) {
       if (mine <= applied) return;
       applied = mine;
@@ -470,6 +521,8 @@ export function createInventoryController(deps: InventoryControllerDeps): Invent
       else set({ error: code === null ? `the worker did not answer (${errorText(e)})` : `HTTP ${code}: ${errorText(e)}` });
     }
   };
+
+  const load = () => ask(false);
 
   const tap = async () => {
     const started = deps.now();
@@ -481,11 +534,11 @@ export function createInventoryController(deps: InventoryControllerDeps): Invent
       const status = inventoryOf(await deps.api.historyBackfill());
       if (!status) {
         set({ busy: false, message: 'The worker answered with something that is not a status, so it is not known whether a read started.' });
-        await load();
+        await ask(true);
         return;
       }
       const retry = status.read?.state === 'cooldown' && isNumber(status.read.retry_after_seconds) ? deps.now() + status.read.retry_after_seconds * 1000 : null;
-      const change: Partial<InventoryViewState> = { busy: false, message: inventoryTapMessage(status), notBeforeMs: retry ?? started + INVENTORY_COOLDOWN_MS };
+      const change: Partial<InventoryViewState> = { busy: false, message: inventoryTapMessage(status, state.status), notBeforeMs: retry ?? started + INVENTORY_COOLDOWN_MS };
       if (mine > applied) {
         applied = mine;
         Object.assign(change, { status, error: null });
@@ -510,7 +563,7 @@ export function createInventoryController(deps: InventoryControllerDeps): Invent
       } else {
         set({ busy: false, message: `The worker refused or failed (HTTP ${code}): ${errorText(e)}.` });
       }
-      await load();
+      await ask(true);
     }
   };
 
@@ -524,4 +577,13 @@ export function createInventoryController(deps: InventoryControllerDeps): Invent
       cancel = null;
     },
   };
+}
+
+/** Run `fn` when the page is looked at again: a phone stops the timers of a page in the background. */
+export function onPageVisible(page: Pick<Document, 'visibilityState' | 'addEventListener' | 'removeEventListener'>, fn: () => void): () => void {
+  const changed = () => {
+    if (page.visibilityState === 'visible') fn();
+  };
+  page.addEventListener('visibilitychange', changed);
+  return () => page.removeEventListener('visibilitychange', changed);
 }

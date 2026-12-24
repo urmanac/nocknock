@@ -79,6 +79,21 @@ describe('the card in each state', () => {
     expect(text(view({}))).not.toContain(INVENTORY_NEVER_READ);
   });
 
+  it('a try that did not reach the chain never dates the older figures', () => {
+    const html = card('not_reached');
+    expect(text(html)).toContain('The last read was on 2026-12-23 14:05 UTC, at block 63,700,000. A later try did not reach the chain.');
+    expect(text(html)).not.toMatch(/2026, so far|last read was on 2026-12-24/);
+    expect(html).toMatch(/data-testid="inventory-checked" data-open="true"[^>]*><dt[^>]*>Checked to: <\/dt><dd style="[^"]*color:#d29922">Block 63,700,000/);
+    expect(html).toMatch(/data-testid="inventory-left" data-open="true"/);
+    expect(text(card('never_reached'))).toContain('0 transactions stored. No read has reached the chain yet.');
+  });
+
+  it('asks again on coming back to the page and after a sign-in', () => {
+    const source = readFileSync(new URL('./InventoryCard.tsx', import.meta.url), 'utf8');
+    expect(source).toContain('onPageVisible(document, () => void controller.load())');
+    expect(source).toMatch(/controllerRef\.current\?\.load\(\);\n  \}, \[token\]\);/);
+  });
+
   it('starts by asking, on the server too', () => {
     expect(renderToStaticMarkup(<InventoryCard />)).toContain('Asking the worker what is stored…');
   });

@@ -50,7 +50,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - While a read runs the card says so and asks for the status until it ends, then shows the
     worker's own words for what is left. The wait between reads is counted down. An ended
     sign-in, HTTP 429, a lost answer and a worker without the route are each said.
-  - No push, no event, and no change to the directive or the worker.
+  - The date and the block are always one read's. A try that did not reach the chain is said
+    beside them and never dates the older figures; the open year is headed "as read on" that
+    date. In the worker, `last_read_at` now stays with `pinned_block`, and the status has
+    `last_try_reached_the_chain`. `reading` is false only when the figures are those the last
+    read left.
+  - The status is asked for again every 5 minutes, on coming back to the page and after a
+    sign-in, so that a read made on another device is seen.
+  - No push, no event, no migration and no change to the directive.
 
 - **The accumulation plan can have a NOCK target, and buy more on a dip (#228, worker, MCP
   and dashboard; snapshot spec 2.18.0).** Two optional settings on `accumulation_plan`,

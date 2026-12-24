@@ -1001,6 +1001,10 @@ pub(crate) async fn read_history(client: &Client, url: &str, store: &HistoryStor
     }
     .await;
     let stopped = match outcome {
+        // Not even the finalized block: whatever the reason, nothing new was checked.
+        Err(stop) if scan.pinned_block.is_none() => {
+            Some(format!("{NOT_REACHED}{} did not reach the chain, so nothing was checked: {}.", Utc::now().format("%Y-%m-%d %H:%M:%S UTC"), stop.words()))
+        }
         Err(Stop::Limited) => Some(format!("the node limited the read (HTTP 429) after {stored} transactions were stored")),
         Err(Stop::Because(why)) => Some(why),
         Ok(()) => (!left.is_empty()).then(|| left.join(" ")),
@@ -1080,11 +1084,16 @@ fn database_unreadable(e: anyhow::Error) -> Response {
     )
 }
 
+/// `reading` is false only when no read was running before the tables were read nor after:
+/// a read that ended in between may have left its end in the database and not in this body,
+/// and at false the card takes the figures for that end. `HistoryReadDone` clears the flag after the end is saved.
 async fn status_body(state: &AppState, store: &HistoryStore, wallet: &str) -> Result<Value> {
+    let running = || state.history.reading.load(Ordering::SeqCst);
+    let before = running();
     let (rows, years) = (store.rows(wallet).await?, store.years(wallet).await?);
     let (cursors, scan) = (store.cursors(wallet).await?, store.scan(wallet).await?);
     let mut body = history_status(wallet, first_year(state), &rows, &years, &cursors, scan.as_ref());
-    body["reading"] = json!(state.history.reading.load(Ordering::SeqCst));
+    body["reading"] = json!(before || running());
     Ok(body)
 }
 

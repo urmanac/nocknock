@@ -4,7 +4,8 @@
 //! (`history_status_from`, `backfill_history`) answer after a read of the local test node,
 //! never a body typed by hand. `frontend/src/inventory.fixture.ts` reads the same files, so
 //! the worker and the card cannot drift: a changed body fails here, and once rewritten
-//! runs through the card's tests. The only edit is `last_read_at`, the worker's clock.
+//! runs through the card's tests. The only edits are of the worker's clock: `last_read_at`,
+//! and the time in the words of a try that did not reach the chain.
 //!
 //! The wallet of these bodies sent nothing before the sixteen real transactions: their
 //! nonces are ALTERED to 0 to 15, so that the years before 2026 are read whole.
@@ -15,6 +16,15 @@
 use super::*;
 
 const READ_AT: &str = "2026-12-23T14:05:00+00:00";
+/// When a try that did not reach the chain was made, in the worker's words.
+const TRIED_AT: &str = "2026-12-24 03:49:00 UTC";
+
+/// `words` with the time of a try that did not reach the chain made fixed.
+fn at_a_fixed_time(words: &mut Value) {
+    if let Some(rest) = words.as_str().and_then(|w| w.strip_prefix(NOT_REACHED)) {
+        *words = json!(format!("{NOT_REACHED}{TRIED_AT}{}", &rest[TRIED_AT.len()..]));
+    }
+}
 
 /// One line per field and one per year: a body is a few hundred lines when printed in full.
 fn printed(body: &Value) -> String {
@@ -33,6 +43,9 @@ fn printed(body: &Value) -> String {
 fn assert_pinned(state: &str, mut body: Value) {
     if !body["last_read_at"].is_null() {
         body["last_read_at"] = json!(READ_AT);
+    }
+    for words in ["/last_error", "/read/stopped"] {
+        body.pointer_mut(words).map(at_a_fixed_time);
     }
     let actual = printed(&body);
     assert_eq!(serde_json::from_str::<Value>(&actual).unwrap(), body);
@@ -230,6 +243,88 @@ async fn test_card_body_when_the_edges_disagree() {
     let n = &body["years"][0]["nonces"];
     assert_eq!((&n["missing_count"], &n["none_missing"], &n["outside"]), (&json!(0), &json!(false), &json!([14, 15])));
     assert_pinned("edges_disagree", body);
+}
+
+/// The chain has gone on for weeks and the next try gets HTTP 429 on its first request. The
+/// date and the block stay those of the last read that reached the chain: together they say
+/// how far the open year was checked. The words say that there was a later try.
+#[tokio::test]
+async fn test_card_body_of_a_try_that_did_not_reach_the_chain() {
+    let (url, chain) = young(vec![], Faults::default()).await;
+    let store = HistoryStore::mem();
+    for _ in 0..2 {
+        tap(&url, &store).await;
+    }
+    let before = Utc::now() - chrono::Duration::days(60);
+    mem(&store, |m| m.scan.as_mut().unwrap().last_read_at = before);
+    assert_eq!(got(&store).await["last_try_reached_the_chain"], true);
+    chain.lock().unwrap().pinned = PINNED + 2_500_000;
+    faults(&chain, |f| f.limited_methods.push("eth_getBlockByNumber".to_string()));
+    for _ in 0..2 {
+        let (_, body) = tapped(&state(), &url, &store, quick()).await;
+        assert_eq!((&body["pinned_block"], &body["last_read_at"]), (&json!(PINNED), &json!(before.to_rfc3339())), "one read's block and date");
+        assert_eq!((&body["last_try_reached_the_chain"], &body["last_stored"], &body["last_error"]), (&json!(false), &json!(0), &body["read"]["stopped"]));
+        let words = body["last_error"].as_str().unwrap();
+        assert!(words.starts_with(NOT_REACHED) && words.ends_with(" did not reach the chain, so nothing was checked: the node limited the read (HTTP 429)."), "{words}");
+    }
+    let (_, body) = tapped(&state(), &url, &store, quick()).await;
+    assert_pinned("not_reached", body);
+
+    // The next read that reaches it states its own.
+    faults(&chain, |f| f.limited_methods.clear());
+    let (_, body) = tapped(&state(), &url, &store, quick()).await;
+    assert_eq!((&body["pinned_block"], &body["last_try_reached_the_chain"]), (&json!(PINNED + 2_500_000), &json!(true)));
+    assert!(body["last_read_at"].as_str().unwrap() > before.to_rfc3339().as_str());
+}
+
+/// No read has reached the chain yet: there is no date and no block to state.
+#[tokio::test]
+async fn test_card_body_when_the_chain_was_never_reached() {
+    let (url, _) = young(vec![], Faults { limited_methods: vec!["eth_getBlockByNumber".to_string()], ..Default::default() }).await;
+    let store = HistoryStore::mem();
+    let (_, body) = tapped(&state(), &url, &store, quick()).await;
+    assert_eq!((&body["status"], &body["pinned_block"], &body["last_read_at"], &body["last_try_reached_the_chain"]), (&json!("read"), &Value::Null, &Value::Null, &json!(false)));
+    assert_pinned("never_reached", body);
+}
+
+/// A read ends after the status read its row and before the body is whole. Those figures are
+/// the old ones, so the body must not say that no read is running: the card stops asking.
+#[tokio::test]
+async fn test_a_status_with_old_figures_never_says_that_the_read_is_over() {
+    use std::sync::atomic::Ordering;
+    let (url, _) = young(vec![], Faults::default()).await;
+    let (state, store) = (state(), HistoryStore::mem());
+    tap(&url, &store).await;
+    let old = got(&store).await["last_read_at"].clone();
+    for tapping in [false, true] {
+        state.history.reading.store(true, Ordering::SeqCst);
+        let ends = state.clone();
+        mem(&store, |m| {
+            m.after_scan.0 = Some(Box::new(move |m| {
+                m.scan.as_mut().unwrap().last_read_at += chrono::Duration::hours(1);
+                ends.history.reading.store(false, Ordering::SeqCst);
+            }))
+        });
+        let body = if tapping {
+            tapped(&state, &url, &store, quick()).await.1
+        } else {
+            body_of(history_status_from(&state, &store).await).await.1
+        };
+        assert_eq!(body["reading"], true, "tapping: {tapping}");
+        let (_, next) = body_of(history_status_from(&state, &store).await).await;
+        assert_eq!(next["reading"], false);
+        assert!(next["last_read_at"].as_str().unwrap() > old.as_str().unwrap());
+    }
+}
+
+/// A read that starts while the status is built: the figures can be of two moments.
+#[tokio::test]
+async fn test_a_status_built_while_a_read_starts_says_that_one_is_running() {
+    let (state, store) = (state(), HistoryStore::mem());
+    let starts = state.clone();
+    mem(&store, |m| m.after_scan.0 = Some(Box::new(move |_| starts.history.reading.store(true, std::sync::atomic::Ordering::SeqCst))));
+    let (_, body) = body_of(history_status_from(&state, &store).await).await;
+    assert_eq!(body["reading"], true);
 }
 
 /// The refusals the card puts into words.

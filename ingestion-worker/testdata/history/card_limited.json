@@ -6,6 +6,7 @@
   "last_error": "the node limited the read (HTTP 429) after 6 transactions were stored",
   "last_read_at": "2026-12-23T14:05:00+00:00",
   "last_stored": 6,
+  "last_try_reached_the_chain": true,
   "network": "base",
   "not_proved": ["Tokens and NFTs that other addresses sent to the wallet are found only through the node's transfer index. Nothing on the chain counts them, so none missing cannot be proved. listed_late says how often the index listed one after its block had been read; it is null while a query was listed only once, because one listing cannot measure it. A closed year is listed whole a second time, a day or more after it ended.","ETH paid to the wallet inside a contract call is not in a receipt. It is taken from the index (category internal). The balance check would show a missing one as unexplained ETH; it cannot say which transaction it was in, and two errors of equal size would cancel.","A transaction that others sent and that moved no token, NFT or ETH of the wallet is not looked for."],
   "pinned_block": 63700000,

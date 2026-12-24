@@ -38,6 +38,10 @@ export const INVENTORY_BODIES = [
   'many_not_stored',
   /** `missing_count` 0 and `none_missing` false. */
   'edges_disagree',
+  /** After two whole reads, a try that got HTTP 429 on its first request. */
+  'not_reached',
+  /** The same as the first try ever. */
+  'never_reached',
 ] as const;
 export type InventoryBodyName = (typeof INVENTORY_BODIES)[number];
 

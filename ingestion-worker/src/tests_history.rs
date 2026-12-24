@@ -887,8 +887,9 @@ async fn test_a_hash_the_database_held_and_the_index_did_not_list_is_read_and_na
 async fn test_a_dead_node_a_dead_database_and_a_year_to_come_are_said() {
     let store = store_after_1255().await;
     let read = read_history(&Client::new(), "http://127.0.0.1:1/v2/SECRETKEY123", &store, WALLET, 2026, quick()).await;
-    assert_eq!(read, HistoryRead { stored: 0, stopped: Some("the connection to the node failed".to_string()) });
-    assert_eq!(status(&store).await["last_error"], "the connection to the node failed");
+    let words = read.stopped.unwrap();
+    assert!(words.starts_with(NOT_REACHED) && words.ends_with(" did not reach the chain, so nothing was checked: the connection to the node failed."), "{words}");
+    assert_eq!((read.stored, &status(&store).await["last_error"]), (0, &json!(words)));
     let (url, _) = node(real_txs(), Faults::default()).await;
     let read = read_history(&Client::new(), &url, &store, WALLET, 2031, quick()).await;
     assert_eq!(read.stopped.as_deref(), Some("wallet_history.first_year is 2031 and the chain is in 2026"));
@@ -1870,8 +1871,20 @@ async fn test_wallet_history_sql_against_a_scratch_database() {
     again.found_by = "known_hash".to_string();
     pg.insert(WALLET, &again, &receipt, &tx).await.unwrap();
     assert!(pg.rows(WALLET).await.unwrap().iter().all(|r| r.nonce != 1256 || r.found_by == "index"));
+    let (read_at, mem2) = (pg.scan(WALLET).await.unwrap().unwrap().last_read_at, HistoryStore::mem());
     pg.save_scan(WALLET, &ScanRow { pinned_block: None, last_error: Some("x".into()), last_stored: 0, last_read_at: Utc::now(), known: None }).await.unwrap();
     let kept = pg.scan(WALLET).await.unwrap().unwrap();
-    assert_eq!((kept.pinned_block, kept.known.map(|k| k.checked_to_block)), (Some(PINNED), Some(PINNED)));
+    assert_eq!((kept.pinned_block, kept.last_read_at, kept.known.map(|k| k.checked_to_block)), (Some(PINNED), read_at, Some(PINNED)), "the block and its read's time stay together");
+    // With no block to keep, the time is the last try's; a block brings its own time.
+    sqlx::query("DELETE FROM wallet_scan_state WHERE wallet = $1").bind(WALLET).execute(&db).await.unwrap();
+    let at = |s: i64| Utc.timestamp_opt(1_800_000_000 + s, 0).unwrap();
+    for (n, pinned, want) in [(1, None, (None, at(1))), (2, None, (None, at(2))), (3, Some(5), (Some(5), at(3))), (4, None, (Some(5), at(3))), (5, Some(6), (Some(6), at(5)))] {
+        let s = ScanRow { pinned_block: pinned, last_error: None, last_stored: 0, last_read_at: at(n), known: None };
+        for store in [&pg, &mem2] {
+            store.save_scan(WALLET, &s).await.unwrap();
+            let kept = store.scan(WALLET).await.unwrap().unwrap();
+            assert_eq!((kept.pinned_block, kept.last_read_at), want, "try {n}");
+        }
+    }
     cleanup(db).await;
 }

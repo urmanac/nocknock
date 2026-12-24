@@ -265,6 +265,12 @@ public certificate authority can vouch for the name, see
      index the node keeps refusing stays named and holds up nothing else. What the index
      listed before a page was refused, or before HTTP 429 or the time limit, is stored or
      named in `not_stored`.
+   - The card's date and block are those of the last read that reached the chain, and the open
+     year is headed with that date. A tap whose first request the node refused, or did not
+     answer, changes neither: the card adds "A later try did not reach the chain", marks
+     the year's "Checked to" in amber, and "What is left" says when and why. The card asks for the status again by itself: every
+     10 seconds while a read runs, every 5 minutes otherwise, on coming back to the page and
+     after a sign-in.
    - A hash the index listed once and then no longer is asked for directly. Only when two
      reads found no receipt for it, and its block without it, does a read stop waiting; the
      year's `not_on_chain` names it. Later reads still ask for its receipt, and it leaves

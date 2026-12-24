@@ -21,7 +21,8 @@
   `src/tests_history_card.rs` after reads of the local test node, and pinned there. The
   dashboard's tests read these files (`frontend/src/inventory.fixture.ts`), so there is no
   copy. The transactions are the sixteen above with their nonces altered to 0 to 15, and the
-  made ones each test names; `last_read_at` is a fixed time. After an intended change:
+  made ones each test names; `last_read_at` and the time of a failed try are fixed. After an
+  intended change:
   `NOCKNOCK_BLESS_HISTORY=1 SQLX_OFFLINE=true cargo test tests_history::card`, review the
   diff, then run the frontend's tests.
 

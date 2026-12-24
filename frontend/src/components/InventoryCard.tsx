@@ -8,7 +8,7 @@
  *
  * There is no overall "complete", and nothing is drawn as a success: what is proved is
  * plain text, what is not is amber and says so in words. The wording and the behaviour
- * (the poll while a read runs, the wait between reads, the 401, the 404) are in
+ * (the poll while a read runs and after it, the wait between reads, the 401, the 404) are in
  * ../inventory.ts, which is run in tests without a browser.
  */
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
@@ -34,6 +34,7 @@ import {
   inventoryTxUrl,
   inventoryWait,
   inventoryYears,
+  onPageVisible,
   type InventoryController,
   type InventoryHash,
   type InventoryStatus,
@@ -230,12 +231,19 @@ export function InventoryCard({ compact }: { compact?: boolean }) {
       },
     });
     controllerRef.current = controller;
-    void controller.load();
+    const stop = onPageVisible(document, () => void controller.load());
     return () => {
+      stop();
       controller.dispose();
       controllerRef.current = null;
     };
   }, []);
+
+  // On opening, and again when the sign-in changes: the button then stands beside figures
+  // that are not older than it.
+  useEffect(() => {
+    void controllerRef.current?.load();
+  }, [token]);
 
   const waiting = inventoryWait(view.notBeforeMs, nowMs) > 0;
   useEffect(() => {

@@ -7,12 +7,14 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   INVENTORY_COOLDOWN_MS,
+  INVENTORY_IDLE_MS,
   INVENTORY_NOTHING_LEFT,
   INVENTORY_NOTHING_LEFT_BUT_OPEN,
   INVENTORY_NOT_CHECKED,
   INVENTORY_POLL_MS,
   INVENTORY_RETRY_MS,
   createInventoryController,
+  onPageVisible,
   ethOfWei,
   inventoryEarlierLine,
   inventoryHeadline,
@@ -50,7 +52,7 @@ describe('what each year says', () => {
   it('a year whose three checks reach its last block is said so, with the block', () => {
     const s = inventoryBody('nothing_left');
     const y = yearOf(s, 2026);
-    expect(y.title).toBe('2026, so far');
+    expect(y.title).toBe('2026, as read on 2026-12-23');
     expect(y.facts).toEqual([
       { id: 'stored', label: 'Stored', text: '16 transactions', detail: '16 sent by the wallet, of which 1 failed; 0 sent by others.', open: false },
       { id: 'sent', label: 'Sent by the wallet', text: 'All accounted for', detail: null, open: false },
@@ -112,6 +114,30 @@ describe('what each year says', () => {
     expect(inventoryEarlierLine(s)).toBe('Years before 2026 have not been read yet.');
   });
 
+  it('a try that did not reach the chain: the date and the block are the last read\'s, and the open year ends there in amber', () => {
+    const s = inventoryBody('not_reached');
+    expect(inventoryHeadline(s)).toBe('16 transactions stored. The last read was on 2026-12-23 14:05 UTC, at block 63,700,000. A later try did not reach the chain.');
+    const open = yearOf(s, 2026);
+    expect(open.title).toBe('2026, as read on 2026-12-23');
+    expect(factOf(s, 2026, 'checked')).toEqual({ id: 'checked', label: 'Checked to', text: 'Block 63,700,000', detail: 'A later try did not reach the chain. Nothing after this block is checked.', open: true });
+    expect(inventoryKnown(s)).toMatchObject({ text: 'Last compared with the transactions named elsewhere in this database at block 63,700,000. Not compared since.', open: true });
+    expect(inventoryLeft(s, NOW)).toEqual({ label: 'What is left', text: 'The try of 2026-12-24 03:49:00 UTC did not reach the chain, so nothing was checked: the node limited the read (HTTP 429).', open: true });
+    // A year that has ended is checked to its last block, whatever a later try did.
+    expect(factOf(s, 2025, 'checked')).toMatchObject({ detail: null, open: false });
+    // Not known is not fine either.
+    for (const unknown of [null, undefined]) {
+      expect(factOf({ ...inventoryBody('nothing_left'), last_try_reached_the_chain: unknown }, 2026, 'checked')).toMatchObject({ detail: 'Whether a later try failed is not known. Nothing after this block is checked.', open: true });
+    }
+  });
+
+  it('the chain was never reached: no date and no block, and not "never read"', () => {
+    const s = inventoryBody('never_reached');
+    expect(inventoryHeadline(s)).toBe('0 transactions stored. No read has reached the chain yet.');
+    expect(inventoryNeverRead(s)).toBe(false);
+    expect(inventoryLeft(s, NOW)).toMatchObject({ text: expect.stringContaining('did not reach the chain'), open: true });
+    expect(fine(s)).toEqual([]);
+  });
+
   it('a read cut short: what was not reached is not checked, and no hash is forgotten', () => {
     const s = inventoryBody('limited');
     expect(factOf(s, 2026, 'sent')).toMatchObject({ text: INVENTORY_NOT_CHECKED, open: true });
@@ -131,7 +157,7 @@ describe('what each year says', () => {
     const s = inventoryBody('year_ended');
     expect(s.years.map((y) => y.year)).toEqual([2026, 2027, 2025, 2024, 2023]);
     const years = inventoryYears(s, Date.parse('2027-01-01T01:00:00Z'));
-    expect(years.map((y) => y.title)).toEqual(['2027, so far', '2026', '2025', '2024', '2023']);
+    expect(years.map((y) => y.title)).toEqual(['2027, as read on 2026-12-23', '2026', '2025', '2024', '2023']);
     expect(years[1].notes).toEqual(["The index was not yet listed whole a second time, a day or more after the year ended, with nothing new in it. A transfer it lists late could still be missing."]);
     expect(years[1].notOnChain).toMatchObject({ label: '1 listed once, then not found on the chain' });
   });
@@ -254,7 +280,7 @@ describe('null is never fine', () => {
 describe('the worker sends what the card reads', () => {
   it('every field the card reads is in the worker\'s body: a renamed one would read as not checked for ever', () => {
     const s = inventoryBody('missing') as unknown as Record<string, unknown>;
-    for (const k of ['status', 'reading', 'read', 'transactions', 'pinned_block', 'last_read_at', 'last_stored', 'last_error', 'known_hashes_the_index_missed', 'known_hashes', 'years', 'not_proved']) expect(s, k).toHaveProperty(k);
+    for (const k of ['status', 'reading', 'read', 'transactions', 'pinned_block', 'last_read_at', 'last_try_reached_the_chain', 'last_stored', 'last_error', 'known_hashes_the_index_missed', 'known_hashes', 'years', 'not_proved']) expect(s, k).toHaveProperty(k);
     const y = (s.years as Record<string, unknown>[])[0];
     for (const k of ['year', 'first_block', 'last_block', 'transactions', 'sent_by_the_wallet', 'failed', 'not_sent_by_the_wallet', 'covered', 'swept', 'listed_again.done', 'listed_again.text', 'checked_to_block', 'nonces.missing_count', 'nonces.none_missing', 'nonces.expected', 'nonces.used_by_no_transaction', 'nonces.text', 'eth.checked_to_block', 'eth.unexplained_wei', 'eth.text', 'backlog', 'not_stored.0.tx_hash', 'not_stored.0.block', 'not_stored.0.reason', 'not_on_chain', 'last_error', 'cursors.0.direction', 'cursors.0.category', 'cursors.0.last_error']) expect(y, k).toHaveProperty(k);
   });
@@ -283,7 +309,9 @@ describe('small words', () => {
   it('the headline states the time in UTC, and an unknown one as not known', () => {
     const s = inventoryBody('first_read');
     expect(inventoryHeadline(s)).toBe('16 transactions stored. The last read was on 2026-12-23 14:05 UTC, at block 63,700,000.');
-    expect(inventoryHeadline({ ...s, last_read_at: null, pinned_block: null, transactions: null })).toBe('How many transactions are stored is not known. The last read was at a time that is not known.');
+    expect(inventoryHeadline({ ...s, last_read_at: null, transactions: null })).toBe('How many transactions are stored is not known. The last read was at a time that is not known, at block 63,700,000.');
+    expect(inventoryHeadline({ ...s, last_read_at: null, pinned_block: null })).toBe('16 transactions stored. No read has reached the chain yet.');
+    expect(inventoryHeadline({ ...s, last_try_reached_the_chain: null })).toMatch(/ Whether a later try failed is not known\.$/);
     expect(inventoryNeverRead(inventoryBody('never_read'))).toBe(true);
   });
 
@@ -372,7 +400,7 @@ describe('the button', () => {
     r.gets.push(get('never_read'));
     await r.controller.load();
     expect(inventoryNeverRead(r.controller.state().status!)).toBe(true);
-    expect(r.wait()).toBeNull();
+    expect(r.wait()).toBe(INVENTORY_IDLE_MS);
     r.posts.push(async () => {
       r.clock.now += 15_000;
       return inventoryBody('first_read');
@@ -410,7 +438,7 @@ describe('the button', () => {
     await r.fire();
     expect(r.controller.state()).toMatchObject({ error: null, message: 'The read ended: 6 new transactions stored.', status: { reading: false } });
     expect(inventoryLeft(r.controller.state().status!, NOW)!.text).toBe('the node limited the read (HTTP 429) after 6 transactions were stored');
-    expect(r.wait()).toBeNull();
+    expect(r.wait()).toBe(INVENTORY_IDLE_MS);
   });
 
   it('a read that is over without its end stored is not said to have ended well', async () => {
@@ -419,6 +447,92 @@ describe('the button', () => {
     await r.controller.load();
     await r.fire();
     expect(r.controller.state().message).toBe('The read is over, and how it ended was not stored. Read again.');
+  });
+
+  it('a read that did not reach the chain is said so when it ends, and not as one whose end was not stored', async () => {
+    const r = rig();
+    r.gets.push(get('running'), get('not_reached'));
+    await r.controller.load();
+    await r.fire();
+    expect(r.controller.state().message).toBe('The read did not reach the chain, so nothing was checked.');
+    r.clock.now += INVENTORY_COOLDOWN_MS;
+    r.posts.push(post('not_reached'));
+    await r.controller.tap();
+    expect(r.controller.state().message).toBe('The read did not reach the chain, so nothing was checked.');
+  });
+
+  it('a tap answered "running" whose read ended meanwhile says how it ended', async () => {
+    const r = rig();
+    r.gets.push(get('never_read'));
+    await r.controller.load();
+    r.posts.push(async () => ({ ...inventoryBody('first_read'), reading: false, read: { state: 'running' } }));
+    await r.controller.tap();
+    expect(r.controller.state().message).toBe('The read ended: 16 new transactions stored.');
+    // The same before any status was seen.
+    const first = rig();
+    first.posts.push(async () => ({ ...inventoryBody('first_read'), reading: false, read: { state: 'running' } }));
+    await first.controller.tap();
+    expect(first.controller.state().message).toBe('The read ended: 16 new transactions stored.');
+  });
+
+  it('with no read running the status is still asked for: a read made elsewhere is seen, and an older message goes', async () => {
+    const r = rig();
+    r.posts.push(post('nothing_left'));
+    await r.controller.tap();
+    expect(r.controller.state().message).toBe('The read ended: 0 new transactions stored.');
+    expect(r.wait()).toBe(INVENTORY_IDLE_MS);
+    // Nothing new: the message stays.
+    r.gets.push(get('nothing_left'));
+    await r.fire();
+    expect(r.controller.state().message).toBe('The read ended: 0 new transactions stored.');
+    // Another device's read found something it could not store.
+    r.gets.push(get('missing', { last_read_at: '2026-12-24T09:00:00+00:00' }));
+    await r.fire();
+    const s = r.controller.state();
+    expect(s.message).toBeNull();
+    expect(inventoryHeadline(s.status!)).toContain('2026-12-24 09:00 UTC');
+    expect(factOf(s.status!, 2026, 'sent')).toMatchObject({ text: '1 missing', open: true });
+    // Or did not reach the chain: its time is only in the words.
+    r.gets.push(get('running', { last_read_at: '2026-12-24T09:00:00+00:00' }));
+    await r.fire();
+    expect(r.controller.state().status!.reading).toBe(true);
+    expect(r.wait()).toBe(INVENTORY_POLL_MS);
+  });
+
+  it('why a tap failed stays said, though the status asked for after it is newer', async () => {
+    const r = rig();
+    r.gets.push(get('first_read'));
+    await r.controller.load();
+    r.posts.push(offline);
+    r.gets.push(get('nothing_left', { last_read_at: '2026-12-24T09:00:00+00:00' }));
+    await r.controller.tap();
+    expect(r.controller.state().message).toMatch(/not known whether a read started\.$/);
+  });
+
+  it('coming back to the page asks at once, and not while a tap waits for its answer', async () => {
+    const page = Object.assign(new EventTarget(), { visibilityState: 'visible' as DocumentVisibilityState });
+    const r = rig();
+    const stop = onPageVisible(page, () => void r.controller.load());
+    const event = (state: DocumentVisibilityState) => {
+      page.visibilityState = state;
+      page.dispatchEvent(new Event('visibilitychange'));
+    };
+    event('hidden');
+    expect(r.calls).toEqual([]);
+    r.gets.push(get('first_read'));
+    event('visible');
+    expect(r.calls).toEqual(['GET']);
+    let answer!: (body: unknown) => void;
+    r.posts.push(() => new Promise((resolve) => (answer = resolve)));
+    const tap = r.controller.tap();
+    event('visible');
+    expect(r.calls).toEqual(['GET', 'POST']);
+    answer(inventoryBody('nothing_left'));
+    await tap;
+    expect(r.controller.state().status).toEqual(inventoryBody('nothing_left'));
+    stop();
+    event('visible');
+    expect(r.calls).toEqual(['GET', 'POST']);
   });
 
   it('already running for someone else: no message of its own, and the poll', async () => {
@@ -549,7 +663,7 @@ describe('the button', () => {
 it('a year with no known end is never the last word on itself', () => {
   const { years } = inventoryBody('nothing_left');
   for (const y of years) {
-    const v = inventoryYear({ ...y, last_block: null }, null);
+    const v = inventoryYear({ ...y, last_block: null }, { pinned_block: null, last_read_at: null, last_try_reached_the_chain: true });
     expect(v.facts!.filter((f) => !f.open).map((f) => f.id)).toEqual(['stored']);
   }
 });

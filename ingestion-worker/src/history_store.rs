@@ -44,9 +44,22 @@ pub(crate) struct PageQuery {
     pub(crate) raw: bool,
 }
 
+/// Run once, right after the scan row was read: a read that ends while a status is built.
+#[cfg(test)]
+#[derive(Default)]
+pub(crate) struct AfterScan(pub(crate) Option<Box<dyn FnOnce(&mut MemHistory) + Send>>);
+
+#[cfg(test)]
+impl std::fmt::Debug for AfterScan {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("AfterScan")
+    }
+}
+
 #[cfg(test)]
 #[derive(Debug, Default)]
 pub(crate) struct MemHistory {
+    pub(crate) after_scan: AfterScan,
     pub(crate) rows: Vec<(TxRow, Value, Value)>,
     pub(crate) cursors: Vec<CursorRow>,
     pub(crate) years: Vec<YearRow>,
@@ -421,19 +434,30 @@ impl HistoryStore {
                 })
                 .transpose(),
             #[cfg(test)]
-            HistoryStore::Mem(m) => Ok(open(m)?.scan.clone()),
+            HistoryStore::Mem(m) => {
+                let mut t = open(m)?;
+                let scan = t.scan.clone();
+                if let Some(then) = t.after_scan.0.take() {
+                    then(&mut t);
+                }
+                Ok(scan)
+            }
         }
     }
 
     /// Save how a read ended. A read that reached no block, or not the hashes other
-    /// tables hold, keeps what the one before it said of them.
+    /// tables hold, keeps what the one before it said of them. The time of a read is kept
+    /// with its block: a failed try's time beside an older block would say that the wallet
+    /// was checked up to that time.
     pub(crate) async fn save_scan(&self, wallet: &str, s: &ScanRow) -> Result<()> {
         match self {
             HistoryStore::Pg(db) => {
                 sqlx::query(
                     "INSERT INTO wallet_scan_state (network, wallet, pinned_block, last_error, last_stored, last_read_at, known) VALUES ($1, $2, $3, $4, $5, $6, $7) \
                      ON CONFLICT (network, wallet) DO UPDATE SET pinned_block = COALESCE(EXCLUDED.pinned_block, wallet_scan_state.pinned_block), \
-                        last_error = EXCLUDED.last_error, last_stored = EXCLUDED.last_stored, last_read_at = EXCLUDED.last_read_at, \
+                        last_error = EXCLUDED.last_error, last_stored = EXCLUDED.last_stored, \
+                        last_read_at = CASE WHEN EXCLUDED.pinned_block IS NULL AND wallet_scan_state.pinned_block IS NOT NULL \
+                            THEN wallet_scan_state.last_read_at ELSE EXCLUDED.last_read_at END, \
                         known = COALESCE(EXCLUDED.known, wallet_scan_state.known)",
                 )
                 .bind(HISTORY_NETWORK)
@@ -450,9 +474,10 @@ impl HistoryStore {
             #[cfg(test)]
             HistoryStore::Mem(m) => {
                 let mut t = open(m)?;
-                let pinned_block = s.pinned_block.or(t.scan.as_ref().and_then(|o| o.pinned_block));
+                let kept = t.scan.as_ref().filter(|o| s.pinned_block.is_none() && o.pinned_block.is_some());
+                let (pinned_block, last_read_at) = kept.map_or((s.pinned_block, s.last_read_at), |o| (o.pinned_block, o.last_read_at));
                 let known = s.known.clone().or(t.scan.as_ref().and_then(|o| o.known.clone()));
-                t.scan = Some(ScanRow { pinned_block, known, ..s.clone() });
+                t.scan = Some(ScanRow { pinned_block, last_read_at, known, ..s.clone() });
                 Ok(())
             }
         }
