@@ -111,6 +111,65 @@ export function dcaVsLumpSumNock(
   return budget / avg - lump;
 }
 
+const wholeNock = (v: string): string => {
+  const n = parseFloat(v);
+  return Number.isFinite(n) ? n.toLocaleString('en-US', { maximumFractionDigits: 0 }) : v;
+};
+
+/**
+ * "12,345 of 38,566 NOCK (32.0%) · 26,221 to go", from the worker's own figures (#228).
+ * Null without a target.
+ */
+export function targetProgress(
+  plan: Pick<
+    AccumulationPlanStatus,
+    'target_nock' | 'target_remaining_nock' | 'target_progress_pct' | 'acquired_nock' | 'progress_unknown'
+  >,
+): string | null {
+  if (!plan.target_nock) return null;
+  if (plan.progress_unknown) return `unknown of ${wholeNock(plan.target_nock)} NOCK`;
+  return `${wholeNock(plan.acquired_nock)} of ${wholeNock(plan.target_nock)} NOCK (${plan.target_progress_pct ?? '—'}%) · ${wholeNock(plan.target_remaining_nock ?? '—')} to go`;
+}
+
+/**
+ * NOCK acquired so far, less what the same dollars would have bought at the first fill's
+ * price. For a plan with a NOCK target (#228), which can stop with budget unspent: "on pace
+ * for the whole budget" would describe buys it never makes.
+ */
+export function spentVsFirstPriceNock(
+  plan: Pick<AccumulationPlanStatus, 'acquired_nock' | 'spent_usdc' | 'lump_sum_nock' | 'budget_usdc'>,
+): number | null {
+  if (!plan.lump_sum_nock) return null;
+  const [acquired, spent, lump, budget] = [plan.acquired_nock, plan.spent_usdc, plan.lump_sum_nock, plan.budget_usdc].map(
+    parseFloat,
+  );
+  if (![acquired, spent, lump].every(Number.isFinite) || !(budget > 0)) return null;
+  return acquired - (spent / budget) * lump;
+}
+
+/** The step of the dip rule that applies now, when it makes a buy larger (#228). */
+export function dipStepNow(plan: Pick<AccumulationPlanStatus, 'dip_rule'>) {
+  const dip = plan.dip_rule;
+  if (!dip || dip.multiple === '1') return null;
+  return dip.steps.find((s) => s.below_pct === dip.reached_below_pct) ?? null;
+}
+
+/** What ended a complete plan (#228), or null for a plan without a target. */
+export function planEndedText(
+  plan: Pick<
+    AccumulationPlanStatus,
+    'completed_by' | 'target_nock' | 'acquired_nock' | 'target_remaining_nock' | 'remaining_usdc'
+  >,
+): string | null {
+  if (!plan.completed_by || !plan.target_nock) return null;
+  const of = `${wholeNock(plan.acquired_nock)} of ${wholeNock(plan.target_nock)} NOCK acquired`;
+  if (plan.completed_by === 'budget') return `The budget is spent before the NOCK target was reached: ${of}.`;
+  const short = parseFloat(plan.target_remaining_nock ?? '') > 0;
+  return `The NOCK target is reached: ${of}.${
+    short ? " What is left is worth less than $1 at the plan's average cost, so it counts as reached." : ''
+  }${parseFloat(plan.remaining_usdc) > 0 ? ` $${plan.remaining_usdc} of the budget was not needed.` : ''}`;
+}
+
 /** True when the standing LP-rebuild bias should be shown. */
 export function lpRebuildActive(lp: LpRebuild | null | undefined): boolean {
   return lp?.status === 'under_target';

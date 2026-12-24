@@ -117,6 +117,30 @@ export interface AccumulationPlanStatus {
    * fills and tranche_index are not progress. Absent when the ledger was read.
    */
   progress_unknown?: boolean;
+  /** The operator's NOCK target (2.18.0, #228). Absent without one, like the three below. */
+  target_nock?: string;
+  /** Target less the NOCK acquired; "unknown" when progress_unknown. */
+  target_remaining_nock?: string;
+  /** Share of the target acquired, one decimal, rounded down; "unknown" when progress_unknown. */
+  target_progress_pct?: string;
+  /** Which one ended a complete plan that has a target. */
+  completed_by?: 'target' | 'budget';
+  /** The dip rule at this snapshot's price (2.18.0, #228); absent without one. */
+  dip_rule?: DipRuleStatus;
+}
+
+/** What the operator's dip rule asks for, before guardrails; the advice is `tranche_usdc`. */
+export interface DipRuleStatus {
+  reference_price_usd: string;
+  /** Null when the price could not be read: no step applies then. */
+  spot_price_usd?: string | null;
+  /** Shallowest first. `price_usd` is where the step starts. */
+  steps: { below_pct: string; multiple: string; price_usd: string; asks_usdc: string }[];
+  /** `below_pct` of the step that applies now; null when none is reached. */
+  reached_below_pct?: string | null;
+  /** "1" when no step is reached. */
+  multiple: string;
+  asks_usdc: string;
 }
 
 /**
