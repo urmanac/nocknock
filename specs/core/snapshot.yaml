@@ -41,10 +41,12 @@ info:
     bet whose liquidity_amount is "0": withdrawn, its NFT still existing. Position.in_range
     compares ticks only and stays as it was, so such a bet can still carry in_range true.
     An empty bet does not count as in range, so the no_bet_in_range gate does not fail for
-    it; its line says it is empty and still states its uncollected fees; its event is BET
-    EMPTY. heavy_side leaves it out of bets_counted and bets_left_out: with every bet empty
-    the status is no_bets and the text names them. Liquidity that does not parse as a
-    number is not zero, and that bet is not empty.
+    it; its line says it is empty and states what is still uncollected in its NFT; its event
+    is BET EMPTY. heavy_side leaves it out of bets_counted and bets_left_out: with every
+    bet empty the status is no_bets (invalid when the levels list is) and the text names
+    them. Liquidity that does not parse as a number is not zero, and that bet is not empty.
+    An Aero CL bet out of the gauge has earns swap_fees and its fees_usd, as a Uniswap v3
+    bet does.
     Also in 2.17.0 (issue #207): the deep pull's `ladder_rule_cannot_fire` event (and the
     rung's `rule_cannot_fire` status) is emitted only when deep_pull_recovery_pct is at
     least the rung's width (measured from its bottom) and the lowest price seen is not
@@ -123,7 +125,8 @@ info:
       that pool was not read: it is never priced at the bet pool instead.
     - venue, earns, fees_usd, price_from (2.17.0, #211), additive: venue is "Aero CL" or
       "Uniswap v3 <fee>%"; earns is aero (staked in the bet gauge) or swap_fees (a
-      Uniswap v3 bet: the pool's swap fees in WETH and NOCK, LP-claimable); fees_usd is
+      Uniswap v3 bet, or an Aero CL bet out of the gauge (#216): the pool's swap fees in
+      WETH and NOCK, LP-claimable); fees_usd is
       a swap_fees bet's uncollected fees and null otherwise or when they were not read;
       price_from is bet_pool | own_pool, or null when the legs are null. With a bet
       counted at its own pool's price, heavy_side.statement says "each bet at its own

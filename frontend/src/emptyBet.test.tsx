@@ -13,12 +13,12 @@ import { BetSuggestionCard } from './components/BetSuggestionCard';
 import { BET_FIELD_V3, BET_FIELD_V3_CARD, BET_FIELD_V3_ETH } from './betFieldV3.fixture';
 import { EMPTY_BET, EMPTY_BET_CARD } from './emptyBet.fixture';
 import { betSummaryClause } from './ladderTrack';
-import { positionsSummary, rangeStatus } from './positions';
+import { positionsSummary, priceSourceRangeStatus, rangeStatus } from './positions';
 import { splitPositions } from './quietPositions';
 
 const DATA = { derived_metrics: { bet_suggestion: EMPTY_BET_CARD, global_status: { eth_price_usd: EMPTY_BET.eth_price_usd } } };
 const text = (html: string) => html.replace(/<[^>]+>/g, '').replace(/&#x27;/g, "'").replace(/&amp;/g, '&');
-const FIELD_LINE = 'Bet field: no bets counted this cycle. 1 bet is empty (#6991992): withdrawn, holding nothing.';
+const FIELD_LINE = 'Bet field: no bets counted this cycle. 1 bet is empty (#6991992): its liquidity was withdrawn.';
 const bet = EMPTY_BET.positions[3];
 /** The empty bet beside the two Aero CL bets recorded on 2026-12-19. */
 const MIXED = { ...BET_FIELD_V3_CARD, status: 'bet_in_range', bets: [...BET_FIELD_V3_CARD.bets.slice(1), EMPTY_BET_CARD.bets[0]] };
@@ -53,11 +53,21 @@ describe('a bet emptied without burning its NFT (#216)', () => {
     expect(betQuietLine(BET_FIELD_V3_CARD)).not.toContain('empty');
   });
 
+  it('the price-source range line never says an empty position is in range', () => {
+    const src = EMPTY_BET.positions.find((p) => p.is_price_source)!;
+    expect([src.position_id, src.in_range, src.liquidity_amount]).toEqual(['uniswap-v4:base:3163450', true, '0']);
+    expect(priceSourceRangeStatus(src, true)).toEqual({ label: 'EMPTY, the price is between its ticks', color: '#8b949e' });
+    expect(priceSourceRangeStatus(src, false).label).toBe('EMPTY, the price is outside its ticks');
+    // One with liquidity, or an older snapshot with no price-source row, reads as before.
+    expect(priceSourceRangeStatus({ ...src, liquidity_amount: '1' }, true)).toEqual({ label: 'IN RANGE', color: '#10b981' });
+    expect(priceSourceRangeStatus(undefined, false)).toEqual({ label: 'OUT OF RANGE', color: '#f59e0b' });
+  });
+
   it('the suggestion is at the top, and the card states the bet as empty with its fees', () => {
     expect(betAtTop(EMPTY_BET_CARD)).toBe(true);
     const t = text(renderToStaticMarkup(<BetSuggestionCard bet={EMPTY_BET_CARD} syncStatus="fresh" />));
     expect(t).toContain('No bet in range: 1 tracked, and it is empty (withdrawn).');
-    expect(t).toContain('empty: its liquidity was withdrawn and its NFT still exists; $0.00 now; $0.000000 of swap fees uncollected');
+    expect(t).toContain('empty: its liquidity was withdrawn and its NFT still exists; $0.00 now; $0.000000 uncollected in its NFT');
     expect(t).not.toContain('A bet is in range');
   });
 
@@ -74,7 +84,7 @@ describe('a bet emptied without burning its NFT (#216)', () => {
     expect(noBetsHeld(MIXED)).toBe(false);
     const r = betRanges(MIXED);
     expect(r.bars.map((b) => b.nftId)).toEqual(['8301529', '8777750']);
-    expect(r.notDrawn).toEqual(['#6991992: empty, holding nothing (its NFT still exists)']);
+    expect(r.notDrawn).toEqual(['#6991992: empty, its liquidity was withdrawn (its NFT still exists)']);
     const s = betSplit(MIXED, BET_FIELD_V3_ETH);
     expect([s.rows.length, s.notSplit]).toEqual([2, []]);
     expect(ownPoolBets(MIXED)).toEqual([]);

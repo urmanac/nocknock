@@ -131,6 +131,20 @@ export function rangeStatus(
 }
 
 /**
+ * What the price-source range line says after the range. `inRange` is the bracket's flag,
+ * which compares ticks only: a position with no liquidity is neither in nor out of range (#216).
+ */
+export function priceSourceRangeStatus(
+  src: Parameters<typeof isEmptyRangedPosition>[0] | null | undefined,
+  inRange: boolean,
+): { label: string; color: string } {
+  if (src && isEmptyRangedPosition(src)) {
+    return { label: `EMPTY, the price is ${inRange ? 'between' : 'outside'} its ticks`, color: '#8b949e' };
+  }
+  return inRange ? { label: 'IN RANGE', color: '#10b981' } : { label: 'OUT OF RANGE', color: '#f59e0b' };
+}
+
+/**
  * Wallet NOCK in TOKEN UNITS for the floor chart (issue #85).
  *
  * `safe_haven_series` is the wallet's NOCK valued in USD; plotting it against the

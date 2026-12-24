@@ -421,11 +421,16 @@ fn bet_line(p: &Position, pool: Option<&BetPoolRead>, eth_usd: Option<f64>, own_
     };
     // What it earns (#211): an Aero CL bet is staked for AERO; a Uniswap v3 bet earns the
     // pool's swap fees, which are LP-claimable and read with the position.
-    let swap_fees = Protocol::parse(&p.protocol) == Some(Protocol::UniswapV3);
-    let venue = if swap_fees { format!("Uniswap v3 {:.2}%", p.fee_tier_bps as f64 / 100.0) } else { "Aero CL".to_string() };
+    // An Aero CL bet out of the gauge earns its pool's swap fees too, read by collect() (#216).
+    let v3 = Protocol::parse(&p.protocol) == Some(Protocol::UniswapV3);
+    let swap_fees = v3 || (p.staked_in_gauge.is_none() && p.fees_note.is_none());
+    let venue = if v3 { format!("Uniswap v3 {:.2}%", p.fee_tier_bps as f64 / 100.0) } else { "Aero CL".to_string() };
     let aero = if swap_fees {
         match &p.fees_note {
             Some(n) => format!("swap fees not read: {n}"),
+            // Withdrawn liquidity waits for collect() beside the fees, so an empty bet's
+            // figure can hold both.
+            None if empty => format!("${} uncollected in its NFT (WETH and NOCK, not AERO)", p.fees_usd),
             None => format!("${} of swap fees uncollected (WETH and NOCK, not AERO)", p.fees_usd),
         }
     } else {
@@ -472,7 +477,7 @@ fn bet_line(p: &Position, pool: Option<&BetPoolRead>, eth_usd: Option<f64>, own_
         (true, true) => Some("bet_pool"),
         (true, false) => Some("own_pool"),
     };
-    let on = if swap_fees { format!(" on {venue}") } else { String::new() };
+    let on = if v3 { format!(" on {venue}") } else { String::new() };
     json!({
         "position_id": p.position_id,
         "source": p.source,

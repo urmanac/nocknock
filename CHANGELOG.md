@@ -65,12 +65,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   suggestion while the other gates passed. Now:
   - A bet whose liquidity is zero is `empty` in `bet_suggestion.bets[].status`. It does not
     count as in range and blocks nothing. Its line says its liquidity was withdrawn and its
-    NFT still exists, and still states its uncollected fees. Its event is BET EMPTY.
+    NFT still exists, and states what is still uncollected in the NFT. Its event is BET
+    EMPTY.
+  - An Aero CL bet taken out of the gauge states its uncollected swap fees. Its line said
+    "AERO not read", though nothing was asked.
   - The bet field and its heavy-side levels leave it out. With no other bet, the field is
     one line that names it; before, it said the bet had not been valued.
-  - The directive's count says "1 empty" where it said "1 cashed out", and so do the
-    dashboard's summary, badge and quiet line. The dashboard's summary also counted other
-    empty ranges as in range; it now counts them as empty, as the directive does.
+  - The directive's count and the dashboard's summary say "1 empty" where they said
+    "1 cashed out", and the bet card's quiet line no longer counts it as in range. The
+    summary also counted other empty ranges as in range; it now counts them as empty, as the
+    directive does. The price-source range line says EMPTY where it said IN RANGE.
   - Liquidity that was not read is not zero: that bet counts as before. `in_range` itself
     is unchanged.
 

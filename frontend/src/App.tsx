@@ -36,7 +36,7 @@ const SOURCE_LABELS: Record<string, string> = {
   aerodrome_rpc: 'Aerodrome RPC (historical)',
 };
 import type { DerivedMetrics } from './types/snapshot';
-import { POSITION_COLORS, ethBracketRows, fullRangeEthUsdcCount, nockBracketRows, notDrawnRangesText, positionBracket, positionLabel, positionRangeText, positionsSummary, protocolBadge, rangeStatus, statValueText } from './positions.ts';
+import { POSITION_COLORS, ethBracketRows, fullRangeEthUsdcCount, nockBracketRows, notDrawnRangesText, positionBracket, positionLabel, positionRangeText, positionsSummary, priceSourceRangeStatus, protocolBadge, rangeStatus, statValueText } from './positions.ts';
 import { isAeroProtocol, positionFeesText } from './aeroCl.ts';
 import { PositionStakingLine, RangeSideList } from './components/PositionRangeNotes.tsx';
 import { EthBracketChart } from './components/EthBracketChart.tsx';
@@ -718,9 +718,10 @@ function Dashboard() {
               if (!bracket?.lower_price) {
                 return <span style={{ color: '#8b949e' }}>Price-source position range: —</span>;
               }
+              const range = priceSourceRangeStatus(src, !!bracket.in_range);
               return (
-                <span style={{ color: bracket.in_range ? '#10b981' : '#f59e0b' }}>
-                  {src ? positionLabel(src) : 'Price source'} range: {src ? positionRangeText(src) : '—'} ({bracket.in_range ? 'IN RANGE' : 'OUT OF RANGE'})
+                <span style={{ color: range.color }}>
+                  {src ? positionLabel(src) : 'Price source'} range: {src ? positionRangeText(src) : '—'} ({range.label})
                 </span>
               );
             })()}

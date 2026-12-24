@@ -6,7 +6,8 @@
 //!
 //! The recording was made by the worker before the fix, so its card holds the untrue text
 //! these tests replace. The data is never altered, except where a test needs a liquidity
-//! that was not read, which no recorded snapshot holds.
+//! that was not read, fees left in the NFT or a bet taken out of the gauge, which no recorded
+//! snapshot holds.
 use super::*;
 use crate::tests_bets::{card, live_bets_pool, live_data, operator_bets, profile_with};
 use serde_json::{json, Value};
@@ -14,7 +15,7 @@ use serde_json::{json, Value};
 const LIVE_EMPTY: &str = include_str!("../testdata/bets/live_empty_v3_bet_2026-12-23.json");
 const LIVE_HELD: &str = include_str!("../testdata/bets/live_v3_bet_2026-12-19.json");
 const V3_BET: &str = "uniswap-v3:base:6991992";
-const EMPTY_LINE: &str = "Bet $0.009172–$0.01341 per NOCK on Uniswap v3 1.00%: empty: its liquidity was withdrawn and its NFT still exists; $0.00 now; $0.000000 of swap fees uncollected (WETH and NOCK, not AERO).";
+const EMPTY_LINE: &str = "Bet $0.009172–$0.01341 per NOCK on Uniswap v3 1.00%: empty: its liquidity was withdrawn and its NFT still exists; $0.00 now; $0.000000 uncollected in its NFT (WETH and NOCK, not AERO).";
 
 fn rec() -> Value {
     serde_json::from_str(LIVE_EMPTY).expect("testdata/bets/live_empty_v3_bet_2026-12-23.json parses")
@@ -97,10 +98,35 @@ fn test_an_empty_bet_is_stated_as_empty_with_its_fees() {
     bet_mut(&mut data).fees_usd = owed;
     let c = build(&data, &det);
     assert_eq!(c["bets"][0]["fees_usd"], json!("0.053316"));
-    assert!(c["bets"][0]["line"].as_str().unwrap().contains("$0.053316 of swap fees uncollected"));
+    assert!(c["bets"][0]["line"].as_str().unwrap().contains("$0.053316 uncollected in its NFT (WETH and NOCK, not AERO)"));
     // Out of its ticks it is empty too, never "it holds only WETH".
     bet_mut(&mut data).in_range = false;
     assert_eq!(build(&data, &det)["bets"][0]["status"], json!("empty"));
+}
+
+#[test]
+fn test_an_unstaked_aero_bet_states_its_own_fees() {
+    // #8777750 as recorded on 2026-12-19, staked: it earns AERO and has no fee figure.
+    let (mut data, det) = live();
+    let mut p = held_positions().into_iter().find(|p| p.position_id == "aerodrome-cl:base:8777750").unwrap();
+    data.positions = vec![p.clone()];
+    let b = build(&data, &det)["bets"][0].clone();
+    assert_eq!((b["earns"].clone(), b["fees_usd"].clone()), (json!("aero"), Value::Null));
+    assert!(b["line"].as_str().unwrap().ends_with("5.14 AERO earned ($2.05)."), "{}", b["line"]);
+    // Taken out of the gauge, as the worker states such a row: collect() is simulated, so
+    // there is a fee figure and no fees_note, and no AERO read is attempted.
+    (p.staked_in_gauge, p.fees_note, p.unclaimed_aero, p.unclaimed_aero_usd) = (None, None, None, None);
+    p.fees_usd = "0.053316".to_string();
+    data.positions = vec![p.clone()];
+    let b = build(&data, &det)["bets"][0].clone();
+    assert_eq!((b["earns"].clone(), b["fees_usd"].clone(), b["staked"].clone()), (json!("swap_fees"), json!("0.053316"), json!(false)));
+    assert!(b["line"].as_str().unwrap().ends_with("$0.053316 of swap fees uncollected (WETH and NOCK, not AERO)."), "{}", b["line"]);
+    // Then withdrawn, its NFT kept.
+    (p.liquidity_amount, p.amount0, p.amount1, p.amount_usd) = ("0".to_string(), "0.000000".to_string(), "0.000000".to_string(), "0.00".to_string());
+    data.positions = vec![p];
+    let b = build(&data, &det)["bets"][0].clone();
+    assert_eq!((b["status"].clone(), b["fees_usd"].clone()), (json!("empty"), json!("0.053316")));
+    assert_eq!(b["line"].as_str().unwrap().split(" per NOCK: ").nth(1).unwrap(), "empty: its liquidity was withdrawn and its NFT still exists; $0.00 now; $0.053316 uncollected in its NFT (WETH and NOCK, not AERO).");
 }
 
 #[test]
@@ -120,7 +146,18 @@ fn test_the_field_does_not_count_an_empty_bet() {
     let data = cycle();
     let h = &data.derived_metrics.bet_suggestion.as_ref().unwrap()["heavy_side"];
     assert_eq!((h["status"].clone(), h["bets_counted"].clone(), h["bets_left_out"].clone()), (json!("no_bets"), json!(0), json!(0)));
-    assert_eq!(h["text"], json!("Bet field: no bets counted this cycle. 1 bet is empty (#6991992): withdrawn, holding nothing."));
+    assert_eq!(h["text"], json!("Bet field: no bets counted this cycle. 1 bet is empty (#6991992): its liquidity was withdrawn."));
+    // Tokens can be left uncollected in its NFT, so the text never says it holds nothing.
+    let mut c = json!({ "pool": data.derived_metrics.bet_suggestion.as_ref().unwrap()["pool"], "bets": data.derived_metrics.bet_suggestion.as_ref().unwrap()["bets"] });
+    c["bets"][0]["fees_usd"] = json!("0.053316");
+    let h = bet_field_block(&c, Some(1530.0), &operator_bets(), Err("there is no previous snapshot to compare with"));
+    assert_eq!(h["text"], json!("Bet field: no bets counted this cycle. 1 bet is empty (#6991992): its liquidity was withdrawn."));
+    // An invalid levels list is said first, and the empty bet is still named.
+    let mut bad = operator_bets();
+    bad.heavy_side_levels_pct = Some(vec![40.0]);
+    let h = bet_field_block(&c, Some(1530.0), &bad, Err("there is no previous snapshot to compare with"));
+    assert_eq!(h["status"], json!("invalid"));
+    assert!(h["text"].as_str().unwrap().ends_with("1 bet is empty (#6991992): its liquidity was withdrawn."), "{}", h["text"]);
 }
 
 #[test]

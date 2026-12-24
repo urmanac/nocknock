@@ -99,7 +99,7 @@ fn legs_cents(b: &Value, usd_per_nock: Option<f64>, eth_usd: Option<f64>) -> Opt
 pub(crate) struct FieldSplit<'a> {
     pub(crate) counted: Vec<(&'a Value, i64, i64)>,
     pub(crate) left_out: Vec<String>,
-    /// Bets with no liquidity (#216): they hold nothing, so they are not in `bets`.
+    /// Bets with no liquidity (#216): not in `bets`.
     pub(crate) empty: Vec<String>,
     pub(crate) bets: usize,
     pub(crate) block: Option<i64>,
@@ -270,7 +270,7 @@ pub(crate) fn bet_field_block(card: &Value, eth_usd: Option<f64>, cfg: &NockBets
     } else {
         let ids: Vec<String> = now.empty.iter().map(|p| format!("#{}", nft_tail(p))).collect();
         let one = ids.len() == 1;
-        format!(" {} bet{} {} empty ({}): withdrawn, holding nothing.", ids.len(), if one { "" } else { "s" }, if one { "is" } else { "are" }, ids.join(", "))
+        format!(" {} bet{} {} empty ({}): {} liquidity was withdrawn.", ids.len(), if one { "" } else { "s" }, if one { "is" } else { "are" }, ids.join(", "), if one { "its" } else { "their" })
     };
     // The previous share, or why it is not known.
     let previous: std::result::Result<((f64, f64), Option<i64>), String> = match prev {

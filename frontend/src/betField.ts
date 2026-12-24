@@ -110,7 +110,7 @@ export function betRanges(b: BetSuggestion): BetRanges {
   for (const l of b.bets) {
     const id = nftIdOf(l.position_id);
     if (isEmptyBet(l)) {
-      notDrawn.push(`#${id}: empty, holding nothing (its NFT still exists)`);
+      notDrawn.push(`#${id}: empty, its liquidity was withdrawn (its NFT still exists)`);
       continue;
     }
     const r = rangeOf(l, b);
