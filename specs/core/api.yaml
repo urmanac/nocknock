@@ -1046,9 +1046,12 @@ paths:
         whole transaction is refused and the detail says so. An event from any other contract
         proves nothing. Known gauges are the ones the operator's positions have been staked
         in (a list in the worker, so a claim stays provable after its position is closed or
-        untracked), each gauge_address in config.yaml, and those the latest cycle read. The
-        legs left out can be recorded later: a row is unique by (transaction, token) and an
-        insert never changes one.
+        untracked), each gauge_address in config.yaml, and those the latest cycle read.
+        No route records the legs left out yet: a repeat answers 409 and adds nothing. A row
+        is unique by (transaction, token) and an insert never changes one, so they can be
+        added once the worker can split them (#222, second half).
+        tx_hash is accepted in any letter case, with or without 0x, and is stored and
+        answered in lower case with 0x, so one transaction is never booked twice.
         A row is dated by its block's time, never by the time of recording (#218): when the
         receipt has no block number or the block's time cannot be read, nothing is recorded
         (503 RPC_UNAVAILABLE).

@@ -67,9 +67,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   minted to the wallet. The answer gains `left_out`: every other leg, and why it was refused.
   A repeat (409) says the same instead of "all transfers are already in the ledger". An event
   from an unknown contract proves nothing, and amounts that differ are refused with the
-  reason. The other legs can be recorded later. Answers to claims accepted before are
+  reason. Nothing records the other legs yet: a repeat answers 409 and adds nothing. The
+  ledger's key (transaction, token) leaves room for them once the worker can split them
+  (#222, second half). Answers to claims accepted before are
   unchanged: the 48 claims recorded on 2026-12-23 were replayed and compared with the
   deployed worker's own answers (all but the NOCK price, which its database holds). Fees inside a Uniswap v4 withdrawal are still refused (#222, second half).
+- **One transaction is one set of ledger rows however its hash is written (#222, worker).**
+  `record-harvest` stored the hash as it was sent, and the ledger's key is case-sensitive.
+  The same transaction sent again without `0x`, or in upper case, would have been verified
+  again and booked a second time. The hash is now stored and answered in lower case with `0x`, as
+  `record-accumulation` does. No stored row was affected: all 66 hashes were already in that
+  form.
 - **A harvest is never dated by the time of recording (#218, worker).** When the block's time
   could not be read, `record-harvest` stored the row with the current time, which could put a
   December claim in the next tax year. It now answers 503 `RPC_UNAVAILABLE` and records

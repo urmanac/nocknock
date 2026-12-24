@@ -330,6 +330,24 @@ async fn test_a_plain_claim_is_recorded_as_before() {
     }
 }
 
+// ---------------------------------------------------------------- one transaction, one key
+
+#[tokio::test]
+async fn test_every_spelling_of_a_hash_is_one_ledger_key() {
+    // One claim accepted whole and one booked for its proven AERO only.
+    for c in [of_kind("accepted")[0].clone(), case(PROVEN[0].0)] {
+        let hash = c["tx_hash"].as_str().unwrap().to_string();
+        let as_stored = verify(c.clone()).await.unwrap();
+        assert_eq!(as_stored.tx_hash, hash, "the normal form is kept as it is");
+        for spelling in spellings(&hash) {
+            assert!(is_valid_tx_hash(&spelling), "{spelling} reaches the ledger");
+            let url = serve(c.clone()).await;
+            let v = verify_harvest(&Client::new(), &url, WALLET, &spelling, &gauges()).await.unwrap();
+            assert_eq!(v, as_stored, "{spelling}");
+        }
+    }
+}
+
 // ---------------------------------------------------------------- #218: the row's date
 
 #[tokio::test]
@@ -347,10 +365,10 @@ async fn test_no_block_time_means_no_row() {
     }
 }
 
-// ---------------------------------------------------------------- recording the rest later
+// ---------------------------------------------------------------- the key leaves room for the rest
 
 #[test]
-fn test_the_left_out_legs_can_be_recorded_later_without_touching_the_aero() {
+fn test_the_ledgers_key_leaves_room_for_the_left_out_legs() {
     // The ledger's key is (tx_hash, token_address) and an insert never changes a row.
     assert!(INSERT_HARVEST_SQL.contains("ON CONFLICT (tx_hash, token_address) DO NOTHING"));
     assert!(include_str!("../migrations/20261012000002_create_harvest_events_table.up.sql").contains("UNIQUE (tx_hash, token_address)"));
@@ -375,6 +393,13 @@ fn test_a_repeat_does_not_claim_that_every_transfer_is_in_the_ledger() {
     assert_eq!(answer["error"], "ALREADY_RECORDED");
     assert!(!answer["detail"].as_str().unwrap().contains("All transfers"));
     assert_eq!(answer["left_out"]["code"], "PRINCIPAL_NOT_SEPARABLE");
+}
+
+/// Other ways to write a hash that `is_valid_tx_hash` accepts. A node answers the ones with
+/// 0x with the same receipt whatever the letter case.
+fn spellings(hash: &str) -> Vec<String> {
+    let digits = hash.trim_start_matches("0x");
+    vec![digits.to_string(), digits.to_uppercase(), format!("0x{}", digits.to_uppercase()), format!("0x0x{digits}")]
 }
 
 // The whole route against a real table: `NOCKNOCK_SCRATCH_DATABASE_URL=postgres://…_scratch
@@ -412,16 +437,18 @@ async fn test_harvest_recording_against_a_scratch_database() {
             .map(|r| (r.get::<String, _>("token_symbol"), r.get::<String, _>("amount_raw"), r.get::<DateTime<Utc>, _>("confirmed_at"), r.get::<DateTime<Utc>, _>("recorded_at")))
             .collect::<Vec<_>>()
     };
-    let req = RecordHarvestRequest { platform: "aerodrome".to_string(), tx_hash: hash.to_string() };
-    let post = |c: Value| {
-        let (state, req) = (&state, &req);
+    let post_as = |spelling: String, c: Value| {
+        let state = &state;
         async move {
-            let resp = record_harvest_from(state, &serve(c).await, WALLET, req).await;
+            let req = RecordHarvestRequest { platform: "aerodrome".to_string(), tx_hash: spelling };
+            let resp = record_harvest_from(state, &serve(c).await, WALLET, &req).await;
             let status = resp.status();
             let bytes = axum::body::to_bytes(resp.into_body(), 1 << 20).await.unwrap();
             (status, serde_json::from_slice::<Value>(&bytes).unwrap())
         }
     };
+    let post = |c: Value| post_as(hash.to_string(), c);
+    let all_rows = || async { sqlx::query("SELECT COUNT(*) AS n FROM harvest_events").fetch_one(&db).await.unwrap().get::<i64, _>("n") };
 
     // #218: no block time, no row.
     let (status, body) = post(altered(hash, |c| c["block_timestamp"] = Value::Null)).await;
@@ -444,7 +471,23 @@ async fn test_harvest_recording_against_a_scratch_database() {
     assert!(body["left_out"].is_object());
     assert_eq!(rows().await, first);
 
-    // A later record of the whole transaction adds the other legs and leaves the AERO row.
+    // The same transaction in another spelling is the same row, not a second income.
+    let count = all_rows().await;
+    for spelling in spellings(hash) {
+        let (status, body) = post_as(spelling.clone(), case(hash)).await;
+        assert_eq!((status, body["error"].as_str()), (StatusCode::CONFLICT, Some("ALREADY_RECORDED")), "{spelling}");
+        assert_eq!(all_rows().await, count, "{spelling}");
+    }
+    assert_eq!(rows().await, first);
+    // Recorded first in another spelling, it is stored and answered in the one form.
+    clean().await.unwrap();
+    let (status, body) = post_as(spellings(hash)[0].clone(), case(hash)).await;
+    assert_eq!((status, body["recorded"][0]["tx_hash"].as_str()), (StatusCode::OK, Some(hash)));
+    assert_eq!((rows().await.len(), all_rows().await), (1, count));
+    let first = rows().await;
+
+    // No route records the other legs yet (#222, second half). Inserted by the ledger's own
+    // statement, they are added and the AERO row stays.
     let all = merge_harvest_transfers(parse_harvest_transfers(&case(hash)["receipt"], WALLET)).unwrap();
     let mut added = Vec::new();
     for t in &all {

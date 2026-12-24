@@ -441,6 +441,13 @@ pub(crate) fn is_valid_tx_hash(s: &str) -> bool {
     clean.len() == 64 && clean.chars().all(|c| c.is_ascii_hexdigit())
 }
 
+/// The one form a transaction hash is stored in: lower case, with one 0x. The ledger's key
+/// is case-sensitive text and a node answers any letter case, so without this a second
+/// spelling of one transaction would book its income twice (#222). Pure.
+pub(crate) fn canonical_tx_hash(s: &str) -> String {
+    format!("0x{}", s.trim_start_matches("0x").to_lowercase())
+}
+
 /// How far from a claim's block time a stored NOCK price may be and still value it. Live
 /// cycles store one about every 5 minutes; backfilled candles are coarser.
 pub(crate) const HARVEST_NOCK_PRICE_WINDOW_MINUTES: i64 = 60;
@@ -501,9 +508,9 @@ pub(crate) async fn nock_price_near(db: &PgPool, at: DateTime<Utc>) -> Option<(f
     (price.is_finite() && price > 0.0).then(|| (price, format!("market_price_history {source} at {}", ts.to_rfc3339())))
 }
 
-/// One row per (transaction, token), never changed by a later insert. So a transaction can
-/// be recorded again for legs that were left out the first time (#222): the rows already
-/// there stay as they are and only new tokens are added.
+/// One row per (transaction, token), never changed by a later insert. So the key leaves room
+/// for legs that were left out the first time (#222): the rows already there would stay as
+/// they are and only new tokens be added. No route adds them until the worker can split them.
 pub(crate) const INSERT_HARVEST_SQL: &str = "INSERT INTO harvest_events \
         (platform, tx_hash, token_address, token_symbol, from_address, recipient, amount_raw, amount_human, decimals, usd_value, block_number, confirmed_at, price_usd, price_source) \
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) \
@@ -565,6 +572,8 @@ pub(crate) async fn record_harvest_handler(
 /// What `verify_harvest` allows into the ledger for one transaction.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct VerifiedHarvest {
+    /// The hash the rows are keyed by (`canonical_tx_hash`), whatever spelling was sent.
+    pub(crate) tx_hash: String,
     pub(crate) transfers: Vec<ParsedHarvestTransfer>,
     pub(crate) principal_excluded: Vec<ParsedHarvestTransfer>,
     /// Set when only the gauge-proven AERO of an otherwise refused transaction is booked (#222).
@@ -590,14 +599,14 @@ pub(crate) async fn verify_harvest(
     tx_hash: &str,
     gauges: &[(String, GaugeKind)],
 ) -> std::result::Result<VerifiedHarvest, HarvestRefusal> {
-    let hash_param = if tx_hash.starts_with("0x") { tx_hash.to_string() } else { format!("0x{tx_hash}") };
+    let tx_hash = canonical_tx_hash(tx_hash);
     let unprocessable = |error: &str, detail: String| harvest_refusal(StatusCode::UNPROCESSABLE_ENTITY, error, detail);
     let unavailable = |detail: &str| harvest_refusal(StatusCode::SERVICE_UNAVAILABLE, "RPC_UNAVAILABLE", detail.to_string());
 
     let receipt_payload = json!({
         "jsonrpc": "2.0",
         "method": "eth_getTransactionReceipt",
-        "params": [&hash_param],
+        "params": [&tx_hash],
         "id": 40
     });
     let receipt = match post_rpc_with_retry(http, rpc_url, &receipt_payload, 2).await {
@@ -645,7 +654,7 @@ pub(crate) async fn verify_harvest(
     let tx_payload = json!({
         "jsonrpc": "2.0",
         "method": "eth_getTransactionByHash",
-        "params": [&hash_param],
+        "params": [&tx_hash],
         "id": 39
     });
     let Some(value_wei) = post_rpc_with_retry(http, rpc_url, &tx_payload, 2)
@@ -712,7 +721,7 @@ pub(crate) async fn verify_harvest(
     let Some(confirmed_at) = fetch_block_time(http, rpc_url, block_number).await else {
         return Err(unavailable("Could not read the block timestamp; not recorded"));
     };
-    Ok(VerifiedHarvest { transfers: fees.fees, principal_excluded: fees.principal, left_out, block_number, confirmed_at })
+    Ok(VerifiedHarvest { tx_hash, transfers: fees.fees, principal_excluded: fees.principal, left_out, block_number, confirmed_at })
 }
 
 /// Records what `verify_harvest` allows: each row priced at the transaction's block and
@@ -723,7 +732,7 @@ pub(crate) async fn record_harvest_from(state: &AppState, alchemy_url: &str, wal
         let snapshot = state.latest_snapshot.lock().await;
         known_gauges(&state.config.positions, snapshot.as_ref().map(|s| &s.data))
     };
-    let VerifiedHarvest { transfers, principal_excluded, left_out, block_number, confirmed_at } =
+    let VerifiedHarvest { tx_hash, transfers, principal_excluded, left_out, block_number, confirmed_at } =
         match verify_harvest(&state.http_client, alchemy_url, wallet, &req.tx_hash, &gauges).await {
             Ok(v) => v,
             Err((status, body)) => return (status, Json(body)).into_response(),
@@ -774,7 +783,7 @@ pub(crate) async fn record_harvest_from(state: &AppState, alchemy_url: &str, wal
         let price_source = price.map(|(_, s)| s.to_string());
         let res = sqlx::query(INSERT_HARVEST_SQL)
         .bind(&req.platform)
-        .bind(&req.tx_hash)
+        .bind(&tx_hash)
         .bind(&t.token_address)
         .bind(&t.token_symbol)
         .bind(&t.from_address)
@@ -793,7 +802,7 @@ pub(crate) async fn record_harvest_from(state: &AppState, alchemy_url: &str, wal
             Ok(r) if r.rows_affected() > 0 => {
                 recorded.push(json!({
                     "platform": req.platform,
-                    "tx_hash": req.tx_hash,
+                    "tx_hash": tx_hash,
                     "token_symbol": t.token_symbol,
                     "amount_human": t.amount_human,
                     "usd_value": usd_value,
@@ -812,7 +821,7 @@ pub(crate) async fn record_harvest_from(state: &AppState, alchemy_url: &str, wal
                         .bind(usd)
                         .bind(&price_usd)
                         .bind(&price_source)
-                        .bind(&req.tx_hash)
+                        .bind(&tx_hash)
                         .bind(&t.token_address)
                         .bind(&t.amount_raw)
                         .execute(&state.db)
@@ -823,7 +832,7 @@ pub(crate) async fn record_harvest_from(state: &AppState, alchemy_url: &str, wal
                 match filled {
                     Ok(true) => priced.push(json!({
                         "platform": req.platform,
-                        "tx_hash": req.tx_hash,
+                        "tx_hash": tx_hash,
                         "token_symbol": t.token_symbol,
                         "amount_human": t.amount_human,
                         "usd_value": usd_value,
