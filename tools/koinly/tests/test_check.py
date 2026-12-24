@@ -3,6 +3,8 @@ import unittest
 from synthetic import (ROUTER, SETTINGS, check, exchange, export, fee, full, got, h, merge, out, recost, run_check,
                        sol, v4)
 
+STRANGER = "0x" + "77" * 20
+
 
 class Check(unittest.TestCase):
     def setUp(self):
@@ -43,6 +45,12 @@ class Outcomes(Check):
         self.assertEqual(r["recalculated_by_asset"], [
             {"asset": v4(900001), "rows": 1, "cost_moved_usd": "150.00", "cost_explained_usd": "150.00",
              "adds_up": True}])
+
+    def test_merged_rows_carry_the_address_of_the_transaction_itself(self):
+        rows = self.merged()
+        self.assertEqual({ROUTER}, {r["TxDest"] for r in rows if r["TxHash"] == h(1) and r["Tag"] == "Liquidity in"})
+        self.check(rows)
+        self.expect("merge:" + h(1), check.DONE, "as_expected")
 
     def test_merge_of_one_asset_becomes_an_exchange(self):
         self.check(recost(merge(self.rows, h(2)), v4(900002), h(4), "30.00"))
@@ -161,7 +169,8 @@ class Different(Check):
                 ({"Date": "2026-07-02 16:00:00 UTC"}, "Date of the USDC row"),
                 ({"Sending Wallet": "Another wallet"}, "Sending Wallet of the USDC row"),
                 ({"Description": "typed by hand"}, "Description of the USDC row"),
-                ({"TxDest": ROUTER}, "TxDest of the USDC row"),
+                ({"TxDest": STRANGER}, "TxDest of the USDC row"),
+                ({"TxSrc": STRANGER}, "TxSrc of the USDC row"),
                 # The gain is still the value less the cost, so only the two amounts can show it.
                 ({"Sent Cost Basis": "90.00", "Net Value (USD)": "90.00"}, "cost of what went in")):
             with self.subTest(what):

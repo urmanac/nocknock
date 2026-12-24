@@ -140,7 +140,11 @@ SETTINGS = {"fee_claim_senders": [FEES], "reward_values": [[h(5), "AERO", "3.50"
 
 
 def merge(rows, tx_hash, side="in"):
-    """What Koinly writes when a person merges: taken from how it books the ones it grouped itself."""
+    """What Koinly writes when a person merges.
+
+    A deposit of two assets: as its export showed the first one made by hand (2026-12-23). Its
+    three rows get the tag, and the addresses of the transaction itself, which its network fee
+    row had before. The other shapes: as it books the ones it grouped itself."""
     rows = [dict(r) for r in rows]
     mine = [r for r in rows if r["TxHash"] == tx_hash and not r["Tag"] and "POSM" not in r["Received Currency"]]
     given = [r for r in mine if r["Sent Currency"]]
@@ -157,7 +161,10 @@ def merge(rows, tx_hash, side="in"):
         rows[at] = one
         rows.remove(back[0])
         return rows
+    itself = next((r for r in rows if r["TxHash"] == tx_hash and r["Tag"] == "Cost"), None)
     for r in mine:
+        if itself:
+            r.update({"TxSrc": itself["TxSrc"], "TxDest": itself["TxDest"]})
         r["Tag"] = "Liquidity in" if side == "in" else "Liquidity out"
         if side == "in" and r in back:
             r.update({"Received Cost Basis": worth, "Net Value (USD)": worth})
