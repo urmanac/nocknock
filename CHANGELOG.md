@@ -110,7 +110,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `tests_structural_channels.rs` on the stored prices
   (`testdata/structural_channels/price_rows_2026-12-02_2026-12-23.json`), which slide the
   window hour by hour over all 528 hours; golden
-  `testdata/structural_channels/golden_channels.json`. The dashboard is a separate change.
+  `testdata/structural_channels/golden_channels.json`, which also pins what a stored row
+  keeps, the block of an hour with 19 closes, the block of an unreadable history and the
+  week that holds the recording's one gap (18 hours with no stored reading).
+  - **The dashboard draws it against the NOCK price.** The old panel drew five lines of
+    total portfolio value on a dollar axis. The panel in its place
+    (`StructuralChannelsChart.tsx`) has one axis, USD per NOCK, on UTC time: the hourly
+    closes as the line (the dashboard's NOCK price blue), and each channel as its mean
+    with a grey wash for the 1 sigma and 2 sigma bands. It is its own chart because
+    neither chart that already shows the NOCK price fits it: the baseline chart has two
+    axes and one point per stored row, and the cost chart spans the plan's buys. A channel
+    that ended is a ghost: the same marks, dimmer and dashed, stopping at its break close,
+    where a dashed line with ▲ or ▼ says which side of the band the run closed on and a
+    dot marks that close. With the rule on, the band the rule tests is edged from each
+    channel's 20th close, so a channel still filling is visibly not tested yet. An hour
+    with no close is shaded and named, and no line crosses it. The words under the chart
+    are the worker's own sentence for the rule (`break_rule.reason`), then the count:
+    with the rule on, how many channels ended in the hours published and when, or
+    "Measured, none found"; with it off, that the one channel never ends and that this is
+    not a finding that no break happened. It says it is a measurement that never changes
+    the directive, an amount or an event and sends no push, and it says nothing about what
+    follows a break. Fewer than 20 closes: the closes there are, and "No channel yet".
+    History not readable: no chart, and the reason. A stored row (served after a restart
+    until the first cycle): the breaks in words, nothing drawn. A block from before this
+    change, on portfolio value, is never put on the NOCK price axis: the panel says what
+    it is and draws nothing. The price axis is at least 2% of the price high, so a price
+    that sat still is not drawn as a cliff. The phone cockpit never showed the channel
+    and still does not. `timeline.ts` no longer builds channel rows. Tests: 790 frontend
+    (43 more), on `frontend/src/structuralChannels.fixture.ts`, a copy of the worker's
+    golden that a test compares with the file.
 
 ### Fixed
 

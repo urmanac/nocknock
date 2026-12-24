@@ -339,10 +339,36 @@ fn test_the_rule_on_at_two_sigma_and_two_closes_is_the_golden_block() {
     assert_eq!(block.closes.len(), 168);
     assert_eq!(off.channels.len(), 1);
 
+    // The other states the dashboard draws, from the same recording and the same code.
+    // What a stored row keeps of the block with the rule on (ingest::slim_stored_data).
+    let mut stored = serde_json::json!({ "derived_metrics": { "structural_channels": block } });
+    slim_stored_channels(&mut stored);
+    let stored = stored["derived_metrics"]["structural_channels"].clone();
+    assert_eq!(stored["channels"].as_array().unwrap().len(), 6);
+    assert!(stored["closes"].as_array().unwrap().is_empty());
+    // 19 closes at 2026-12-02T19:00Z: no channel yet.
+    let few = block_at(&rows, "2026-12-02T19:00:00Z", Some(&operator_rule()));
+    assert_eq!((few.status.as_deref(), few.channels.len(), few.closes.len()), (Some("insufficient"), 0, 19));
+    // Nothing read and nothing to carry forward.
+    let unread = channels_for_cycle(None, &on);
+    assert_eq!(unread.status.as_deref(), Some("unavailable"));
+    // A week that holds the recording's one gap: no stored reading from 2026-12-10T19:00Z
+    // to 12-11T13:00Z, so 18 hours have no close and no line point. The closes either
+    // side are stamped 19:00Z and 14:00Z, the ends of their hours.
+    let gap = block_at(&rows, "2026-12-14T00:00:00Z", Some(&operator_rule()));
+    assert_eq!((gap.status.as_deref(), gap.closes.len()), (Some("measured"), 150));
+    let gap_times: Vec<&str> = gap.closes.iter().map(|c| c.time.as_str()).collect();
+    let before = gap_times.iter().position(|t| *t == rfc("2026-12-10T19:00:00Z")).expect("the last close before the gap");
+    assert_eq!(gap_times[before + 1], rfc("2026-12-11T14:00:00Z"));
+
     let doc = serde_json::json!({
-        "source": "testdata/structural_channels/price_rows_2026-12-02_2026-12-23.json: derived_metrics.structural_channels as a cycle at 2026-12-24T00:02:47Z publishes it from those stored rows (structural_channels::channels_for_cycle), with operator_profile.structural_channels {band_sigma: 2, closes_outside: 2} (rule_on_2_2) and with that block not set (rule_off)",
+        "source": "testdata/structural_channels/price_rows_2026-12-02_2026-12-23.json: derived_metrics.structural_channels as a cycle at 2026-12-24T00:02:47Z publishes it from those stored rows (structural_channels::channels_for_cycle), with operator_profile.structural_channels {band_sigma: 2, closes_outside: 2} (rule_on_2_2) and with that block not set (rule_off); what a stored row keeps of rule_on_2_2 (stored_row_rule_on_2_2, structural_channels::slim_stored_channels); the block of the hour starting 2026-12-02T19:00Z, when the recording holds 19 closes, with the rule at 2 and 2 (insufficient_19_closes); the block of a cycle whose history could not be read with nothing carried forward, with the rule at 2 and 2 (unavailable); and the block of the hour starting 2026-12-14T00:00Z with the rule at 2 and 2, whose week holds the 18 hours with no stored reading from 2026-12-10T19:00Z to 2026-12-11T13:00Z (with_gap_through_2026_12_14)",
         "rule_on_2_2": block,
         "rule_off": off,
+        "stored_row_rule_on_2_2": stored,
+        "insufficient_19_closes": few,
+        "unavailable": unread,
+        "with_gap_through_2026_12_14": gap,
     });
     let actual = format!("{}\n", serde_json::to_string_pretty(&doc).unwrap());
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/testdata/structural_channels/golden_channels.json");

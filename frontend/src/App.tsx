@@ -1,7 +1,9 @@
 import React from 'react';
 import { LiteCockpit, WalletConnectBadge } from './components/LiteCockpit';
 import { AccumulationPlanPanel } from './components/AccumulationPlanPanel';
-import { CHANNEL_CAPTION, CHANNEL_PANEL_TITLE, RSI_ROWS_LABEL, RSI_ROWS_TITLE } from './channelWording';
+import { CHANNEL_PANEL_TITLE, RSI_ROWS_LABEL, RSI_ROWS_TITLE } from './channelWording';
+import { StructuralChannelsChart } from './components/StructuralChannelsChart';
+import { structuralChannelsOf } from './structuralChannels';
 import { AverageCostPanel, COST_PANEL_TITLE } from './components/AverageCostPanel';
 import { LitePhoneSetup, LiteStatusCard } from './components/LitePhoneCards';
 import { NotificationTestPanel } from './components/NotificationTestPanel';
@@ -162,7 +164,7 @@ function Dashboard() {
   // Every time-series dataset (#61): real time on the x axis, breaks at gaps, the
   // composition from each row's own totals (N1), LP series keyed by position_id (N15).
   const charts = buildChartRows(history, rawData, syncWindowSeconds, snapshot?.meta?.generated_at);
-  const { assetSeries, valueVsBaseline, composition, channel: channelSeries, positionSeriesDefs, spansMultipleDays } = charts;
+  const { assetSeries, valueVsBaseline, composition, positionSeriesDefs, spansMultipleDays } = charts;
   const positionsList: any[] = rawData?.positions || [];
   // Goal 1 counts only the ranges that hold NOCK (#151): a gas-side WETH/USDC range
   // holds none. A tracked ladder (#167) holds NOCK but is not NOCK LP: it is named apart.
@@ -915,34 +917,14 @@ function Dashboard() {
           </div>
         </CanvasPanel>
 
-        {/* 7. Structural Channels: a 20-row moving average of portfolio value with σ bands (wording: channelWording.ts, #193) */}
-        {channelSeries.rows.length > 0 && (
+        {/* 7. Structural Channels (#200): NOCK's hourly closes with each channel's 20-close mean and
+            1σ/2σ bands, ended channels as ghosts. On its own USD-per-NOCK axis: the two charts
+            that already show the NOCK price do not fit it (the baseline chart has two axes and
+            one point per stored row, the cost chart spans the plan's buys). Wording:
+            channelWording.ts. A measurement: no event, no push, never the directive. */}
+        {structuralChannelsOf(rawData) && (
           <CanvasPanel title={CHANNEL_PANEL_TITLE}>
-            <ResponsiveContainer width="100%" height={260}>
-              <LineChart data={channelSeries.rows} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
-                {timeAxis(channelSeries, spansMultipleDays)}
-                <YAxis stroke="#334155" tick={{ fill: '#94a3b8', fontSize: 11 }} tickFormatter={v => '$' + v.toLocaleString()} domain={['auto', 'auto']} />
-                <CartesianGrid strokeDasharray="3 3" stroke="#222" />
-                <Tooltip
-                  contentStyle={{ background: '#161b22', border: '1px solid #30363d', borderRadius: 6, color: '#f0f6fc' }}
-                  itemStyle={{ color: '#e6edf3', fontSize: '0.85rem' }}
-                  labelStyle={{ color: '#f0f6fc', fontWeight: 700, marginBottom: 4 }}
-                  formatter={(v: any) => `$${Number(v).toLocaleString()}`}
-                  labelFormatter={tooltipTime}
-                />
-                {gapAreas(channelSeries.gaps)}
-                <Line type="monotone" dataKey="upper2" stroke="#7c3aed" strokeWidth={1} strokeDasharray="2 3" dot={isolatedDot('#7c3aed')} connectNulls={false} name="Upper 2σ" />
-                <Line type="monotone" dataKey="upper1" stroke="#38bdf8" strokeWidth={1} strokeDasharray="3 3" dot={isolatedDot('#38bdf8')} connectNulls={false} name="Upper 1σ" />
-                <Line type="monotone" dataKey="center" stroke="#f0f6fc" strokeWidth={2} dot={isolatedDot('#f0f6fc')} connectNulls={false} name="SMA(20) Center" />
-                <Line type="monotone" dataKey="lower1" stroke="#38bdf8" strokeWidth={1} strokeDasharray="3 3" dot={isolatedDot('#38bdf8')} connectNulls={false} name="Lower 1σ" />
-                <Line type="monotone" dataKey="lower2" stroke="#7c3aed" strokeWidth={1} strokeDasharray="2 3" dot={isolatedDot('#7c3aed')} connectNulls={false} name="Lower 2σ" />
-                <Legend wrapperStyle={{ color: '#cbd5e1' }} formatter={(val) => <span style={{ color: '#cbd5e1' }}>{val}</span>} />
-              </LineChart>
-            </ResponsiveContainer>
-            <GapCaption gaps={channelSeries.gaps} />
-            <div style={{ marginTop: 8, fontSize: '0.75rem', color: '#888', textAlign: 'center' }}>
-              {CHANNEL_CAPTION}
-            </div>
+            <StructuralChannelsChart data={rawData} />
           </CanvasPanel>
         )}
 
