@@ -36,6 +36,9 @@ alone are listed with the reason: the `POSM` NFT, Cost, Reward, Other fee, Fee r
 change that came back (at most $1 and 1% of the deposit). Anything else is under **Needs a person**
 with its reason, and is not planned.
 
+A pool with no position token is listed there too, also when only one asset came back: its row is beside a
+reward this plan tags, or its sender pays in the other pool transactions. Other single rows are only counted.
+
 Three other groups follow the merges:
 
 - **Rewards** (AERO by default): newly issued to your wallet in a transaction it sent. Where Koinly has
@@ -67,14 +70,19 @@ addresses that receipts show in your transactions and Koinly's export does not.
 ## 2. Check
 
 Download the transaction history again and compare. Do this after the first merge, and again as you go.
+`plan.html` has this command with your own paths in it: only the new file's name is left to put in.
 
 ```bash
 python3 -I tools/koinly/koinly.py check \
   --plan ~/koinly-plan/plan.json --transactions NEWER.csv --out ~/koinly-plan
 ```
 
-Each item is **done as expected**, **not done**, or **done but different**, with both numbers. Then every
-other row that changed is listed, so that a wrong click shows:
+Each item is **done as expected**, **not done**, or **done but different**, with both numbers. On merged
+rows, the only tag that passes is none, "Liquidity in" for a deposit or "Liquidity out" for an exit; a new
+fee, date, wallet, address or note is reported too. A merge under `already_merged` that the new export does
+not show **stops the check**: Koinly may still be calculating, or the merge did not save.
+
+Then every other row that changed is listed, so that a wrong click shows:
 
 - **Koinly's recalculation**: only the cost or gain of a sale moved, its gain is still its value less its
   cost, a done item touches that asset, and the sale is not older than the item. Asset by asset, the

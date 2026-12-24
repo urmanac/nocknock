@@ -37,6 +37,9 @@ ul{margin:.3rem 0;padding-left:1.2rem}li{margin:.15rem 0;overflow-wrap:anywhere}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .bar{position:sticky;top:0;background:var(--bg);border-bottom:1px solid var(--line);padding:.6rem 0;
 display:flex;flex-wrap:wrap;gap:.5rem 1rem;align-items:center;z-index:1}
+.cmd{font:.85rem/1.5 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;
+background:var(--card);border:1px solid var(--line);border-radius:6px;padding:.6rem .75rem;margin:.5rem 0;
+user-select:all}
 button{font:inherit;padding:.3rem .8rem;border:1px solid var(--line);border-radius:6px;background:var(--card);
 color:inherit;cursor:pointer}
 @media print{.bar{position:static}button{display:none}}
@@ -182,15 +185,21 @@ def card(item):
     return "".join(lines)
 
 
-def plan_page(plan):
+def plan_page(plan, check_command):
+    """`check_command` is the whole next command. It is on the page only: plan.json has no path of it."""
     t = plan["totals"]
     out = ["<h1>Koinly fixes to review</h1><p class=\"notice\">%s</p>" % e(plan["notice"])]
     merged = [x for x in plan["items"] if x["state"] != "to_do"]
     waiting = [x for x in plan["items"] if x["group"] == "merge" and x["state"] == "to_do"]
     if merged and waiting:
-        out.append("<p><b>Next:</b> download the transaction history from Koinly again and run "
-                   "<code>check</code>. Only if the merge you made shows the expected numbers, go on with "
+        out.append("<p><b>Next:</b> download the transaction history from Koinly again and check it with "
+                   "the command below. Only if the merge you made shows the expected numbers, go on with "
                    "the other %d, in the order below.</p>" % len(waiting))
+    else:
+        out.append("<p><b>After your first change in Koinly:</b> download the transaction history again "
+                   "and check it with this command before you go on.</p>")
+    out.append("<p class=\"soft small\">In Terminal. Put the name of the file you downloaded in place of "
+               "NEW-FILE.csv.</p><pre class=\"cmd\">%s</pre>" % e(check_command))
     out.append("<div class=\"wide\"><table><thead><tr><th>What</th><th>Items</th><th>Capital gain</th>"
                "<th>Income</th></tr></thead><tbody>")
     for key, title, _ in GROUPS:
@@ -223,7 +232,7 @@ def plan_page(plan):
     pool = [p for p in plan["needs_a_person"] if p["kind"] == "pool"]
     out += map(person, main)
     if pool:
-        out.append("<details class=\"card\"><summary>%d transactions with several untagged rows and no "
+        out.append("<details class=\"card\"><summary>%d transactions that look like a pool and have no "
                    "position token</summary>%s</details>" % (len(pool), "".join(map(person, pool))))
     single = plan["not_covered"]["single_untagged_rows"]
     out.append("<p class=\"soft small\">Not looked at: %d single untagged deposits (%s) and %d single "
@@ -252,7 +261,9 @@ def person(p):
                 % e(signed(effect)) if effect else ""))
 
 
+NOT_SHOWN = "said_merged_not_shown"
 RESULTS = [
+    (NOT_SHOWN, "You merged it, and this export does not show it"),
     ("done_but_different", "Done, but different"),
     ("done_as_expected", "Done as expected"),
     ("not_done", "Not done yet"),
@@ -263,7 +274,11 @@ def check_page(check):
     c = check["counts"]
     good = check["verdict"] == "as_expected"
     done = c["done_as_expected"] + c["done_but_different"]
-    headline = ("Stop and look before you change anything else" if not good else
+    # The merge that is not there yet, and nothing else wrong.
+    absent = c[NOT_SHOWN] and not (c["done_but_different"] or c["not_explained"]
+                                   or any(not a["adds_up"] for a in check["recalculated_by_asset"]))
+    headline = ("Stop: this export does not show a merge you made" if absent else
+                "Stop and look before you change anything else" if not good else
                 "Everything done so far came out as expected" if done else
                 "Nothing from the plan is done yet, and nothing else changed")
     out = ["<h1 class=\"%s\">%s</h1><p class=\"notice\">%s</p>" % (
@@ -273,8 +288,18 @@ def check_page(check):
             ("not_explained", "Other rows that changed, not explained"),
             ("recalculated", "Later sales that Koinly worked out again"),
             ("new", "New rows since the first export")]))
-    for key, label in RESULTS[:2]:
+    for key, label in RESULTS[:3]:
         mine = [i for i in check["items"] if i["result"] == key]
+        if mine and key == NOT_SHOWN:
+            out.append("<h2 class=\"stop\">%s (%d)</h2>" % (e(label), len(mine)))
+            if check["source"]["transactions"]["same_file_as_the_plan"]:
+                out.append("<p><b>This is the same file the plan was made from.</b> Download a new one.</p>")
+            out.append("<p>You said you merged %s, but this export does not show it. Koinly may still be "
+                       "calculating, or the merge did not save. Look at it in Koinly, wait until it has "
+                       "finished, download the transaction history again and run the same check. Merge "
+                       "nothing else until then.</p>%s" % (
+                           "this one" if len(mine) == 1 else "these", "".join(map(result_card, mine))))
+            continue
         if mine:
             out.append("<h2>%s (%d)</h2>%s" % (e(label), len(mine), "".join(map(result_card, mine))))
     odd = check["not_explained"]

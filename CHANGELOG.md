@@ -20,7 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     its reason, and is never planned.
   - `check` reads a newer export and says for each item: done as expected, not done, or done
     but different, with the numbers. It lists every other row that changed, and tells Koinly's
-    own recalculation of later sales from a change nobody planned.
+    own recalculation of later sales from a change nobody planned. It stops when a merge you
+    said you made is not in that export, and when merged rows carry another tag or fee.
   - The result is one local page with tick boxes, which can make no network request, and the
     same as JSON. The tool refuses to write inside a git checkout, and its tests use an
     invented account.

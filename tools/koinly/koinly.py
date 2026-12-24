@@ -8,6 +8,7 @@
 import argparse
 import json
 import os
+import shlex
 import sys
 
 # -I leaves the script's own folder off the path. Name it, and only it.
@@ -44,6 +45,14 @@ def write(path, text, inputs):
     print("wrote", path)
 
 
+def check_command(folder, transactions):
+    """The next command as it can be pasted. Only the name of the new file is left to put in."""
+    newer = os.path.join(os.path.dirname(os.path.realpath(transactions)), "NEW-FILE.csv")
+    return " ".join(["python3", "-I", *map(shlex.quote, [os.path.realpath(__file__), "check"]),
+                     "--plan", shlex.quote(os.path.join(folder, "plan.json")),
+                     "--transactions", shlex.quote(newer), "--out", shlex.quote(folder)])
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -68,7 +77,7 @@ def main(argv=None):
             result = plan.build(export.Transactions.read(args.transactions),
                                 export.Gains.read(args.gains, export.zone_named(settings.time_zone)),
                                 settings)
-            html, stem = page.plan_page(result), "plan"
+            html, stem = page.plan_page(result, check_command(folder, args.transactions)), "plan"
             inputs = [args.transactions, args.gains]
             t = result["totals"]
             print("; ".join("%s: %d" % (g, x["count"]) for g, x in t["groups"].items())

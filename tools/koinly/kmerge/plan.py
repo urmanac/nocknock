@@ -503,8 +503,7 @@ class Planner:
 
     def leftovers(self):
         named = {tx_key(p["tx_hash"]) for p in self.person}
-        single = Counter()
-        worth = {}
+        alone, pools = [], len(self.person)
         for tx_hash, ix in self.tx.by_hash.items():
             left = [i for i in ix if untagged(self.tx.rows[i]) and i not in self.claimed]
             names = [self.tx.rows[i]["Sent Currency"] or self.tx.rows[i]["Received Currency"]
@@ -521,15 +520,34 @@ class Planner:
                 self.refuse("pool", tx_hash, ix, [
                     "the position is only an NFT here. There is no position token to merge with"])
             elif len(rows) == 1:
-                way = "out" if out else "in"
-                single[way] += 1
-                worth[way] = worth.get(way, ZERO) + value(rows[0])
+                alone.append((tx_hash, ix, rows[0]))
             else:
                 self.refuse("pool", tx_hash, ix, [
                     "%d untagged rows out and %d in, and no position token to merge with. %s"
                     % (len(out), len(back),
                        "It may be money going into a pool, or a swap in pieces" if out else
                        "It may be money coming back from a pool")])
+        # A pool exit can pay back one asset only. Its transaction also holds a reward, or its payer
+        # pays in the transactions above. A row going out does not count: a gas payment looks the same.
+        payers = {ref["koinly"].get("TxSrc", "").lower() for p in self.person[pools:] for ref in p["rows"]
+                  if ref["koinly"].get("Received Currency") and not ref["koinly"].get("Tag")}
+        payers -= {"", ZERO_ADDRESS}
+        rewarded = {tx_key(x["tx_hash"]) for x in self.items if x["group"] == "reward"}
+        single, worth = Counter(), {}
+        for tx_hash, ix, r in alone:
+            way = "out" if r["Sent Currency"] else "in"
+            why = way == "in" and (
+                "beside a reward this plan tags" if tx_hash in rewarded else
+                "from the same address as money in other transactions listed here"
+                if r["TxSrc"].lower() in payers else None)
+            if why:
+                self.refuse("pool", tx_hash, ix, [
+                    "one untagged row in, %s, and no position token to merge with. It may be money "
+                    "coming back from a pool, and not an ordinary transfer" % why])
+            else:
+                single[way] += 1
+                worth[way] = worth.get(way, ZERO) + value(r)
+        self.person[pools:] = sorted(self.person[pools:], key=lambda p: p["date_utc"])
         return {"single_untagged_rows": {
             way: {"count": single[way], "value_usd": usd(worth.get(way, ZERO))} for way in ("in", "out")}}
 

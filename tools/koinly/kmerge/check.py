@@ -11,6 +11,8 @@ from .plan import untagged, value
 
 FORMAT = "nocknock-koinly-check/1"
 DONE, NOT_DONE, DIFFERENT = "done_as_expected", "not_done", "done_but_different"
+# The settings say a person already made this merge, and the newer export does not show it.
+NOT_SHOWN = "said_merged_not_shown"
 SPAM_TAGS = {"spam", "ignored", "ignore", "scam"}
 HOW_TOLD_APART = (
     "A change counts as Koinly's recalculation only when all of this is true: only the cost or the "
@@ -115,6 +117,26 @@ class Checker:
             else:
                 pool.remove(hit)
 
+    def stray(self, item, old, rows, differs):
+        """What a merge does not change: any tag but its own, any new party, time, note or fee.
+
+        These rows are not on the list of other rows that changed, so it has to be said here."""
+        tag = "Liquidity in" if item["shape"].startswith("deposit") else "Liquidity out"
+        for r in rows:
+            name = r["Sent Currency"] or r["Received Currency"]
+            for c in FIXED:
+                if c in ("Sent Amount", "Received Amount", "Fee Amount"):
+                    continue
+                # A merged row can take each cell from any of its rows, and can leave one blank.
+                may = {"Tag": {tag}, "Type": {o["Type"] for o in old} | {"exchange"}}.get(
+                    c, {o[c] for o in old} - {""})
+                if r[c] and r[c] not in may:
+                    differs.append(finding("%s of the %s row" % (c, name),
+                                           " or ".join(["blank", *sorted(may)]), r[c]))
+        for c in ("Fee Amount", "Fee Value (USD)"):
+            if total(rows, c) != total(old, c):
+                differs.append(finding(c, str(total(old, c)), str(total(rows, c))))
+
     def merge(self, item):
         refs = [ref["row"] for ref in item["action"]["select"]]
         old = [self.old.rows[i] for i in refs]
@@ -161,10 +183,23 @@ class Checker:
             was = total([r for r in old if r["Sent Currency"]], "Gain (USD)")
             is_now = sum((money(r, "Gain (USD)") for r in unique(legs)), ZERO)
             self.compare(differs, numbers, "gain on what went in", was, is_now, room)
+            self.compare(differs, numbers, "cost of what went in", total(old, "Sent Cost Basis"),
+                         total(unique(legs), "Sent Cost Basis"), room)
+            self.compare(differs, numbers, "value of what went in", wanted,
+                         total(unique(legs), "Net Value (USD)"), room)
+            # Koinly's own grouped deposits show the value on the token's row too; before, it is zero.
+            if total(tokens, "Net Value (USD)"):
+                self.compare(differs, numbers, "value on the position", wanted,
+                             total(tokens, "Net Value (USD)"), room)
         else:
             wanted = Decimal(expect["proceeds_usd"])
             found = total(unique(legs), "Received Cost Basis")
             self.compare(differs, numbers, "value of what came back", wanted, found, room)
+            # A deposit to the same position that is put right as well moves this cost.
+            if not any(x is not item and x["expect"].get("position") == token for x in self.plan["items"]):
+                self.compare(differs, numbers, "cost of the position", total(old, "Sent Cost Basis"),
+                             total(tokens, "Sent Cost Basis"), room)
+        self.stray(item, old, unique(tokens + legs), differs)
         self.left_alone(item, now, differs)
 
         when = min(self.old.when[i] for i in refs)
@@ -183,7 +218,7 @@ class Checker:
             differs.append(finding(what, "$" + usd(wanted), "$" + usd(found)))
 
     def tag(self, item):
-        differs, numbers, changed = [], {}, False
+        differs, numbers, done = [], {}, False
         now = self.rows_now(item)
         room = Decimal("0.011")
         for ref in item["action"]["select"]:
@@ -193,7 +228,7 @@ class Checker:
                     and self.new.rows[i]["Received Currency"] == asset
                     and num(self.new.rows[i]["Received Amount"]) == amount]
             if not hits:
-                changed = True
+                done = True
                 differs.append(finding("the %s row" % asset, "tagged Reward", "gone or changed"))
                 self.used_old.add(ref["row"])
                 continue
@@ -202,24 +237,26 @@ class Checker:
             if same(r, old, TX_COLUMNS):
                 differs.append(finding("the %s row" % asset, "tagged Reward", "as before"))
                 continue
-            changed = True
+            done = True
             self.used_old.add(ref["row"])
             self.used_new.add(i)
             if r["Tag"] != "Reward":
                 differs.append(finding("tag of the %s row" % asset, "Reward", r["Tag"] or "none"))
-            moved = [c for c in FIXED if c != "Tag" and r[c] != old[c]]
+            moved = [c for c in changed(old, r)
+                     if c not in ("Tag", "Received Cost Basis", "Net Value (USD)")]
             if moved:
                 differs.append(finding("the %s row" % asset, "only its tag changes",
                                        "also changed: " + ", ".join(moved)))
             wanted = Decimal(ref.get("enter_value_usd") or value(old))
             found = num(r["Received Cost Basis"]) or ZERO
             self.compare(differs, numbers, "value of the %s" % asset, wanted, found, room)
+            self.compare(differs, numbers, "net value of the %s" % asset, wanted, value(r), room)
             share = Decimal(item["expect"]["gain_change_usd"])
             entered = Decimal(ref.get("enter_value_usd") or 0)
             added = found - money(old, "Received Cost Basis")
             self.touch(asset, self.old.when[ref["row"]],
                        added * (-share / entered if entered else 0))
-        if not changed:
+        if not done:
             return NOT_DONE, [], numbers
         self.left_alone(item, [self.new.rows[i] for i in now], differs)
         return DIFFERENT if differs else DONE, differs, numbers
@@ -367,16 +404,21 @@ class Checker:
         self.positions(results)
         knock, odd, fresh = self.others()
         assets = self.by_asset(knock, results)
+        for item, res in results:
+            if item["state"] != "to_do" and res["result"] == NOT_DONE:
+                res["result"] = NOT_SHOWN
         items = [r for _, r in results]
-        counts = {k: sum(r["result"] == k for r in items) for k in (DONE, NOT_DONE, DIFFERENT)}
-        stop = bool(counts[DIFFERENT] or odd or any(not a["adds_up"] for a in assets))
+        counts = {k: sum(r["result"] == k for r in items) for k in (DONE, NOT_DONE, DIFFERENT, NOT_SHOWN)}
+        stop = bool(counts[DIFFERENT] or counts[NOT_SHOWN] or odd or any(not a["adds_up"] for a in assets))
         return {
             "format": FORMAT,
             "plan_id": self.plan["plan_id"],
             "notice": "Nothing has been sent to Koinly. This only compares two files on this machine.",
             "source": {"transactions": {
                 "file": self.new.name, "sha256": self.new.sha256, "rows": len(self.new.rows),
-                "last_row_utc": self.new.last.strftime("%Y-%m-%d %H:%M:%S UTC")}},
+                "last_row_utc": self.new.last.strftime("%Y-%m-%d %H:%M:%S UTC"),
+                "same_file_as_the_plan":
+                    self.new.sha256 == self.plan["source"]["transactions"]["sha256"]}},
             "verdict": "stop_and_look" if stop else "as_expected",
             "counts": {**counts, "not_explained": len(odd), "recalculated": len(knock), "new": len(fresh)},
             "items": items,

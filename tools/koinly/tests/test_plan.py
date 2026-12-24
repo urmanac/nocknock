@@ -1,6 +1,6 @@
 import unittest
 
-from synthetic import (FEES, POOL, ROUTER, SETTINGS, SOL_OTHER, SOL_POOL, ZERO_ADDRESS, Account,
+from synthetic import (FEES, ME, POOL, ROUTER, SETTINGS, SOL_OTHER, SOL_POOL, ZERO_ADDRESS, Account,
                        deposit, exchange, export, fee, full, got, h, out, plan, sol, tx, v4)
 
 
@@ -179,6 +179,39 @@ class Refusals(unittest.TestCase):
     def test_pool_without_any_token(self):
         self.refused([out(2, h(1), "9.00", "USDC", "9.00", "9.00"), out(2, h(1), "9.00", "NOCK", "9.00", "9.00")],
                      "no position token", kind="pool")
+
+    def close(self, day, n, src, prize=True, **more):
+        """A pool exit in which only one asset came back, with or without its AERO."""
+        rows = [got(day, h(n), "70.00", "NOCK", "7.00", src=src, **more), fee(day, h(n))]
+        return rows + ([got(day, h(n), "10.00", "AERO", "4.00", src=ZERO_ADDRESS)] if prize else [])
+
+    def test_one_asset_back_beside_a_reward(self):
+        made = Account().add(*self.close(8, 5, POOL)).plan()
+        self.assertEqual([x["id"] for x in made["items"]], ["reward:" + h(5)])
+        p, = made["needs_a_person"]
+        self.assertEqual((p["kind"], p["tx_hash"], p["gain_effect_if_merged_usd"]), ("pool", h(5), None))
+        self.assertIn("beside a reward", p["reasons"][0])
+        self.assertEqual(made["not_covered"]["single_untagged_rows"]["in"], {"count": 0, "value_usd": "0.00"})
+
+    def test_one_asset_back_from_an_address_that_pays_out_pools(self):
+        # The second one is older than what shows who the payer is, and the payer's letters differ in case.
+        a = Account().add(*self.close(3, 6, POOL.upper().replace("0X", "0x"), prize=False))
+        a.add(got(4, h(7), "9.00", "USDC", "9.00", src=POOL), got(4, h(7), "9.00", "NOCK", "9.00", src=POOL))
+        made = a.plan()
+        self.assertEqual([(p["kind"], p["tx_hash"]) for p in made["needs_a_person"]], [("pool", h(6)), ("pool", h(7))])
+        self.assertIn("same address", made["needs_a_person"][0]["reasons"][0])
+
+    def test_an_ordinary_single_row_stays_one(self):
+        # A payment from elsewhere, something newly issued, and a gas payment beside pool rows.
+        a = Account().add(*self.close(3, 6, ME, prize=False))
+        a.add(got(4, h(7), "9.00", "USDC", "9.00", src=POOL), got(4, h(7), "1", "XYZ#1", src=ZERO_ADDRESS),
+              out(4, h(7), "0.01", "USDC", "0.01", "0.01", dst=ROUTER))
+        a.add(got(5, h(8), "9.00", "GIFT", "9.00", src=ZERO_ADDRESS))
+        a.add(out(6, h(9), "0.01", "USDC", "0.01", "0.01", dst=ROUTER))
+        made = a.plan()
+        self.assertEqual([p["tx_hash"] for p in made["needs_a_person"]], [h(7)])
+        self.assertEqual(made["not_covered"]["single_untagged_rows"], {
+            "in": {"count": 2, "value_usd": "16.00"}, "out": {"count": 1, "value_usd": "0.01"}})
 
     def test_reward_without_a_value(self):
         self.refused([got(8, h(5), "10.00", "AERO", src=ZERO_ADDRESS), fee(8, h(5))], "no value for it",

@@ -1,6 +1,6 @@
 import unittest
 
-from synthetic import (SETTINGS, check, exchange, export, fee, full, got, h, merge, out, recost, run_check,
+from synthetic import (ROUTER, SETTINGS, check, exchange, export, fee, full, got, h, merge, out, recost, run_check,
                        sol, v4)
 
 
@@ -60,6 +60,17 @@ class Outcomes(Check):
         self.check(rows)
         self.expect("merge:" + h(1), "done_as_expected", "as_expected")
 
+    def test_a_merge_you_made_that_the_export_does_not_show(self):
+        # The next check after a merge by hand: Koinly may still be working on it.
+        self.plan = self.account.plan(already_merged=[h(1)], **SETTINGS)
+        for rows in (self.rows, recost(merge(self.rows, h(2)), v4(900002), h(4), "30.00")):
+            r = self.check(rows)
+            self.expect("merge:" + h(1), "said_merged_not_shown", "stop_and_look")
+            self.assertEqual((r["counts"]["said_merged_not_shown"], r["not_explained"]), (1, []))
+        self.assertEqual(self.by["merge:" + h(2)]["result"], "done_as_expected")
+        self.check(self.merged())
+        self.expect("merge:" + h(1), "done_as_expected", "as_expected")
+
     def test_everything_done(self):
         rows = recost(self.merged(), v4(900002), h(4), "30.00")
         rows = merge(recost(merge(rows, h(2)), v4(900002), h(4), "30.00"), sol(1), "out")
@@ -116,6 +127,66 @@ class Different(Check):
 
     def test_the_gain_did_not_follow(self):
         self.differs("merge:" + h(1), merge(self.rows, h(1)), "gain on the position")
+
+    def on_merged(self, asset=None, **change):
+        """The first merge done right, and then one more change on its rows."""
+        rows = self.merged()
+        for r in rows:
+            if r["TxHash"] == h(1) and r["Tag"] == "Liquidity in" and asset in (
+                    None, r["Sent Currency"], r["Received Currency"]):
+                r.update(change)
+        return rows
+
+    def test_merged_with_another_tag(self):
+        for tag in ("Lost", "Gift", "Liquidity out"):
+            self.differs("merge:" + h(1), self.on_merged(Tag=tag), "Tag of the USDC row")
+            self.assertIn({"what": "Tag of the USDC row", "expected": "blank or Liquidity in", "found": tag},
+                          self.by["merge:" + h(1)]["differs"])
+        rows = recost(merge(self.rows, h(2)), v4(900002), h(4), "30.00")
+        for r in rows:
+            if r["TxHash"] == h(2) and r["Type"] == "exchange":
+                r["Tag"] = "Lost"
+        self.differs("merge:" + h(2), rows, "Tag of the")
+        rows = merge(self.rows, sol(1), "out")
+        for r in rows:
+            if r["Tag"] == "Liquidity out":
+                r["Tag"] = "Liquidity in"
+        self.differs("merge:" + sol(1), rows, "Tag of the AAA row")
+
+    def test_merged_with_another_change_on_its_rows(self):
+        for change, what in (
+                ({"Fee Amount": "0.00001", "Fee Currency": "ETH"}, "Fee Amount"),
+                ({"Fee Value (USD)": "0.50"}, "Fee Value (USD)"),
+                ({"Type": "transfer"}, "Type of the USDC row"),
+                ({"Date": "2026-07-02 16:00:00 UTC"}, "Date of the USDC row"),
+                ({"Sending Wallet": "Another wallet"}, "Sending Wallet of the USDC row"),
+                ({"Description": "typed by hand"}, "Description of the USDC row"),
+                ({"TxDest": ROUTER}, "TxDest of the USDC row"),
+                # The gain is still the value less the cost, so only the two amounts can show it.
+                ({"Sent Cost Basis": "90.00", "Net Value (USD)": "90.00"}, "cost of what went in")):
+            with self.subTest(what):
+                self.differs("merge:" + h(1), self.on_merged("USDC", **change), what)
+
+    def test_another_value_on_the_position_token(self):
+        self.differs("merge:" + h(1), self.on_merged(v4(900001), **{"Net Value (USD)": "999.00"}),
+                     "value on the position")
+        # Koinly's own grouped deposits carry the value there. If a merge leaves it at zero, no harm.
+        self.check(self.on_merged(v4(900001), **{"Net Value (USD)": "0.0"}))
+        self.expect("merge:" + h(1), "done_as_expected", "as_expected")
+
+    def test_exit_with_another_cost(self):
+        rows = merge(self.rows, sol(1), "out")
+        for r in rows:
+            if r["Sent Currency"].startswith("LP-"):
+                r.update({"Sent Cost Basis": "85.00", "Net Value (USD)": "80.00"})
+        self.differs("merge:" + sol(1), rows, "cost of the position")
+
+    def test_reward_with_another_change_on_its_row(self):
+        for change, what in (({"Net Value (USD)": "9.00"}, "net value of the AERO"),
+                             ({"Fee Value (USD)": "0.50"}, "the AERO row"),
+                             ({"Gain (USD)": "3.00"}, "the AERO row")):
+            with self.subTest(what):
+                self.differs("reward:" + h(6), self.tagged(h(6), **change), what)
 
     def tagged(self, tx_hash, tag="Reward", only=None, **more):
         rows = [dict(r) for r in self.rows]
