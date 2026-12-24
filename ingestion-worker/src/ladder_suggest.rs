@@ -787,7 +787,15 @@ fn stated(env: &SnapshotEnvelope, body: &Value, below: Value) -> Value {
     let mut lines: Vec<String> = Vec::new();
     let plan = body.pointer("/reserve_check/accumulation_plan_unspent/usdc").and_then(|v| v.as_str()).and_then(|v| v.parse::<f64>().ok());
     match plan {
-        Some(p) => lines.push(format!("Plan budget not yet spent: ${} (stated, not a gate).", fx(p, 2))),
+        Some(p) => {
+            // Why nothing is left to spend, for a plan its NOCK target ended (#228).
+            let ended = body.pointer("/reserve_check/accumulation_plan_unspent/note").and_then(|v| v.as_str()).filter(|_| p == 0.0);
+            lines.push(format!(
+                "Plan budget not yet spent: ${} (stated, not a gate){}.",
+                fx(p, 2),
+                ended.map(|n| format!(": {n}")).unwrap_or_default()
+            ))
+        }
         None => lines.push("No accumulation plan is configured.".to_string()),
     }
     let tax = body.pointer("/reserve_check/tax_reserve_usd/usd").and_then(|v| v.as_str()).and_then(|v| v.parse::<f64>().ok());

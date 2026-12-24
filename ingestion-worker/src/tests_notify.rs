@@ -113,6 +113,9 @@ fn plan() -> AccumulationPlanConfig {
         pause_when_overextended: true,
         respect_cash_target: true,
         cash_reserve_usdc: None,
+        target_nock: None,
+        dip_rule: None,
+        unknown_settings: Default::default(),
     }
 }
 

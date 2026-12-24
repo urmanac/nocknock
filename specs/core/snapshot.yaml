@@ -1,10 +1,37 @@
 openapi: 3.0.3
 info:
   title: NockNock Snapshot Data Model
-  version: 2.17.0
+  version: 2.18.0
   description: |
     Canonical schemas for portfolio snapshots, derived metrics, and API envelopes. Single source of truth for backend ↔ frontend contract.
 
+    2.18.0 (the accumulation plan's NOCK target and dip rule, issue #228), additive.
+    AccumulationPlanStatus gains target_nock, target_remaining_nock, target_progress_pct and
+    completed_by when `accumulation_plan.target_nock` is set, dip_rule when
+    `accumulation_plan.dip_rule` is, and next_buy with either. None of them is present
+    without its setting, so a plan with neither is byte for byte what 2.17.0 published.
+    Neither setting has a default: one that is empty, half filled or impossible makes the
+    status `invalid`, every problem named in binding_constraint, and so does a setting of
+    the plan NockNock does not know (a misspelt one was ignored before).
+    - The plan is complete when its verified buys acquired the target or its budget is
+      spent, whichever is first (`completed_by`). What is left of the target counts as
+      reached when it is worth less than $1 at the plan's own average cost. That reads the
+      ledger only, so a price can neither end a plan nor reopen one.
+    - The dip rule asks for nominal × the multiple of the deepest step reached: spot at or
+      below reference × (1 − below_pct/100). Above every step, or with a price that could
+      not be read, it asks for the nominal amount. Every guardrail and the budget apply
+      after it, and binding_constraint names the one that shrank the buy.
+    - The last buy is capped at the USDC that buys what is left of the target at spot, in
+      whole cents and never under $1. It is not padded for the swap's fee and price impact,
+      so it can land slightly short: more than $1 short is one more small buy, less is a
+      complete plan. With a target and no readable price the status is `blocked`.
+    - next_buy is the size of a buy that is not due yet, never stated larger than what is
+      left of the budget or the target can make it.
+    - The ladder's `accumulation_plan_unspent` reads 0.00 with a note once the plan reached
+      its target: what is left of its budget is not money it will spend.
+    - tranche_usdc is the amount after all of that, and route_quotes quotes that amount. A
+      step crossed between cycles changes tranche_usdc (and the state hash with it), never
+      the directive's title, so it pushes nothing.
     2.17.0 (the reserve below the ladder bottom, issue #204), additive. The reserve event
     (reserve_below, top) carries `note` and `below_bottom_path` when
     operator_profile.ladder_bottom_usd is set and NOCK is above it; its tier, title and
@@ -2435,6 +2462,31 @@ components:
           type: integer
           description: Harvest rows with no USD value (no price found at their block), left out of the total (2.4.0)
 
+    DipRuleStatus:
+      type: object
+      description: |
+        The operator's `accumulation_plan.dip_rule` read at this snapshot's price (2.18.0,
+        issue #228). Absent without one. What the rule asks for, before any guardrail: the
+        amount advised is `tranche_usdc`.
+      required: [reference_price_usd, steps, multiple, asks_usdc]
+      properties:
+        reference_price_usd: { type: string }
+        spot_price_usd: { type: string, nullable: true, description: With 8 decimals or as many more as it takes to agree with the step that applies. Null when the price could not be read; no step applies then }
+        steps:
+          type: array
+          description: Shallowest first
+          items:
+            type: object
+            required: [below_pct, multiple, price_usd, asks_usdc]
+            properties:
+              below_pct: { type: string }
+              multiple: { type: string }
+              price_usd: { type: string, description: Where the step starts, reference × (1 − below_pct/100) }
+              asks_usdc: { type: string, description: Nominal tranche × this step's multiple }
+        reached_below_pct: { type: string, nullable: true, description: below_pct of the step that applies; null when none is reached }
+        multiple: { type: string, description: '"1" when no step is reached' }
+        asks_usdc: { type: string, description: Nominal tranche × multiple }
+
     AccumulationPlanStatus:
       type: object
       description: |
@@ -2491,6 +2543,31 @@ components:
             #130). The status is then `blocked` with that reason, the amounts above read
             "unknown", and `fills`, `tranche_index` and `tranches_total` carry no
             progress. Absent (false) whenever the ledger was read, and in older snapshots.
+        target_nock:
+          type: string
+          description: The operator's `accumulation_plan.target_nock` (2.18.0, #228). Absent without one, like the three below.
+        target_remaining_nock:
+          type: string
+          description: Target less the NOCK acquired, never below zero; "unknown" when progress_unknown (2.18.0)
+        target_progress_pct:
+          type: string
+          description: Share of the target acquired, one decimal, rounded down, at most 100.0; "unknown" when progress_unknown (2.18.0)
+        completed_by:
+          type: string
+          enum: [target, budget]
+          description: Which one ended a complete plan that has a target (2.18.0). Absent while it runs.
+        dip_rule:
+          $ref: '#/components/schemas/DipRuleStatus'
+        next_buy:
+          type: object
+          description: |
+            The size of a buy that is not due yet, before guardrails (2.18.0, #228). Present
+            with target_nock or dip_rule while status is waiting, pending, paused or blocked
+            and the ledger was read.
+          required: [usdc]
+          properties:
+            usdc: { type: string, description: The nominal tranche or what is left of the budget or the target if that is less }
+            note: { type: string, description: "What limits it or how far a dip can take it, in plain words. Absent when it is simply the nominal amount" }
         last_fill_at:
           type: string
           format: date-time
@@ -2506,7 +2583,7 @@ components:
         binding_constraint:
           type: string
           nullable: true
-          description: Reason when paused/blocked/invalid, or the guardrail that shrank a due tranche
+          description: Reason when paused/blocked/invalid, or the guardrail that shrank a due tranche (below nominal, or below dip_rule.asks_usdc when a step applies)
         cash_reserve_usdc:
           type: string
           nullable: true

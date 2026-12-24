@@ -23,9 +23,13 @@ import {
   PLAN_STATUS_COLOR,
   PLAN_STATUS_LABEL,
   dcaVsLumpSumNock,
+  dipStepNow,
   isTxHash,
   lpRebuildActive,
+  planEndedText,
   planProgressPct,
+  spentVsFirstPriceNock,
+  targetProgress,
   timeUntil,
 } from '../accumulation';
 
@@ -123,7 +127,14 @@ export function AccumulationPlanPanel({
   const color = PLAN_STATUS_COLOR[plan.status] ?? '#8b949e';
   const pct = planProgressPct(plan);
   const due = timeUntil(plan.next_due_at);
-  const vsLump = dcaVsLumpSumNock(plan);
+  // A plan with a NOCK target can stop with budget unspent (#228), so it is compared on
+  // what it spent, not on the whole budget.
+  const vsLump = plan.target_nock ? spentVsFirstPriceNock(plan) : dcaVsLumpSumNock(plan);
+  const target = targetProgress(plan);
+  const targetPct = parseFloat(plan.target_progress_pct ?? '');
+  const ended = planEndedText(plan);
+  const dip = plan.dip_rule;
+  const dipNow = dipStepNow(plan);
   const acquired = parseFloat(plan.acquired_nock);
   // The ledger was not read this cycle (issue #130): progress is unknown, never zero.
   const unknown = plan.progress_unknown === true;
@@ -156,22 +167,39 @@ export function AccumulationPlanPanel({
                   </>
                 )}
                 Buy <strong style={{ color: '#f0f6fc' }}>${plan.tranche_usdc}</strong> of NOCK (tranche {plan.tranche_index} of{' '}
-                {plan.tranches_total}). {dueHint.afterBuying}
+                {plan.tranches_total}).{' '}
+                {dipNow && (
+                  <span data-testid="dip-reason" style={{ color: '#38bdf8' }}>
+                    {parseFloat(plan.tranche_usdc) > parseFloat(plan.nominal_tranche_usdc)
+                      ? 'Larger than the nominal buy'
+                      : 'Why this size'}
+                    : spot ${dip?.spot_price_usd} is at or below ${dipNow.price_usd}, {dipNow.below_pct}% under your $
+                    {dip?.reference_price_usd} reference, so your dip rule asks for {dipNow.multiple} times the nominal $
+                    {plan.nominal_tranche_usdc}: ${dipNow.asks_usdc}.{' '}
+                  </span>
+                )}
+                {dueHint.afterBuying}
               </>
             )}
             {plan.status === 'waiting' && (
               <>
-                Tranche {plan.tranche_index} of {plan.tranches_total} (${plan.nominal_tranche_usdc}) is due {due ?? '—'}.
+                Tranche {plan.tranche_index} of {plan.tranches_total} (${plan.next_buy?.usdc ?? plan.nominal_tranche_usdc}
+                {plan.next_buy?.note ? `; ${plan.next_buy.note}` : ''}) is due {due ?? '—'}.
               </>
             )}
             {plan.status === 'pending' && <>Starts {due ?? '—'}.</>}
-            {plan.status === 'complete' && <>All {plan.fills} buys verified; the budget is deployed.</>}
+            {plan.status === 'complete' && (
+              <>
+                All {plan.fills} buys verified{ended ? `. ${ended}` : '; the budget is deployed.'}
+              </>
+            )}
             {(plan.status === 'paused' || plan.status === 'blocked' || plan.status === 'invalid') &&
               (plan.binding_constraint ?? '—')}
           </div>
           {plan.status === 'tranche_due' && plan.binding_constraint && (
             <div style={{ ...small, color: '#f59e0b' }}>
-              Sized below the nominal ${plan.nominal_tranche_usdc}: {plan.binding_constraint}.
+              {dipNow ? `Sized below that $${dipNow.asks_usdc}` : `Sized below the nominal $${plan.nominal_tranche_usdc}`}:{' '}
+              {plan.binding_constraint}.
             </div>
           )}
         </div>
@@ -220,17 +248,52 @@ export function AccumulationPlanPanel({
             {vsLump !== null && (
               <>
                 <br />
-                On pace for{' '}
+                {plan.target_nock ? 'So far' : 'On pace for'}{' '}
                 <strong style={{ color: vsLump >= 0 ? '#10b981' : '#f59e0b' }}>
                   {vsLump >= 0 ? '+' : '−'}
                   {Math.abs(vsLump).toLocaleString(undefined, { maximumFractionDigits: 0 })} NOCK
                 </strong>{' '}
-                vs buying the whole budget at the first fill's price.
+                vs {plan.target_nock ? 'spending the same dollars' : 'buying the whole budget'} at the first fill's price.
               </>
             )}
           </div>
         </div>
       </div>
+
+      {/* The NOCK target and the dip rule (#228): drawn only when the operator set them. */}
+      {target && (
+        <div data-testid="plan-target" style={{ marginBottom: 14 }}>
+          <div style={label}>NOCK TARGET</div>
+          <div
+            style={{ background: '#0d1117', borderRadius: 999, height: 10, border: '1px solid #30363d', overflow: 'hidden' }}
+          >
+            {Number.isFinite(targetPct) && (
+              <div style={{ width: `${Math.min(100, targetPct)}%`, background: color, height: '100%', borderRadius: 999 }} />
+            )}
+          </div>
+          <div style={small}>{target}. The plan ends here or when the budget is spent, whichever is first.</div>
+        </div>
+      )}
+      {dip && (
+        <div data-testid="plan-dip-rule" style={{ marginBottom: 14 }}>
+          <div style={label}>DIP RULE · FROM YOUR ${dip.reference_price_usd} REFERENCE</div>
+          <div style={{ ...small, marginTop: 0 }}>
+            {dip.steps.map((s) => {
+              const now = plan.status !== 'complete' && s.below_pct === dip.reached_below_pct;
+              return (
+                <div key={s.below_pct} style={{ color: now ? '#38bdf8' : '#8b949e' }}>
+                  At or below ${s.price_usd} ({s.below_pct}% under): asks for {s.multiple} times nominal, ${s.asks_usdc}
+                  {now ? ' · APPLIES NOW' : ''}
+                </div>
+              );
+            })}
+            {plan.status !== 'complete' &&
+              (dip.spot_price_usd
+                ? !dip.reached_below_pct && `Spot $${dip.spot_price_usd} is above every step: the rule does not enlarge the buy.`
+                : 'The spot price could not be read, so no step applies.')}
+          </div>
+        </div>
+      )}
 
       {/* Read-only quotes for the due tranche on Aero and on Uniswap (v0.7.0, issue #115). */}
       {plan.status === 'tranche_due' && (

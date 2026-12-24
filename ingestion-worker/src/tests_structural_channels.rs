@@ -1368,7 +1368,7 @@ fn test_the_spec_names_every_field_the_block_publishes() {
     }
     assert!(text.contains("Also in 2.17.0 (issue #200;"));
     assert!(text.contains("operator_profile.structural_channels"));
-    assert_eq!(SNAPSHOT_SPEC_VERSION, "2.17.0");
+    assert_eq!(SNAPSHOT_SPEC_VERSION, "2.18.0");
 }
 
 // ============================================================

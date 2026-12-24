@@ -471,7 +471,7 @@
         "snapshot_id": "00000000-0000-0000-0000-000000000000",
         "spot_source": "price-source pool sqrtPriceX96 (v4 USDC/NOCK 3.00% #3163450)",
         "spot_usd": "0.01294400",
-        "version": "2.17.0",
+        "version": "2.18.0",
         "worker_health": "ok"
       },
       "statement": "A what-if from the stored snapshot. NockNock reads nothing new, signs nothing, sends nothing, and does not choose the amounts.",
@@ -733,7 +733,7 @@
         "snapshot_id": "00000000-0000-0000-0000-000000000000",
         "spot_source": "price-source pool sqrtPriceX96 (v4 USDC/NOCK 3.00% #3163450)",
         "spot_usd": "0.01294400",
-        "version": "2.17.0",
+        "version": "2.18.0",
         "worker_health": "ok"
       },
       "statement": "A what-if from the stored snapshot. NockNock reads nothing new, signs nothing, sends nothing, and does not choose the amounts."
@@ -2373,7 +2373,7 @@
         "snapshot_id": "00000000-0000-0000-0000-000000000000",
         "spot_source": "price-source pool sqrtPriceX96 (v4 USDC/NOCK 3.00% #3163450)",
         "spot_usd": "0.01294400",
-        "version": "2.17.0",
+        "version": "2.18.0",
         "worker_health": "ok"
       },
       "statement": "A what-if from the stored snapshot. NockNock reads nothing new, signs nothing, sends nothing, and does not choose the amounts.",
@@ -3461,7 +3461,7 @@
         "snapshot_id": "00000000-0000-0000-0000-000000000000",
         "spot_source": "price-source pool sqrtPriceX96 (v4 USDC/NOCK 3.00% #3163450)",
         "spot_usd": "0.01294400",
-        "version": "2.17.0",
+        "version": "2.18.0",
         "worker_health": "ok"
       },
       "statement": "A what-if from the stored snapshot. NockNock reads nothing new, signs nothing, sends nothing, and does not choose the amounts.",
@@ -5298,7 +5298,7 @@
         "snapshot_id": "00000000-0000-0000-0000-000000000000",
         "spot_source": "price-source pool sqrtPriceX96 (v4 USDC/NOCK 3.00% #3163450)",
         "spot_usd": "0.01294400",
-        "version": "2.17.0",
+        "version": "2.18.0",
         "worker_health": "ok"
       },
       "statement": "A what-if from the stored snapshot. NockNock reads nothing new, signs nothing, sends nothing, and does not choose the amounts.",

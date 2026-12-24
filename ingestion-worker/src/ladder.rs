@@ -1094,6 +1094,9 @@ impl<'a> LadderCtx<'a> {
         let plan_unspent = plan.map(|p| {
             if p.progress_unknown {
                 json!({ "usdc": p.budget_usdc, "note": "the ledger was not read this cycle: the whole budget is the most it can be" })
+            } else if p.completed_by.as_deref() == Some("target") {
+                // Ended by its NOCK target (#228): it will not spend what is left.
+                json!({ "usdc": "0.00", "note": format!("the plan reached its NOCK target and ${} of its budget was not needed", p.remaining_usdc) })
             } else {
                 json!({ "usdc": p.remaining_usdc, "note": Value::Null })
             }

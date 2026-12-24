@@ -87,7 +87,7 @@ pub(crate) enum OpeningBasisState {
 
 /// A config scalar as a number. Numeric strings count (YAML quoting is not an error);
 /// anything else, including a placeholder word, does not.
-fn config_number(v: &serde_json::Value) -> Option<f64> {
+pub(crate) fn config_number(v: &serde_json::Value) -> Option<f64> {
     match v {
         serde_json::Value::Number(n) => n.as_f64(),
         serde_json::Value::String(s) => s.trim().parse::<f64>().ok(),

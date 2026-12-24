@@ -30,6 +30,9 @@ mod reserve_text;
 use mcp_text::*;
 mod plan;
 use plan::*;
+mod plan_rules;
+use plan_rules::*;
+mod plan_rules_text;
 mod market;
 use market::*;
 mod notify;
@@ -532,6 +535,27 @@ pub struct AccumulationPlanConfig {
     /// target. The user sets it; NockNock never chooses it.
     #[serde(default)]
     pub cash_reserve_usdc: Option<f64>,
+    /// NOCK the plan is to acquire (#228). Optional, no default. The plan is complete when
+    /// its verified buys acquired it or the budget is spent, whichever is first. Read
+    /// loosely and checked by `resolve_plan_rules`, so an empty or impossible value makes
+    /// the plan `invalid` with the reason instead of being dropped or stopping the worker.
+    #[serde(default, deserialize_with = "present_value", skip_serializing_if = "Option::is_none")]
+    pub target_nock: Option<serde_json::Value>,
+    /// Larger buys on a dip (#228): {reference_price_usd, steps: [{below_pct, multiple}]}.
+    /// Optional, no default for any number; read and checked like `target_nock`.
+    #[serde(default, deserialize_with = "present_value", skip_serializing_if = "Option::is_none")]
+    pub dip_rule: Option<serde_json::Value>,
+    /// Settings here that NockNock does not know. A misspelt `target_nock` would leave
+    /// nothing to stop the buying, so any of them makes the plan `invalid` and is named
+    /// (`resolve_plan_rules`), as inside `dip_rule`.
+    #[serde(flatten, skip_serializing)]
+    pub unknown_settings: std::collections::BTreeMap<String, serde::de::IgnoredAny>,
+}
+
+/// A setting whose key is present, kept even when its value is empty: `dip_rule:` with
+/// nothing under it is a half-filled setting to report, not an absent one (#228).
+fn present_value<'de, D: serde::Deserializer<'de>>(d: D) -> std::result::Result<Option<serde_json::Value>, D::Error> {
+    serde_json::Value::deserialize(d).map(Some)
 }
 
 /// Fill detection for the accumulation plan (issue #118). It only reads the wallet's
@@ -1641,6 +1665,64 @@ struct AccumulationPlanStatus {
     /// Absent (false) whenever the ledger was read.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     progress_unknown: bool,
+    /// The operator's NOCK target (2.18.0, #228); absent without `target_nock`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    target_nock: Option<String>,
+    /// Target less the NOCK acquired, never below zero; "unknown" with the ledger unread.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    target_remaining_nock: Option<String>,
+    /// Share of the target acquired, one decimal, rounded down and at most 100.0;
+    /// "unknown" with the ledger unread.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    target_progress_pct: Option<String>,
+    /// target | budget: which one ended a complete plan. Absent without a target.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    completed_by: Option<String>,
+    /// The dip rule read at this cycle's price (2.18.0, #228); absent without `dip_rule`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    dip_rule: Option<DipRuleStatus>,
+    /// The next buy while none is due (2.18.0, #228); absent without either setting.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    next_buy: Option<NextBuyStatus>,
+}
+
+/// The size of a buy that is not due yet, from the nominal amount, the dip rule and what
+/// is left of the budget and the target, before guardrails (#228). The words beside the
+/// amount are here so that every surface says the same.
+#[derive(Serialize, Deserialize, Debug, Default, Clone, PartialEq)]
+struct NextBuyStatus {
+    usdc: String,
+    /// Why it is not simply the nominal amount, or how far a dip can take it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    note: Option<String>,
+}
+
+/// The operator's dip rule and what it asks for at this cycle's spot price (#228). It says
+/// what the rule asks before any guardrail; the advised amount is `tranche_usdc`.
+#[derive(Serialize, Deserialize, Debug, Default, Clone, PartialEq)]
+struct DipRuleStatus {
+    reference_price_usd: String,
+    /// This cycle's spot, with the decimals the step prices have; null when unreadable
+    /// (no step is then reached).
+    spot_price_usd: Option<String>,
+    /// Shallowest first.
+    steps: Vec<DipStepStatus>,
+    /// `below_pct` of the step that applies at this spot; null when none is reached.
+    reached_below_pct: Option<String>,
+    /// The multiple that applies at this spot: "1" when no step is reached.
+    multiple: String,
+    /// Nominal tranche × `multiple`.
+    asks_usdc: String,
+}
+
+#[derive(Serialize, Deserialize, Debug, Default, Clone, PartialEq)]
+struct DipStepStatus {
+    below_pct: String,
+    multiple: String,
+    /// The price the step starts at: reference less `below_pct` percent.
+    price_usd: String,
+    /// Nominal tranche × this step's multiple.
+    asks_usdc: String,
 }
 
 /// Quotes for one due tranche, both venues read at the same block (v0.7.0, issue #115).
@@ -2441,7 +2523,7 @@ struct LadderRungSetting {
 }
 
 /// Snapshot spec version the worker emits (specs/core/snapshot.yaml info.version).
-const SNAPSHOT_SPEC_VERSION: &str = "2.17.0";
+const SNAPSHOT_SPEC_VERSION: &str = "2.18.0";
 
 /// The gas (wallet ETH + WETH) and ETH pillar figures, each None when it cannot be
 /// measured: unread wallet balances or an unpriced ETH. Never a zero stand-in.
@@ -3186,3 +3268,5 @@ mod tests_gauge_reward;
 mod tests_structural_channels;
 #[cfg(test)]
 mod tests_v4_withdrawal;
+#[cfg(test)]
+mod tests_plan_rules;
