@@ -1011,9 +1011,8 @@ paths:
         Only a claim is recorded (#157). A fee or reward claim only pays the wallet: a
         transaction in which the wallet pays out an ERC-20 (a 3-topic Transfer from the
         wallet), or which sends ETH, is a swap, deposit or purchase, and is refused with
-        422 NOT_A_CLAIM. That includes adding liquidity to an open Uniswap v4 range: the pool
-        takes the fees the range had earned off the payment, and no route records them (#229).
-        A position NFT leaving the wallet (an ERC-721 Transfer, burned
+        422 NOT_A_CLAIM. The one exception is a deposit into an open Uniswap v4 range, whose
+        netted fees are recorded (#229, below). A position NFT leaving the wallet (an ERC-721 Transfer, burned
         on withdrawal or staked) does not count. A NOCK buy is recorded with
         /execute/record-accumulation.
         Principal is not income (#156). A transaction that removes liquidity and
@@ -1053,10 +1052,32 @@ paths:
         received in either token, is PRINCIPAL_NOT_SEPARABLE; a node that refuses, or whose
         answer does not hold the withdrawal itself, is 503 POOL_PRICE_UNREADABLE. The
         evidence is in `principal_excluded[].evidence`, also on a PRINCIPAL_ONLY answer.
+        A deposit into an open Uniswap v4 USDC/NOCK range records the fees netted into it
+        (#229). The pool takes the fees the range had earned off what the wallet pays; no
+        token is sent to the wallet. By the operator's decision they are income, like fees
+        that were paid out. They are what the added liquidity costs less what the wallet paid,
+        in raw units: the cost at the price the pool's last Swap before the deposit left it at
+        (the same bounded read as a withdrawal's), rounded up as the pool rounds it. The pool's
+        own bookkeeping must give the same amounts: the range's liquidity times the growth of
+        the pool's fees inside its ticks, read from the StateView at the block before. Any
+        difference is refused. `deposit` in the answer states the cost, the payment, the fees
+        netted and the evidence, and each such row carries `netted_into_deposit`. In the ledger
+        the row's from_address is `netted-into-deposit:` and the position's id, because there
+        was no sender. The platform must be uniswap-v4 (422 INVALID_PLATFORM). This holds only
+        when the wallet sent the transaction and no ETH with it, it has one ModifyLiquidity,
+        through the position manager, in a known USDC/NOCK pool, and every other event in it
+        is a USDC or NOCK transfer between the wallet and the PoolManager, or an approval.
+        Otherwise it is 422 DEPOSIT_NOT_SEPARABLE with the reason: also when the wallet paid
+        more than the cost, when the two computations differ, or when the fees of a token are
+        more than the deposit cost of it, so that part was netted and part paid out. When the
+        price is outside the range the deposit costs one token; the other token's fees reach
+        the wallet as a transfer and are recorded as an ordinary row (`fees_paid_out`). A new
+        range, or a deposit that netted nothing, is 422 NO_FEES_NETTED. A node that cannot
+        give the logs or the state is 503 POOL_PRICE_UNREADABLE or POOL_STATE_UNREADABLE.
         AERO proven by its gauge is recorded even when the rest is refused (#222). The Aero
         app claims a staked position's AERO inside the transaction that withdraws or tops up
-        the position. When the transaction is refused as PRINCIPAL_NOT_SEPARABLE or
-        NOT_A_CLAIM, the wallet sent it, and a gauge NockNock knows emitted its own
+        the position. When the transaction is refused as PRINCIPAL_NOT_SEPARABLE,
+        NOT_A_CLAIM, DEPOSIT_NOT_SEPARABLE or NO_FEES_NETTED, the wallet sent it, and a gauge NockNock knows emitted its own
         EmissionsClaimed event naming the wallet, only that AERO is recorded and `left_out`
         names every other leg and why it was refused. The amount the events state must equal
         the AERO minted to the wallet (Transfers from the zero address); if they differ the
@@ -1107,6 +1128,11 @@ paths:
                         amount_human: { type: string }
                         usd_value: { type: string, nullable: true }
                         block_number: { type: integer }
+                        netted_into_deposit:
+                          type: string
+                          description: >
+                            The position's id. Present only when the fees were netted into a
+                            deposit to it and never arrived in the wallet. (#229)
                   already_present:
                     type: integer
                   priced:
@@ -1124,6 +1150,7 @@ paths:
                         amount_human: { type: string }
                         usd_value: { type: string }
                         block_number: { type: integer }
+                        netted_into_deposit: { type: string, description: As in `recorded` (#229) }
                   principal_excluded:
                     type: array
                     description: >
@@ -1161,13 +1188,47 @@ paths:
                                 tick: { type: integer }
                                 usdc_per_nock: { type: string, description: The same price, cut to 10 places }
                             statement: { type: string }
+                  deposit:
+                    type: object
+                    description: >
+                      Present only for a deposit into an open Uniswap v4 range. For each token
+                      `cost` is `paid` plus `fees_netted`. The same object is on its 409 answer
+                      and on a NO_FEES_NETTED answer, except for a new range. (#229)
+                    properties:
+                      position_id: { type: string }
+                      pool_id: { type: string }
+                      tick_lower: { type: integer }
+                      tick_upper: { type: integer }
+                      liquidity_added: { type: string }
+                      liquidity_before: { type: string }
+                      cost:
+                        type: object
+                        description: What the added liquidity cost
+                        properties: { usdc: { type: string }, nock: { type: string } }
+                      paid:
+                        type: object
+                        description: What the wallet paid
+                        properties: { usdc: { type: string }, nock: { type: string } }
+                      fees_netted:
+                        type: object
+                        description: Taken off the payment by the pool; never arrived in the wallet
+                        properties: { usdc: { type: string }, nock: { type: string } }
+                      fees_paid_out:
+                        type: object
+                        description: Fees of a token the deposit cost none of, which the pool sent to the wallet
+                        properties: { usdc: { type: string }, nock: { type: string } }
+                      swap:
+                        type: object
+                        description: The pool's last Swap before the deposit, as in `principal_excluded[].evidence.swap`
+                      growth_block: { type: integer, description: The block whose fee growth gives the same fees }
+                      statement: { type: string }
                   left_out:
                     type: object
                     description: >
                       Present only when just the gauge-proven AERO of an otherwise refused
                       transaction was recorded: what is not in the ledger, and why. (#222)
                     properties:
-                      code: { type: string, enum: [PRINCIPAL_NOT_SEPARABLE, NOT_A_CLAIM] }
+                      code: { type: string, enum: [PRINCIPAL_NOT_SEPARABLE, NOT_A_CLAIM, DEPOSIT_NOT_SEPARABLE, NO_FEES_NETTED] }
                       reason: { type: string }
                       proven_by:
                         type: array
@@ -1197,22 +1258,25 @@ paths:
             the gauge-proven AERO of the transaction is in the ledger the detail says so and
             `left_out` is included (#222). When the transaction also returned principal, which
             is never booked, the detail says so and `principal_excluded` is included, in the
-            shape of the 200 answer.
+            shape of the 200 answer. For a deposit the detail says that its fees never arrived
+            as a transfer, and `deposit` is included (#229).
         '422':
           description: >
             Invalid platform/hash, reverted transaction, or no tracked transfers; or
             a transaction that is not a claim (NOT_A_CLAIM, #157); or
             principal that cannot be split from fees (PRINCIPAL_NOT_SEPARABLE,
             PRINCIPAL_EXCEEDS_INFLOW), or a transaction that only returns principal
-            (PRINCIPAL_ONLY). Nothing is recorded. For PRINCIPAL_NOT_SEPARABLE and
-            NOT_A_CLAIM, when the transaction holds AERO that its gauge does not prove, the
+            (PRINCIPAL_ONLY); or a Uniswap v4 deposit whose netted fees cannot be proved
+            (DEPOSIT_NOT_SEPARABLE) or that netted none (NO_FEES_NETTED, #229). Nothing is
+            recorded. For PRINCIPAL_NOT_SEPARABLE, NOT_A_CLAIM and the two deposit codes, when the transaction holds AERO that its gauge does not prove, the
             detail says why.
         '503':
           description: >
             No RPC key configured; the receipt, the transaction or its block's time could
             not be read, or the receipt has no block number (RPC_UNAVAILABLE); or a position the transaction touches could not be read
-            (POSITION_UNREADABLE); or the pool's price before a Uniswap v4 withdrawal could
-            not be read (POOL_PRICE_UNREADABLE, #222). Nothing is recorded.
+            (POSITION_UNREADABLE); or the pool's price before a Uniswap v4 withdrawal or
+            deposit could not be read (POOL_PRICE_UNREADABLE, #222), or a range's fee growth
+            before a deposit (POOL_STATE_UNREADABLE, #229). Nothing is recorded.
 
   /tax/export:
     get:
@@ -1224,7 +1288,11 @@ paths:
         `income` and carry their Base tx hash; every row ties out to on-chain
         receipts. An AERO row (v0.6.0, #93) is described as "NockNock AERO reward
         claim (<platform>)" instead of "NockNock fee harvest (<platform>)"; its label
-        stays `income`. Rebalances/liquidity transfers are not yet ledgered (future
+        stays `income`. Fees a Uniswap v4 pool netted into a deposit (#229) are `income` in the
+        same columns, and their description says that they never arrived in the wallet as a
+        transfer and that the deposit cost what the wallet paid plus these fees; a JSON row
+        states the same in `note`, which no other row has. A reader who adds up wallet receipts
+        will not find them. Rebalances/liquidity transfers are not yet ledgered (future
         work — they will export with a non-taxable `transfer` label).
       parameters:
         - name: format

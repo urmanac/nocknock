@@ -60,6 +60,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Fees netted into a Uniswap v4 deposit are booked (#229; worker).** Adding liquidity to an open
+  v4 range settles the fees it had earned: the pool takes them off the payment, and nothing is sent
+  to the wallet. `record-harvest` refused the deposit, so they were in no row. The operator treats
+  them as income unless their CPA says otherwise.
+  - For a USDC/NOCK deposit the wallet sent, alone in its transaction, the fees are what the added
+    liquidity costs at the price of the pool's last swap before it, rounded up as the pool rounds
+    it, less what the wallet paid. They are booked only when the pool's own fee growth at the block
+    before gives the same amounts to the raw unit.
+  - The answer states the cost, the payment and the fees netted (`deposit`). The export keeps its
+    columns; the description of these rows says that they never arrived in the wallet as a transfer
+    and that the deposit cost what the wallet paid plus these fees. JSON rows say it in `note`.
+    Every other row keeps its bytes. No migration: the row's `from_address` holds
+    `netted-into-deposit:` and the position's id, because there was no sender.
+  - New refusals, nothing recorded: `DEPOSIT_NOT_SEPARABLE` (another event, ETH or a swap in the
+    transaction, an unknown pool, the wallet paid more than the cost, the two computations differ,
+    or a token's fees are more than the deposit cost of it), `NO_FEES_NETTED` (a new range, or
+    nothing was netted) and 503 `POOL_STATE_UNREADABLE`. These deposits answered `NOT_A_CLAIM`
+    before. One whose fees were more than its cost in both tokens was booked as a claim for the
+    difference alone; it is now refused.
+  - Two deposits of November 25 and 26 netted 0.507962 USDC and 29.4971011263748511 NOCK. They are
+    not in the ledger until they are recorded. The earlier ones still have to be found.
 - **The fees inside a Uniswap v4 withdrawal are booked (#222, second half; worker).** A v4
   withdrawal pays principal and fees in one transfer per token, and its event states no
   amounts, so `record-harvest` refused it whole. For a USDC/NOCK withdrawal the wallet sent,
@@ -81,9 +102,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     the addendum of `docs/kb/reconciliation-2026-12-23-harvest-ledger.md` lists each.
   - A repeat of a recorded withdrawal, v3 or v4, no longer answers that all transfers are in the
     ledger: the 409 says the principal is not, and carries `principal_excluded`.
-  - Still in no ledger row: fees the pool nets into a deposit to an open v4 range. Two deposits
-    in November netted 0.507962 USDC and 29.4971011263748511 NOCK, and there were earlier ones.
-    The same record lists them, and #229 tracks them.
 
 ## [0.12.0] - 2026-12-23
 

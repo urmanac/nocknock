@@ -93,9 +93,20 @@ pub(crate) fn read_v4_withdrawal(receipt: &serde_json::Value, wallet: &str) -> s
     Ok(Some(V4Withdrawal { modify, block, received }))
 }
 
+/// The liquidity change whose price is asked for: a withdrawal, or a deposit (v4_deposit.rs).
+pub(crate) struct PricedChange<'a> {
+    pub(crate) pool: &'a str,
+    /// (block, log index) of its own `ModifyLiquidity`.
+    pub(crate) place: (i64, i64),
+    /// "withdrawal" | "deposit", for the reasons.
+    pub(crate) what: &'static str,
+    /// The refusal when no swap is found.
+    pub(crate) refused: fn(String) -> PrincipalRefusal,
+}
+
 impl V4Withdrawal {
-    fn place(&self) -> (i64, i64) {
-        (self.block, self.modify.log_index)
+    fn priced(&self) -> PricedChange<'_> {
+        PricedChange { pool: &self.modify.pool, place: (self.block, self.modify.log_index), what: "withdrawal", refused }
     }
 
     /// Both tokens were paid out, so the split depends on the pool's price. When one came
@@ -105,7 +116,7 @@ impl V4Withdrawal {
     }
 }
 
-/// `eth_getLogs` for one pool's price changes, and its liquidity changes: the withdrawal's
+/// `eth_getLogs` for one pool's price changes, and its liquidity changes: the change's
 /// own event has to be in the answer, which shows that the node had read that far. Pure.
 pub(crate) fn pool_logs_request(pool: &str, from_block: i64, to_block: i64) -> serde_json::Value {
     json!({
@@ -135,16 +146,17 @@ pub(crate) fn parse_pool_logs(answer: &serde_json::Value, pool: &str, from_block
     Ok(logs.clone())
 }
 
-/// The pool's last `Swap` before the withdrawal, read in at most `PRICE_LOG_WINDOWS` windows
-/// that end at the withdrawal's block. A node that refuses or cannot show it had read that far
+/// The pool's last `Swap` before the change, read in at most `PRICE_LOG_WINDOWS` windows
+/// that end at the change's block. A node that refuses or cannot show it had read that far
 /// is 503 (`POOL_PRICE_UNREADABLE`): asking again later may work.
-async fn fetch_last_swap(http: &Client, rpc_url: &str, w: &V4Withdrawal) -> std::result::Result<serde_json::Value, (StatusCode, PrincipalRefusal)> {
-    let pool = &w.modify.pool;
-    let mut to = w.block;
+pub(crate) async fn fetch_last_swap(http: &Client, rpc_url: &str, at: &PricedChange<'_>) -> std::result::Result<serde_json::Value, (StatusCode, PrincipalRefusal)> {
+    let PricedChange { pool, place, what, refused } = *at;
+    let block = place.0;
+    let mut to = block;
     for window in 0..PRICE_LOG_WINDOWS {
         let from = (to - PRICE_LOG_WINDOW_BLOCKS + 1).max(0);
         let unreadable = |why: String| {
-            let detail = format!("the pool's price before the withdrawal in block {} could not be read (eth_getLogs, blocks {from} to {to}): {why}", w.block);
+            let detail = format!("the pool's price before the {what} in block {block} could not be read (eth_getLogs, blocks {from} to {to}): {why}");
             (StatusCode::SERVICE_UNAVAILABLE, PrincipalRefusal { code: "POOL_PRICE_UNREADABLE", detail })
         };
         let answer = match rpc_answer(http, rpc_url, &pool_logs_request(pool, from, to)).await {
@@ -153,10 +165,10 @@ async fn fetch_last_swap(http: &Client, rpc_url: &str, w: &V4Withdrawal) -> std:
             RpcAnswer::NoAnswer(why) => return Err(unreadable(why)),
         };
         let logs = parse_pool_logs(&answer, pool, from, to).map_err(unreadable)?;
-        if window == 0 && !logs.iter().any(|l| removes_liquidity(l) && log_place(l) == Some(w.place())) {
-            return Err(unreadable("the answer does not hold the withdrawal itself, so a swap just before it could be missing too".to_string()));
+        if window == 0 && !logs.iter().any(|l| is_modify(l) && log_place(l) == Some(place)) {
+            return Err(unreadable(format!("the answer does not hold the {what} itself, so a swap just before it could be missing too")));
         }
-        if let Some(swap) = last_swap_before(&logs, pool, w.place()) {
+        if let Some(swap) = last_swap_before(&logs, pool, place) {
             return Ok(swap.clone());
         }
         if from == 0 {
@@ -166,11 +178,11 @@ async fn fetch_last_swap(http: &Client, rpc_url: &str, w: &V4Withdrawal) -> std:
     }
     Err((
         StatusCode::UNPROCESSABLE_ENTITY,
-        refused(format!("no swap of pool {pool} is found in blocks {} to {}, so its price at the withdrawal is not known", to + 1, w.block)),
+        refused(format!("no swap of pool {pool} is found in blocks {} to {}, so its price at the {what} is not known", to + 1, block)),
     ))
 }
 
-/// The `Swap` the principal was computed from.
+/// The `Swap` a principal, or the cost of a deposit, was computed from.
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub(crate) struct SwapEvidence {
     pub(crate) tx_hash: String,
@@ -205,8 +217,8 @@ fn usdc_per_nock(sqrt_price: &Big) -> String {
     raw_to_decimal(&ten20.shl(192).divmod(&sqrt_price.mul(sqrt_price)).0, 10)
 }
 
-fn swap_evidence(log: &serde_json::Value, w: &V4Withdrawal) -> std::result::Result<SwapEvidence, String> {
-    let (tick, sqrt_price) = evidence_price(log, &w.modify.pool, w.place())?;
+pub(crate) fn swap_evidence(log: &serde_json::Value, pool: &str, place: (i64, i64)) -> std::result::Result<SwapEvidence, String> {
+    let (tick, sqrt_price) = evidence_price(log, pool, place)?;
     let (block_number, log_index) = log_place(log).ok_or("the price log has no place in the chain")?;
     let tx_hash = log.get("transactionHash").and_then(|h| h.as_str()).filter(|h| is_valid_tx_hash(h)).ok_or("the price log has no transaction hash")?;
     Ok(SwapEvidence {
@@ -232,7 +244,7 @@ pub(crate) fn split_v4_withdrawal(
     if others || booked(USDC_BASE_LC) != w.received.usdc.to_string() || booked(NOCK_BASE_LC) != w.received.nock.to_string() {
         return Err(refused("what the wallet received is not exactly what the pool paid it".to_string()));
     }
-    let priced = swap.filter(|_| w.needs_price()).map(|l| swap_evidence(l, w)).transpose().map_err(refused)?;
+    let priced = swap.filter(|_| w.needs_price()).map(|l| swap_evidence(l, &m.pool, w.priced().place)).transpose().map_err(refused)?;
     let held = swap.map(|l| Ok(l.clone()));
     let principal = withdrawn_principal(m, w.block, w.received, held.as_ref()).map_err(refused)?;
     let amounts: Vec<PrincipalAmount> = [(USDC_BASE_LC, principal.usdc), (NOCK_BASE_LC, principal.nock)]
@@ -276,7 +288,7 @@ pub(crate) async fn fetch_v4_split(
     rows: Vec<ParsedHarvestTransfer>,
 ) -> std::result::Result<(FeeSplit, PrincipalEvidence), (StatusCode, PrincipalRefusal)> {
     let swap = match w.needs_price() {
-        true => Some(fetch_last_swap(http, rpc_url, w).await?),
+        true => Some(fetch_last_swap(http, rpc_url, &w.priced()).await?),
         false => None,
     };
     split_v4_withdrawal(w, rows, swap.as_ref()).map_err(|r| (StatusCode::UNPROCESSABLE_ENTITY, r))

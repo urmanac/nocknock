@@ -2437,7 +2437,9 @@ components:
         its claim's block (2.4.0): NOCK at the stored price that stands for the block time
         (within 60 minutes; the worker's own read first, a backfilled candle as its open,
         #129), ETH/WETH at the ETH price pool's slot0 at that block. A row with no
-        price found has no USD value and is left out of cumulative_harvested_usd.
+        price found has no USD value and is left out of cumulative_harvested_usd. The rows
+        include fees a Uniswap v4 pool netted into a deposit (#229): they are income, but they
+        never arrived in the wallet, so the total is not what the wallet received.
       properties:
         cumulative_harvested_usd:
           type: string

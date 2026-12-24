@@ -523,7 +523,8 @@ pub(crate) const INSERT_HARVEST_SQL: &str = "INSERT INTO harvest_events \
 /// A transaction refused as PRINCIPAL_NOT_SEPARABLE or NOT_A_CLAIM still books the AERO its
 /// gauge's own event proves, alone, and names every leg left out (#222, gauge_reward.rs).
 /// A Uniswap v4 USDC/NOCK withdrawal books its fees: its principal is computed and left out
-/// (#222, v4_withdrawal.rs).
+/// (#222, v4_withdrawal.rs). A deposit into an open one books the fees the pool netted into it,
+/// marked as never paid out (#229, v4_deposit.rs).
 pub(crate) async fn record_harvest_handler(
     Extension(state): Extension<Arc<AppState>>,
     Json(req): Json<RecordHarvestRequest>,
@@ -581,6 +582,9 @@ pub(crate) struct VerifiedHarvest {
     /// How that principal was computed, for a Uniswap v4 withdrawal (#222). None when the
     /// receipt itself states it.
     pub(crate) principal_evidence: Option<PrincipalEvidence>,
+    /// Set for a deposit into an open Uniswap v4 range: `transfers` then holds the fees netted
+    /// into it, whose `from_address` says so (#229).
+    pub(crate) deposit: Option<DepositEvidence>,
     /// Set when only the gauge-proven AERO of an otherwise refused transaction is booked (#222).
     pub(crate) left_out: Option<LeftOut>,
     pub(crate) block_number: i64,
@@ -651,10 +655,21 @@ pub(crate) async fn verify_harvest(
     // check below: an Aero basic withdrawal also pays the LP token out of the wallet, and
     // "swap or deposit" would be the wrong explanation.
     // A Uniswap v4 withdrawal that is nothing else has a principal that can be computed (#222).
-    let (v4, refusal) = match read_v4_withdrawal(&receipt, wallet) {
-        Ok(Some(w)) => (Some(w), None),
-        Ok(None) => (None, scan_liquidity_decreases(&receipt).err()),
-        Err(refusal) => (None, Some(refusal)),
+    // A deposit into an open v4 range nets the range's fees into the payment (#229).
+    let (mut v4, mut deposit) = (None, None);
+    let refusal = match read_v4_withdrawal(&receipt, wallet) {
+        Ok(Some(w)) => {
+            v4 = Some(w);
+            None
+        }
+        Ok(None) => match scan_liquidity_decreases(&receipt).and_then(|_| read_v4_deposit(&receipt, wallet)) {
+            Ok(d) => {
+                deposit = d;
+                None
+            }
+            Err(refusal) => Some(refusal),
+        },
+        Err(refusal) => Some(refusal),
     };
     let mut only_aero = refusal.map(proven_or).transpose()?;
     // A claim only pays the wallet (#157): a swap, deposit or purchase is refused. The
@@ -674,7 +689,11 @@ pub(crate) async fn verify_harvest(
         return Err(unavailable("Could not read the transaction's ETH value; not recorded"));
     };
     if only_aero.is_none() {
-        if let Err(refusal) = check_is_claim(&receipt, value_wei, wallet) {
+        let checked = match &deposit {
+            Some(_) => check_no_eth(value_wei),
+            None => check_is_claim(&receipt, value_wei, wallet),
+        };
+        if let Err(refusal) = checked {
             only_aero = Some(proven_or(refusal)?);
         }
     }
@@ -682,7 +701,22 @@ pub(crate) async fn verify_harvest(
     let no_block = || unavailable("The receipt has no block number, so the claim cannot be dated; not recorded");
     let mut fees = FeeSplit { fees: Vec::new(), principal: Vec::new() };
     let mut evidence = None;
-    if only_aero.is_none() {
+    let mut deposit_evidence = None;
+    let nothing = |(status, refusal): (StatusCode, PrincipalRefusal)| harvest_refusal(status, refusal.code, format!("{}; nothing recorded", refusal.detail));
+    if let (None, Some(d)) = (&only_aero, &deposit) {
+        // Its only events are the deposit and its payment, so there is no AERO to prove.
+        if block_number <= 0 {
+            return Err(no_block());
+        }
+        let (rows, how) = fetch_v4_deposit(http, rpc_url, wallet, d).await.map_err(nothing)?;
+        if rows.is_empty() {
+            let mut body = json!({ "error": "NO_FEES_NETTED", "detail": format!("The transaction only adds liquidity to a Uniswap v4 range; nothing is recorded. {}", how.statement) });
+            body["deposit"] = json!(how);
+            return Err((StatusCode::UNPROCESSABLE_ENTITY, body));
+        }
+        fees.fees = rows;
+        deposit_evidence = Some(how);
+    } else if only_aero.is_none() {
         // One row per token: several payments of one token in the transaction are summed.
         let transfers = merge_harvest_transfers(parse_harvest_transfers(&receipt, wallet))
             .map_err(|e| unprocessable("UNREADABLE_TRANSFERS", format!("Receipt transfers could not be summed; nothing recorded: {e}")))?;
@@ -695,7 +729,6 @@ pub(crate) async fn verify_harvest(
         // Principal is not income (#156). Liquidity removed in this transaction is taken out
         // of what the wallet received before anything is booked; principal that cannot be
         // read from the receipt is refused with nothing recorded.
-        let nothing = |(status, refusal): (StatusCode, PrincipalRefusal)| harvest_refusal(status, refusal.code, format!("{}; nothing recorded", refusal.detail));
         match v4 {
             // Its transfers are all the pool's USDC and NOCK, so there is no AERO to prove.
             Some(_) if block_number <= 0 => return Err(no_block()),
@@ -741,7 +774,7 @@ pub(crate) async fn verify_harvest(
     let Some(confirmed_at) = fetch_block_time(http, rpc_url, block_number).await else {
         return Err(unavailable("Could not read the block timestamp; not recorded"));
     };
-    Ok(VerifiedHarvest { tx_hash, transfers: fees.fees, principal_excluded: fees.principal, principal_evidence: evidence, left_out, block_number, confirmed_at })
+    Ok(VerifiedHarvest { tx_hash, transfers: fees.fees, principal_excluded: fees.principal, principal_evidence: evidence, deposit: deposit_evidence, left_out, block_number, confirmed_at })
 }
 
 /// Records what `verify_harvest` allows: each row priced at the transaction's block and
@@ -752,11 +785,20 @@ pub(crate) async fn record_harvest_from(state: &AppState, alchemy_url: &str, wal
         let snapshot = state.latest_snapshot.lock().await;
         known_gauges(&state.config.positions, snapshot.as_ref().map(|s| &s.data))
     };
-    let VerifiedHarvest { tx_hash, transfers, principal_excluded, principal_evidence, left_out, block_number, confirmed_at } =
+    let VerifiedHarvest { tx_hash, transfers, principal_excluded, principal_evidence, deposit, left_out, block_number, confirmed_at } =
         match verify_harvest(&state.http_client, alchemy_url, wallet, &req.tx_hash, &gauges).await {
             Ok(v) => v,
             Err((status, body)) => return (status, Json(body)).into_response(),
         };
+    // The export's description of a netted row names the position, so the row must not be
+    // filed under another venue: it is never changed afterwards.
+    if deposit.is_some() && req.platform != "uniswap-v4" {
+        return (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(json!({ "error": "INVALID_PLATFORM", "detail": "The transaction is a Uniswap v4 deposit, so platform must be 'uniswap-v4'; nothing recorded" })),
+        )
+            .into_response();
+    }
 
     // USD valuation at the claim's block, never at recording time: NOCK from the stored
     // price nearest the block time, ETH/WETH from the ETH price pool read at that block,
@@ -820,7 +862,7 @@ pub(crate) async fn record_harvest_from(state: &AppState, alchemy_url: &str, wal
         .await;
         match res {
             Ok(r) if r.rows_affected() > 0 => {
-                recorded.push(json!({
+                recorded.push(marked(t, json!({
                     "platform": req.platform,
                     "tx_hash": tx_hash,
                     "token_symbol": t.token_symbol,
@@ -830,7 +872,7 @@ pub(crate) async fn record_harvest_from(state: &AppState, alchemy_url: &str, wal
                     "price_source": price_source,
                     "block_number": block_number,
                     "confirmed_at": confirmed_at.to_rfc3339(),
-                }));
+                })));
             }
             // Already in the ledger. If that row has no USD value (the price read at the
             // claim's block failed when it was recorded) and this attempt has one, fill
@@ -850,7 +892,7 @@ pub(crate) async fn record_harvest_from(state: &AppState, alchemy_url: &str, wal
                     None => Ok(false),
                 };
                 match filled {
-                    Ok(true) => priced.push(json!({
+                    Ok(true) => priced.push(marked(t, json!({
                         "platform": req.platform,
                         "tx_hash": tx_hash,
                         "token_symbol": t.token_symbol,
@@ -859,7 +901,7 @@ pub(crate) async fn record_harvest_from(state: &AppState, alchemy_url: &str, wal
                         "price_usd": price_usd,
                         "price_source": price_source,
                         "block_number": block_number,
-                    })),
+                    }))),
                     Ok(false) => skipped += 1,
                     Err(e) => {
                         tracing::error!("Failed to fill the USD value of a harvest event: {e}");
@@ -886,12 +928,21 @@ pub(crate) async fn record_harvest_from(state: &AppState, alchemy_url: &str, wal
     if recorded.is_empty() && priced.is_empty() {
         return (
             StatusCode::CONFLICT,
-            Json(already_recorded_answer(skipped, principal, left_out.as_ref())),
+            Json(with_deposit(already_recorded_answer(skipped, principal, left_out.as_ref()), deposit.as_ref())),
         )
             .into_response();
     }
     // `priced`: rows that were already in the ledger without a USD value and now have one.
-    Json(recorded_answer(recorded, skipped, priced, principal, left_out.as_ref())).into_response()
+    Json(with_deposit(recorded_answer(recorded, skipped, priced, principal, left_out.as_ref()), deposit.as_ref())).into_response()
+}
+
+/// An answer's row, with the position when its fees were netted into a deposit (#229). A row
+/// that was paid out keeps its shape. Pure.
+fn marked(t: &ParsedHarvestTransfer, mut row: serde_json::Value) -> serde_json::Value {
+    if let Some(position) = netted_into(&t.from_address) {
+        row["netted_into_deposit"] = json!(position);
+    }
+    row
 }
 
 /// The 200 answer. `left_out` is present only when just the proven AERO of a refused
@@ -1026,6 +1077,8 @@ async fn split_principal(
 /// `income` (per CHANGELOG: Income / Staking Reward) and carry their Base tx hash.
 /// An AERO row is described as a reward claim, not a fee harvest (#93); its label stays
 /// `income`, since the tax category is the operator's and their CPA's to change.
+/// Fees netted into a deposit (#229) are `income` too, and their description says that they
+/// never arrived in the wallet.
 /// Rebalances/liquidity transfers are not yet ledgered — when they are, they export
 /// with the (non-taxable) `transfer` label; documented gap, not silently omitted.
 pub(crate) fn format_koinly_csv(rows: &[HarvestExportRow]) -> String {
@@ -1037,7 +1090,7 @@ pub(crate) fn format_koinly_csv(rows: &[HarvestExportRow]) -> String {
             Some(usd) => (usd.clone(), "USD".to_string()),
             None => (String::new(), String::new()),
         };
-        let description = harvest_row_description(&r.token_symbol, &r.platform);
+        let description = r.note.clone().unwrap_or_else(|| harvest_row_description(&r.token_symbol, &r.platform));
         out.push_str(&format!(
             "{}, , , {}, {}, , , {}, {}, income, \"{}\", {}\n",
             r.confirmed_at,
@@ -1052,6 +1105,32 @@ pub(crate) fn format_koinly_csv(rows: &[HarvestExportRow]) -> String {
     out
 }
 
+/// The ledger as the export lists it, oldest first. `from_address` tells a row whose fees were
+/// netted into a deposit (#229); without it the row would read as paid out, so it is an error.
+async fn harvest_export_rows(db: &PgPool) -> std::result::Result<Vec<HarvestExportRow>, sqlx::Error> {
+    let rows = sqlx::query(
+        "SELECT platform, tx_hash, token_symbol, amount_human, usd_value, confirmed_at, from_address \
+         FROM harvest_events ORDER BY confirmed_at ASC, id ASC",
+    )
+    .fetch_all(db)
+    .await?;
+    rows.iter()
+        .map(|r| {
+            let confirmed_at: DateTime<Utc> = r.try_get("confirmed_at").unwrap_or_else(|_| Utc::now());
+            let from_address: String = r.try_get("from_address")?;
+            Ok(HarvestExportRow {
+                platform: r.try_get("platform").unwrap_or_default(),
+                tx_hash: r.try_get("tx_hash").unwrap_or_default(),
+                token_symbol: r.try_get("token_symbol").unwrap_or_default(),
+                amount_human: r.try_get("amount_human").unwrap_or_default(),
+                usd_value: r.try_get::<Option<String>, _>("usd_value").ok().flatten(),
+                confirmed_at: confirmed_at.to_rfc3339(),
+                note: netted_into(&from_address).map(netted_row_description),
+            })
+        })
+        .collect()
+}
+
 /// GET /v1/tax/export?format=koinly — Koinly-compatible CSV (default) or JSON export
 /// of the receipt-verified harvest ledger. Empty ledger exports a header-only CSV.
 pub(crate) async fn tax_export_handler(
@@ -1059,28 +1138,8 @@ pub(crate) async fn tax_export_handler(
     axum::extract::Query(params): axum::extract::Query<std::collections::HashMap<String, String>>,
 ) -> impl IntoResponse {
     let format = params.get("format").cloned().unwrap_or_else(|| "koinly".to_string());
-    let rows = match sqlx::query(
-        "SELECT platform, tx_hash, token_symbol, amount_human, usd_value, confirmed_at \
-         FROM harvest_events ORDER BY confirmed_at ASC, id ASC",
-    )
-    .fetch_all(&state.db)
-    .await
-    {
-        Ok(rows) => {
-            let mut out = Vec::new();
-            for r in rows {
-                let confirmed_at: DateTime<Utc> = r.try_get("confirmed_at").unwrap_or_else(|_| Utc::now());
-                out.push(HarvestExportRow {
-                    platform: r.try_get("platform").unwrap_or_default(),
-                    tx_hash: r.try_get("tx_hash").unwrap_or_default(),
-                    token_symbol: r.try_get("token_symbol").unwrap_or_default(),
-                    amount_human: r.try_get("amount_human").unwrap_or_default(),
-                    usd_value: r.try_get::<Option<String>, _>("usd_value").ok().flatten(),
-                    confirmed_at: confirmed_at.to_rfc3339(),
-                });
-            }
-            out
-        }
+    let rows = match harvest_export_rows(&state.db).await {
+        Ok(rows) => rows,
         Err(e) => {
             tracing::error!("Tax export query failed: {e}");
             return (
