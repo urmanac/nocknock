@@ -91,6 +91,13 @@ pub(crate) fn is_bet(raw: &RawOnChainData, p: &RawPosition) -> bool {
     raw.bets.contains(&p.position_id)
 }
 
+/// A snapshot position with no liquidity (#216): it was read and is zero. The NFT still
+/// exists and may hold uncollected tokens, and `in_range` compares ticks only, so it can still say true. Liquidity
+/// that does not parse was not read as zero: that position is not empty. Pure.
+pub(crate) fn is_empty_position(p: &Position) -> bool {
+    p.liquidity_amount.trim().parse::<u128>() == Ok(0)
+}
+
 /// A position configured `role: ladder` (#167).
 pub(crate) fn is_ladder(raw: &RawOnChainData, p: &RawPosition) -> bool {
     raw.ladders.contains_key(&p.position_id)

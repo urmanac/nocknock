@@ -75,7 +75,7 @@ interface RangedPosition {
  * lp_rebuild.rs: "neither in nor out of range") or, when the liquidity is not given,
  * both of its amounts read 0. Unparsable or missing amounts are not "empty".
  */
-export function isEmptyRangedPosition(p: RangedPosition): boolean {
+export function isEmptyRangedPosition(p: Pick<RangedPosition, 'full_range' | 'liquidity_amount' | 'amount0' | 'amount1'>): boolean {
   if (p.full_range) return false;
   const liquidity = (p.liquidity_amount ?? '').trim();
   if (/^\d+$/.test(liquidity)) return /^0+$/.test(liquidity);
