@@ -170,6 +170,7 @@ fn example_profile() -> OperatorProfile {
         ladder_maintenance: None,
         nock_bets: None,
         below_bottom: None,
+        structural_channels: None,
     }
 }
 
@@ -191,7 +192,7 @@ fn snapshot_of(mut raw: RawOnChainData, profile: &OperatorProfile) -> SnapshotDa
         &raw,
         0.0,
         profile,
-        StructuralChannels { channels: vec![] },
+        StructuralChannels::default(),
         &[],
         &LedgerAggregate::default(),
         &MarketRegime::default(),

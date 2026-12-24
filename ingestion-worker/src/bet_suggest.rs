@@ -401,8 +401,18 @@ fn bet_line(p: &Position, pool: Option<&BetPoolRead>, eth_usd: Option<f64>, own_
         (a.min(b), a.max(b))
     });
     let (weth, nock) = if weth0 { (p.amount0.clone(), p.amount1.clone()) } else { (p.amount1.clone(), p.amount0.clone()) };
-    let status = if p.in_range { "in_range" } else { "out_of_range" };
-    let holds = if p.in_range {
+    // Empty first (#216): `in_range` compares ticks only, so a withdrawn bet can still carry it.
+    let empty = is_empty_position(p);
+    let status = if empty {
+        "empty"
+    } else if p.in_range {
+        "in_range"
+    } else {
+        "out_of_range"
+    };
+    let holds = if empty {
+        "empty: its liquidity was withdrawn and its NFT still exists".to_string()
+    } else if p.in_range {
         "in range".to_string()
     } else if num(&nock).unwrap_or(0.0) > 0.0 && num(&weth).unwrap_or(0.0) <= 0.0 {
         "out of range, cashed out: it holds only NOCK".to_string()
@@ -411,11 +421,16 @@ fn bet_line(p: &Position, pool: Option<&BetPoolRead>, eth_usd: Option<f64>, own_
     };
     // What it earns (#211): an Aero CL bet is staked for AERO; a Uniswap v3 bet earns the
     // pool's swap fees, which are LP-claimable and read with the position.
-    let swap_fees = Protocol::parse(&p.protocol) == Some(Protocol::UniswapV3);
-    let venue = if swap_fees { format!("Uniswap v3 {:.2}%", p.fee_tier_bps as f64 / 100.0) } else { "Aero CL".to_string() };
+    // An Aero CL bet out of the gauge earns its pool's swap fees too, read by collect() (#216).
+    let v3 = Protocol::parse(&p.protocol) == Some(Protocol::UniswapV3);
+    let swap_fees = v3 || (p.staked_in_gauge.is_none() && p.fees_note.is_none());
+    let venue = if v3 { format!("Uniswap v3 {:.2}%", p.fee_tier_bps as f64 / 100.0) } else { "Aero CL".to_string() };
     let aero = if swap_fees {
         match &p.fees_note {
             Some(n) => format!("swap fees not read: {n}"),
+            // Withdrawn liquidity waits for collect() beside the fees, so an empty bet's
+            // figure can hold both.
+            None if empty => format!("${} uncollected in its NFT (WETH and NOCK, not AERO)", p.fees_usd),
             None => format!("${} of swap fees uncollected (WETH and NOCK, not AERO)", p.fees_usd),
         }
     } else {
@@ -462,7 +477,7 @@ fn bet_line(p: &Position, pool: Option<&BetPoolRead>, eth_usd: Option<f64>, own_
         (true, true) => Some("bet_pool"),
         (true, false) => Some("own_pool"),
     };
-    let on = if swap_fees { format!(" on {venue}") } else { String::new() };
+    let on = if v3 { format!(" on {venue}") } else { String::new() };
     json!({
         "position_id": p.position_id,
         "source": p.source,
@@ -839,10 +854,17 @@ pub(crate) fn bet_suggestion(data: &SnapshotData, profile: &OperatorProfile, cfg
     gates.push(json!({ "gate": "nock_floor", "status": if nock_ok { "pass" } else { "fail" }, "text": nock_text }));
     let nock_covered = wallet_nock.is_some_and(|w| w + 1e-9 >= size.nock);
 
-    // Gate 4: no bet in range. A bet out of range is cashed out and blocks nothing.
-    let in_range: Vec<&&Position> = bets.iter().filter(|p| p.in_range).collect();
+    // Gate 4: no bet in range. A bet out of range is cashed out and blocks nothing; an empty
+    // one holds nothing and blocks nothing (#216).
+    let in_range: Vec<&&Position> = bets.iter().filter(|p| p.in_range && !is_empty_position(p)).collect();
+    let empty = bets.iter().filter(|p| is_empty_position(p)).count();
     let range_text = if in_range.is_empty() {
-        if bets.is_empty() { "No bet in range: none is tracked.".to_string() } else { format!("No bet in range: {} tracked, all out of range (cashed out).", bets.len()) }
+        match (bets.len(), empty) {
+            (0, _) => "No bet in range: none is tracked.".to_string(),
+            (n, 0) => format!("No bet in range: {n} tracked, all out of range (cashed out)."),
+            (n, e) if n == e => format!("No bet in range: {n} tracked, {} empty (withdrawn).", if n == 1 { "and it is" } else { "all" }),
+            (n, e) => format!("No bet in range: {n} tracked, {} out of range (cashed out) and {e} empty (withdrawn).", n - e),
+        }
     } else {
         format!("A bet is in range ({} of {} tracked): it is shown instead of a new one.", in_range.len(), bets.len())
     };

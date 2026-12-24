@@ -324,7 +324,7 @@ fn test_the_snapshot_states_the_ladder_bottom_from_config() {
     let profile = |v: Option<f64>| OperatorProfile { ladder_bottom_usd: v, ..OperatorProfile::default() };
     let gs = |p: &OperatorProfile| {
         let raw = RawOnChainData::default();
-        compute_derived_metrics_with_plan(&raw, 0.0, p, compute_structural_channels_sync(&[]), &[], &LedgerAggregate::default(), &MarketRegime::default(), &PlanContext::none()).global_status
+        compute_derived_metrics_with_plan(&raw, 0.0, p, StructuralChannels::default(), &[], &LedgerAggregate::default(), &MarketRegime::default(), &PlanContext::none()).global_status
     };
     let set = gs(&profile(Some(0.01)));
     assert_eq!((set.ladder_bottom_usd.as_deref(), set.ladder_bottom_note.as_deref()), (Some("0.01000000"), None));
@@ -566,7 +566,7 @@ fn test_the_shape_setting_is_validated_and_never_completed() {
     // In the snapshot: the setting as validated, or the error named, never both.
     let profile = |r: Vec<LadderRungConfig>| OperatorProfile { ladder_bottom_usd: Some(0.01), ladder_rungs: Some(r), ..OperatorProfile::default() };
     let gs = |p: &OperatorProfile| {
-        compute_derived_metrics_with_plan(&RawOnChainData::default(), 0.0, p, compute_structural_channels_sync(&[]), &[], &LedgerAggregate::default(), &MarketRegime::default(), &PlanContext::none()).global_status
+        compute_derived_metrics_with_plan(&RawOnChainData::default(), 0.0, p, StructuralChannels::default(), &[], &LedgerAggregate::default(), &MarketRegime::default(), &PlanContext::none()).global_status
     };
     let ok = gs(&profile(bottle()));
     let rungs = ok.ladder_rungs.unwrap();

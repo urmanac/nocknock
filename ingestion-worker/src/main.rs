@@ -50,6 +50,8 @@ mod ledger;
 use ledger::*;
 mod harvest_principal;
 use harvest_principal::*;
+mod gauge_reward;
+use gauge_reward::*;
 mod ingest;
 use ingest::*;
 mod api;
@@ -133,6 +135,8 @@ mod reserve_path;
 mod records;
 #[allow(dead_code)] // staged (#188), as above
 mod records_range;
+mod structural_channels;
+use structural_channels::*;
 
 // ============================================================
 // Configuration
@@ -197,6 +201,27 @@ pub struct OperatorProfile {
     /// missing ones. Unset = no block in the snapshot.
     #[serde(default)]
     pub below_bottom: Option<BelowBottomConfig>,
+    /// The structural channels' break rule (#200, operator decision 2026-12-15): when a
+    /// channel on NOCK's hourly closes ends and the next one starts. Both keys have no
+    /// default: the rule is off until both are set, and then no close is compared with a
+    /// band. It is drawn and published only: no event, no push, never the directive.
+    #[serde(default)]
+    pub structural_channels: Option<StructuralChannelsConfig>,
+}
+
+/// `operator_profile.structural_channels` (#200). No key has a default: NockNock never
+/// fills one in. Validated in structural_channels.rs; an invalid value leaves the rule off
+/// and is stated in `derived_metrics.structural_channels.break_rule`, never a cycle failure.
+#[derive(Deserialize, Serialize, Debug, Clone, Default, PartialEq)]
+pub struct StructuralChannelsConfig {
+    /// How many standard deviations from the mean of the 20 closes ending at a close that
+    /// close must be beyond to be outside the band. A number above 0.
+    #[serde(default)]
+    pub band_sigma: Option<f64>,
+    /// How many hourly closes in a row, on the same side and each one hour after the one
+    /// before, must be outside the band to end the channel. A whole number of 1 or more.
+    #[serde(default)]
+    pub closes_outside: Option<i64>,
 }
 
 /// `operator_profile.below_bottom` (#198). No key has a default: NockNock never fills one
@@ -372,6 +397,7 @@ impl Default for OperatorProfile {
             ladder_maintenance: None,
             nock_bets: None,
             below_bottom: None,
+            structural_channels: None,
         }
     }
 }
@@ -2492,25 +2518,119 @@ struct AllocationDeviation {
     status: String,
 }
 
-#[derive(Serialize, Deserialize, Debug, Default, Clone)]
+/// `derived_metrics.structural_channels` (#200): the channels on NOCK's hourly closes, the
+/// closes themselves, the break rule's state and the windows. Built by
+/// structural_channels.rs. Every field but `channels` is absent from a snapshot stored
+/// before v0.12.0, whose channel was on the stored total portfolio value.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 struct StructuralChannels {
+    /// Oldest first: the ended channels, then the live one last.
     channels: Vec<RegressionChannel>,
+    /// What the lines are drawn on: `nock_usd_hourly_close`.
+    #[serde(default = "channel_series_before_200")]
+    series: String,
+    /// measured | insufficient | unavailable. Null in a snapshot stored before v0.12.0.
+    #[serde(default)]
+    status: Option<String>,
+    #[serde(default)]
+    reason: Option<String>,
+    #[serde(default)]
+    break_rule: Option<ChannelBreakRule>,
+    #[serde(default)]
+    window: Option<ChannelWindow>,
+    /// The published hourly closes, oldest first: `time` is the end of the UTC hour.
+    #[serde(default)]
+    closes: Vec<LinePoint>,
+    /// When the hourly closes were read from the stored history.
+    #[serde(default)]
+    computed_at: Option<String>,
+    #[serde(default)]
+    note: Option<String>,
+    /// Only in a stored row: what it leaves out (`structural_channels::slim_stored_channels`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    detail_note: Option<String>,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone)]
+fn channel_series_before_200() -> String {
+    CHANNEL_SERIES_BEFORE_200.to_string()
+}
+
+/// No closes and no settings: the block of a cycle that loaded nothing yet.
+impl Default for StructuralChannels {
+    fn default() -> Self {
+        let mut block = channels_from_closes(&[], None, Utc.timestamp_opt(0, 0).unwrap(), ChannelWindows::production(), None);
+        if let Some(w) = block.window.as_mut() {
+            w.from = None;
+            w.through = None;
+        }
+        block
+    }
+}
+
+/// The break rule's state (`structural_channels::break_rule_state`). `state` is on | off |
+/// invalid; with off or invalid no close is compared with a band, so a null `break_point`
+/// says nothing was measured. `band_sigma` and `closes_outside` are the operator's
+/// settings as written, null when not set.
+#[derive(Serialize, Deserialize, Debug, Clone, Default, PartialEq)]
+struct ChannelBreakRule {
+    state: String,
+    reason: String,
+    band_sigma: Option<f64>,
+    closes_outside: Option<i64>,
+}
+
+/// The windows of the channels: `loaded_hours` of hourly closes are used and the last
+/// `published_hours` are published, `from` to `through` (close times, both included).
+#[derive(Serialize, Deserialize, Debug, Clone, Default, PartialEq)]
+struct ChannelWindow {
+    loaded_hours: i64,
+    published_hours: i64,
+    from: Option<String>,
+    through: Option<String>,
+    closes_loaded: usize,
+    closes_published: usize,
+    /// With the rule on: whether nothing published depends on where the loaded window
+    /// starts: 19 closes in a row that start no run end at or before the first published
+    /// close, or no row was stored before the loaded window (a young history). Null with
+    /// the rule off.
+    settled: Option<bool>,
+}
+
+/// One channel on NOCK's hourly closes: a moving average of its last 20 closes with 1 sigma
+/// and 2 sigma bands (structural_channels.rs). The name is the schema's and is kept for its
+/// consumers: no regression is fitted.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 struct RegressionChannel {
+    /// The time of its first published point.
     start_time: String,
+    /// The time of the close it broke at; null for the live channel.
     end_time: Option<String>,
     center_line: Vec<LinePoint>,
     upper_1sd: Vec<LinePoint>,
     lower_1sd: Vec<LinePoint>,
     upper_2sd: Vec<LinePoint>,
     lower_2sd: Vec<LinePoint>,
+    /// True for the last channel of the list, the live one; false for one that broke.
     is_active: bool,
+    /// The first close of the run outside the band that ended it; null for the live
+    /// channel. With the rule off it is always null and says nothing was measured. A
+    /// snapshot stored before #200 carries the time of its last centre-line point here.
     break_point: Option<String>,
+    /// break | window: whether `start_time` is the break that started it, or the first
+    /// published point of a channel that started before the published window.
+    #[serde(default)]
+    started_by: Option<String>,
+    /// The first published point at which it holds 20 closes, from which it is tested
+    /// for a break; null while it holds fewer.
+    #[serde(default)]
+    tested_from: Option<String>,
+    /// above | below: the side of the band its breaking run closed on; null for the live
+    /// channel.
+    #[serde(default)]
+    break_side: Option<String>,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 struct LinePoint {
     time: String,
     value: String,
@@ -3043,6 +3163,8 @@ mod tests_bet_field;
 #[cfg(test)]
 mod tests_v3_bet;
 #[cfg(test)]
+mod tests_empty_bet;
+#[cfg(test)]
 mod tests_exit;
 #[cfg(test)]
 mod tests_below_bottom;
@@ -3054,5 +3176,9 @@ mod tests_reserve_path;
 mod tests_untrack_many;
 #[cfg(test)]
 mod tests_ladder_reoffer;
+#[cfg(test)]
+mod tests_gauge_reward;
+#[cfg(test)]
+mod tests_structural_channels;
 #[cfg(test)]
 mod tests_records_range;

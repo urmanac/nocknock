@@ -12,8 +12,8 @@
  *    operator's levels (a crossing since the previous snapshot, or the quiet line with the
  *    next levels), and the levels as dashed lines on the split graph.
  *
- * Measurements only: nothing is asked of the operator. With no bets the section is one quiet
- * line; without a bet card it is absent. No input. The section is the `#bet-field` anchor
+ * Measurements only: nothing is asked of the operator. With no bets, or only empty ones (#216), the
+ * section is one quiet line; without a bet card it is absent. No input. The section is the `#bet-field` anchor
  * the heavy-side event links to.
  */
 import type { CSSProperties } from 'react';
@@ -29,6 +29,7 @@ import {
   heavyLevels,
   heavyLevelsText,
   heavySideOf,
+  noBetsHeld,
   pct1,
   splitBasisText,
   splitText,
@@ -71,7 +72,7 @@ export function BetFieldSection({
   if (!b) return null;
   const small: CSSProperties = { color: MUTED, fontSize: '0.72rem', ...WRAP };
   const heavy = heavySideOf(b);
-  if (b.bets.length === 0) {
+  if (noBetsHeld(b)) {
     return (
       <div id="bet-field" data-testid="bet-field-quiet" style={{ ...small, fontSize: '0.78rem', margin: '6px 0' }}>
         {heavy?.text ?? betFieldQuietLine()}
@@ -221,7 +222,7 @@ export function BetFieldLite({ data }: { data: any }) {
   if (!b) return null;
   const small: CSSProperties = { color: MUTED, fontSize: 11, ...WRAP };
   const heavy = heavySideOf(b);
-  if (b.bets.length === 0) return <div id="bet-field" data-testid="bet-field-quiet" style={small}>{heavy?.text ?? betFieldQuietLine()}</div>;
+  if (noBetsHeld(b)) return <div id="bet-field" data-testid="bet-field-quiet" style={small}>{heavy?.text ?? betFieldQuietLine()}</div>;
   const split = betSplit(b, ethUsdOf(data));
   const f = split.field;
   return (

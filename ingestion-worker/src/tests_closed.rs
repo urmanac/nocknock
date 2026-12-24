@@ -549,6 +549,7 @@ fn test_profile() -> OperatorProfile {
         ladder_maintenance: None,
         nock_bets: None,
         below_bottom: None,
+        structural_channels: None,
     }
 }
 
@@ -578,7 +579,7 @@ fn finish_cycle(raw: RawOnChainData, prev: Option<&SnapshotData>) -> (SnapshotDa
         &raw,
         0.0,
         &test_profile(),
-        StructuralChannels { channels: vec![] },
+        StructuralChannels::default(),
         &[],
         &LedgerAggregate::default(),
         &MarketRegime::default(),

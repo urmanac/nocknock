@@ -261,9 +261,6 @@
             "2536.62"
           ]
         },
-        "structural_channels": {
-          "channels": []
-        },
         "tick_bracket_hypervisor": {
           "brackets": [
             {
@@ -607,7 +604,7 @@
         }
       ]
     },
-    "state_hash": "16dbe0e088af299439461a7ad371eebaa7abd74427e93912411a6f28f259c555"
+    "state_hash": "d996e53e38caf78d93e6ab86adecbaafa92bf1166a43ab6d18d79fc2d02b5f3c"
   },
   "from_zero": {
     "mcp_text": {
@@ -792,9 +789,6 @@
             "0.00"
           ]
         },
-        "structural_channels": {
-          "channels": []
-        },
         "tick_bracket_hypervisor": {
           "brackets": [],
           "current_price": "0.01153"
@@ -833,7 +827,7 @@
         }
       ]
     },
-    "state_hash": "d435c51e5c2df7d098ef10626cef79f86fb555f464dc8208e59e0ce74e6375eb"
+    "state_hash": "806a3184b4320dbf35428b0efbdc25f428900dada4d2d59fc19299514715ff8c"
   },
   "whole_book_plan_due": {
     "mcp_text": {
@@ -1247,68 +1241,6 @@
             "1400.00",
             "1400.50",
             "1461.67"
-          ]
-        },
-        "structural_channels": {
-          "channels": [
-            {
-              "center_line": [
-                {
-                  "value": "2411.88"
-                },
-                {
-                  "value": "2413.12"
-                },
-                {
-                  "value": "2414.38"
-                }
-              ],
-              "is_active": true,
-              "lower_1sd": [
-                {
-                  "value": "2404.67"
-                },
-                {
-                  "value": "2405.92"
-                },
-                {
-                  "value": "2407.17"
-                }
-              ],
-              "lower_2sd": [
-                {
-                  "value": "2397.46"
-                },
-                {
-                  "value": "2398.71"
-                },
-                {
-                  "value": "2399.96"
-                }
-              ],
-              "upper_1sd": [
-                {
-                  "value": "2419.08"
-                },
-                {
-                  "value": "2420.33"
-                },
-                {
-                  "value": "2421.58"
-                }
-              ],
-              "upper_2sd": [
-                {
-                  "value": "2426.29"
-                },
-                {
-                  "value": "2427.54"
-                },
-                {
-                  "value": "2428.79"
-                }
-              ]
-            }
           ]
         },
         "tick_bracket_hypervisor": {
@@ -1730,6 +1662,6 @@
         }
       ]
     },
-    "state_hash": "78c30889dee9b6c79128bd310a90170e3c42562af644e2040a375593b5870ed2"
+    "state_hash": "8e16755f9f34e9a3cdfbc57f285d711d58d9ca0c77a467fe16e0966845acbabd"
   }
 }

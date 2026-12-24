@@ -163,15 +163,20 @@ describe('#193: closed positions are one quiet event', () => {
 describe('#193: the volatility readouts say what they are (text only)', () => {
   const app = readFileSync(new URL('./App.tsx', import.meta.url), 'utf8');
 
-  it('the channel chart is a moving average of portfolio value, with no forecast', () => {
+  it('the channel chart says what it is, with no forecast (since #200: NOCK hourly closes)', () => {
+    // #193 made the caption say "total portfolio value ... Not a NOCK price band", which was
+    // true then. #200 moved the channels to NOCK's hourly closes, so the caption says that.
     expect(CHANNEL_CAPTION).toBe(
-      '20-row moving average of total portfolio value (NOCK, USDC, ETH, AERO) with 1σ and 2σ bands. Rows are 5 to 30 minutes apart. Not a NOCK price band.',
+      "NOCK's USD price on hourly closes: the last stored reading of each completed UTC hour, drawn at the end of that hour. Each channel is the mean of its last 20 closes (of its closes since it started, when it holds fewer) with bands at 1σ and 2σ of the same closes. No regression is fitted. Times are UTC.",
     );
-    expect(CHANNEL_PANEL_TITLE).toBe('Structural Channels (20-Row SMA ± 1σ/2σ Bands)');
+    expect(CHANNEL_PANEL_TITLE).toBe('Structural Channels (NOCK Hourly Closes, 20-Close Mean, 1 and 2 Sigma Bands)');
     expect(app).toContain('<CanvasPanel title={CHANNEL_PANEL_TITLE}>');
-    expect(app).toContain('{CHANNEL_CAPTION}');
-    for (const gone of ['Regression channel', 'band squeezes', 'volatility expansion', '20-Period']) {
-      expect(app, gone).not.toContain(gone);
+    const chart = readFileSync(new URL('./components/StructuralChannelsChart.tsx', import.meta.url), 'utf8');
+    expect(chart).toContain('{CHANNEL_CAPTION}');
+    for (const source of [app, chart, CHANNEL_CAPTION]) {
+      for (const gone of ['Regression channel', 'band squeezes', 'volatility expansion', '20-Period', '20-Row', 'Not a NOCK price band']) {
+        expect(source, gone).not.toContain(gone);
+      }
     }
   });
 

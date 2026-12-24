@@ -158,7 +158,7 @@ fn operator_profile(below: Option<BelowBottomConfig>) -> OperatorProfile {
 fn metrics(raw: &RawOnChainData, p: &OperatorProfile) -> DerivedMetrics {
     // The stored ledger: $30.40 harvested, so a $12.16 virtual tax reserve.
     let ledger = LedgerAggregate { total_usd: 30.40, harvest_count: 13, last_at: None, unpriced_count: 0 };
-    compute_derived_metrics_with_plan(raw, 0.0, p, StructuralChannels { channels: vec![] }, &[], &ledger, &MarketRegime::default(), &PlanContext::none())
+    compute_derived_metrics_with_plan(raw, 0.0, p, StructuralChannels::default(), &[], &ledger, &MarketRegime::default(), &PlanContext::none())
 }
 
 fn num(s: &str) -> f64 {
@@ -936,9 +936,20 @@ async fn test_below_bottom_price_sql_against_a_scratch_database() {
             .await
             .unwrap();
     }
-    let rows = fetch_price_rows(&db, since, until).await.unwrap();
-    let before_first = fetch_price_rows(&db, since, at("2099-01-01T01:10:00Z")).await.unwrap();
+    let (rows, _) = fetch_price_rows(&db, since, until).await.unwrap();
+    let (before_first, empty_window) = fetch_price_rows(&db, since, at("2099-01-01T01:10:00Z")).await.unwrap();
+    let any_before_2099: bool = sqlx::query("SELECT EXISTS (SELECT 1 FROM snapshots WHERE generated_at < $1) AS e").bind(since).fetch_one(&db).await.unwrap().get("e");
+    // Whether a row was stored before the window (the structural channels' young history,
+    // #200): a read from 02:00Z on has the 01:10Z row before it; a read from 1970 on has
+    // none; a window that holds no row still says (2099-01-01T00:00Z has rows before it
+    // only if another test's are in the table, so that one is compared with a probe).
+    let (later, stored_before_later) = fetch_price_rows(&db, at("2099-01-01T02:00:00Z"), until).await.unwrap();
+    let (from_1970, stored_before_1970) = fetch_price_rows(&db, at("1970-01-02T00:00:00Z"), until).await.unwrap();
     cleanup(db.clone()).await;
+    assert_eq!((later.len(), stored_before_later), (2, Some(true)));
+    assert!(from_1970.len() >= 3);
+    assert_eq!(stored_before_1970, Some(false));
+    assert_eq!(empty_window, Some(any_before_2099));
     assert_eq!(rows.len(), 3);
     assert_eq!(rows[0], PriceRow { at: at("2099-01-01T01:10:00Z"), nock: Some(0.009598), eth: Some(1384.55) });
     assert_eq!(format!("{:.6}", rows[1].nock.unwrap()), "0.009598");

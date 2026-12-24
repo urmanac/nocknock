@@ -31,7 +31,7 @@
         raw.wallet_balances[0].amount_usd = "1664.0".to_string();
         // The floor is the operator's own number (v0.5.1: there is no default floor).
         let profile = operator_profile_2026_11();
-        let metrics = compute_derived_metrics(&raw, 2500.0, &profile, StructuralChannels { channels: vec![] }, &[], &LedgerAggregate::default(), &MarketRegime::default());
+        let metrics = compute_derived_metrics(&raw, 2500.0, &profile, StructuralChannels::default(), &[], &LedgerAggregate::default(), &MarketRegime::default());
         assert_eq!(metrics.global_status.shot_advice_action, "DEFENSIVE LOCK (Floor Recovery)");
         let d = &metrics.global_status.shot_advice_details;
         assert!(d.contains("is below the 100000 floor by"), "{d}");
@@ -40,7 +40,7 @@
             assert!(!d.contains(banned), "{banned} in: {d}");
         }
         // With the default profile there is no floor, so no lock.
-        let none = compute_derived_metrics(&raw, 2500.0, &OperatorProfile::default(), StructuralChannels { channels: vec![] }, &[], &LedgerAggregate::default(), &MarketRegime::default());
+        let none = compute_derived_metrics(&raw, 2500.0, &OperatorProfile::default(), StructuralChannels::default(), &[], &LedgerAggregate::default(), &MarketRegime::default());
         assert!(!none.global_status.shot_advice_action.contains("DEFENSIVE LOCK"));
         assert_eq!(none.global_status.nock_floor_target, "0");
     }
@@ -60,6 +60,7 @@
             ladder_maintenance: None,
             nock_bets: None,
             below_bottom: None,
+            structural_channels: None,
         }
     }
 
@@ -76,7 +77,7 @@
         raw.live_gas_cost_usd = 0.005;
 
         let profile = OperatorProfile::default();
-        let metrics = compute_derived_metrics(&raw, 2500.0, &profile, StructuralChannels { channels: vec![] }, &[], &LedgerAggregate::default(), &MarketRegime::default());
+        let metrics = compute_derived_metrics(&raw, 2500.0, &profile, StructuralChannels::default(), &[], &LedgerAggregate::default(), &MarketRegime::default());
         assert!(metrics.global_status.shot_advice_action.contains("BATCH HARVEST SHOT"));
     }
 
@@ -84,7 +85,7 @@
     fn test_derived_metrics_hold_and_accrete() {
         let raw = four_position_fixture();
         let profile = OperatorProfile::default();
-        let metrics = compute_derived_metrics(&raw, 2500.0, &profile, StructuralChannels { channels: vec![] }, &[], &LedgerAggregate::default(), &MarketRegime::default());
+        let metrics = compute_derived_metrics(&raw, 2500.0, &profile, StructuralChannels::default(), &[], &LedgerAggregate::default(), &MarketRegime::default());
         assert!(metrics.global_status.shot_advice_action.contains("HOLD & ACCRETE"));
         // Advice text is Uniswap-only now: no Aerodrome wording survives.
         assert!(!metrics.global_status.shot_advice_details.contains("Aerodrome"));
@@ -110,7 +111,7 @@
         let aero = aero_position(false);
         raw.pool_liquidity.insert(aero.position_id.clone(), "342542824101829799".to_string());
         raw.positions.push(aero);
-        let m = compute_derived_metrics(&raw, 0.0, &OperatorProfile::default(), StructuralChannels { channels: vec![] }, &[], &LedgerAggregate::default(), &MarketRegime::default());
+        let m = compute_derived_metrics(&raw, 0.0, &OperatorProfile::default(), StructuralChannels::default(), &[], &LedgerAggregate::default(), &MarketRegime::default());
         assert_eq!(m.global_status.shot_advice_action, "HOLD & ACCRETE (Dual Growth Engine Active)");
         let d = &m.global_status.shot_advice_details;
         assert!(d.starts_with("Total NOCK held is "), "{d}");
@@ -125,12 +126,12 @@
         // A stale pool is called stale, and the label stops claiming growth once no
         // ranged position is confirmed in range on a live pool.
         raw.pool_liquidity.insert("uniswap-v4:base:3163431".to_string(), "0".to_string());
-        let m = compute_derived_metrics(&raw, 0.0, &OperatorProfile::default(), StructuralChannels { channels: vec![] }, &[], &LedgerAggregate::default(), &MarketRegime::default());
+        let m = compute_derived_metrics(&raw, 0.0, &OperatorProfile::default(), StructuralChannels::default(), &[], &LedgerAggregate::default(), &MarketRegime::default());
         assert!(m.global_status.shot_advice_details.contains("4 ranged (3 in range, 1 on a stale pool), 1 full range"));
         for p in raw.positions.iter().filter(|p| !is_full_range(p.tick_lower, p.tick_upper)).map(|p| p.position_id.clone()).collect::<Vec<_>>() {
             raw.pool_liquidity.insert(p, "0".to_string());
         }
-        let m = compute_derived_metrics(&raw, 0.0, &OperatorProfile::default(), StructuralChannels { channels: vec![] }, &[], &LedgerAggregate::default(), &MarketRegime::default());
+        let m = compute_derived_metrics(&raw, 0.0, &OperatorProfile::default(), StructuralChannels::default(), &[], &LedgerAggregate::default(), &MarketRegime::default());
         assert_eq!(m.global_status.shot_advice_action, "HOLD & ACCRETE (No Ranged NOCK LP Confirmed In Range)");
     }
 
@@ -157,7 +158,7 @@
         // the deviation buckets must all reflect N positions, not the old tranches.
         let raw = four_position_fixture();
         let profile = OperatorProfile::default();
-        let metrics = compute_derived_metrics(&raw, 2500.0, &profile, StructuralChannels { channels: vec![] }, &[], &LedgerAggregate::default(), &MarketRegime::default());
+        let metrics = compute_derived_metrics(&raw, 2500.0, &profile, StructuralChannels::default(), &[], &LedgerAggregate::default(), &MarketRegime::default());
 
         // NOCK spot from the price-source pool matches the screenshot-era value.
         assert!((raw.spot_price_nock_usd - 0.0208).abs() < 0.0002);
@@ -227,7 +228,7 @@ operator_profile:
             },
         ];
         // 120,000 is above default 100k floor, BUT below custom 150k floor!
-        let metrics = compute_derived_metrics(&raw, 3000.0, &profile, StructuralChannels { channels: vec![] }, &[], &LedgerAggregate::default(), &MarketRegime::default());
+        let metrics = compute_derived_metrics(&raw, 3000.0, &profile, StructuralChannels::default(), &[], &LedgerAggregate::default(), &MarketRegime::default());
         assert_eq!(metrics.global_status.nock_floor_target, "150000");
         assert_eq!(metrics.global_status.nock_floor_delta, "-30000");
         assert!(metrics.global_status.shot_advice_action.contains("DEFENSIVE LOCK"));
@@ -278,7 +279,7 @@ database_url: "postgresql://localhost/test"
         };
         let metrics = compute_derived_metrics(
             &raw, 0.0, &profile,
-            StructuralChannels { channels: vec![] },
+            StructuralChannels::default(),
             &[], &ledger, &MarketRegime::default(),
         );
         assert_eq!(metrics.sovereign_ledger.cumulative_harvested_usd, "100.00");
@@ -291,7 +292,7 @@ database_url: "postgresql://localhost/test"
         profile.tax_reserve_ratio = 0.25;
         let metrics = compute_derived_metrics(
             &raw, 0.0, &profile,
-            StructuralChannels { channels: vec![] },
+            StructuralChannels::default(),
             &[], &ledger, &MarketRegime::default(),
         );
         assert_eq!(metrics.sovereign_ledger.tax_reserve_usd, "25.00");
@@ -373,7 +374,7 @@ database_url: "postgresql://localhost/test"
         let profile = OperatorProfile { ladder_bottom_usd: Some(0.020), ..operator_profile_no_floor() };
         let ledger = LedgerAggregate { total_usd: 500.0, harvest_count: 3, last_at: None, unpriced_count: 0 };
         let metrics = compute_derived_metrics(
-            &raw, 0.0, &profile, StructuralChannels { channels: vec![] }, &[], &ledger, &MarketRegime::default(),
+            &raw, 0.0, &profile, StructuralChannels::default(), &[], &ledger, &MarketRegime::default(),
         );
         assert_eq!(metrics.global_status.shot_advice_action, "TAX RESERVE SHORT (No Buy Advised)");
         let d = &metrics.global_status.shot_advice_details;
@@ -386,7 +387,7 @@ database_url: "postgresql://localhost/test"
         // A $16 reserve still exceeds the $10 wallet: LP USDC no longer covers it.
         let small = LedgerAggregate { total_usd: 40.0, harvest_count: 1, last_at: None, unpriced_count: 0 };
         let metrics = compute_derived_metrics(
-            &raw, 0.0, &profile, StructuralChannels { channels: vec![] }, &[], &small, &MarketRegime::default(),
+            &raw, 0.0, &profile, StructuralChannels::default(), &[], &small, &MarketRegime::default(),
         );
         assert_eq!(metrics.global_status.shot_advice_action, "TAX RESERVE SHORT (No Buy Advised)");
         assert!(metrics.global_status.shot_advice_details.contains("exceeds liquid wallet USDC ($10.00)"));
@@ -395,7 +396,7 @@ database_url: "postgresql://localhost/test"
         // engine holds and says so.
         raw.wallet_balances[1].amount = "50.0".to_string();
         let metrics = compute_derived_metrics(
-            &raw, 0.0, &profile, StructuralChannels { channels: vec![] }, &[], &small, &MarketRegime::default(),
+            &raw, 0.0, &profile, StructuralChannels::default(), &[], &small, &MarketRegime::default(),
         );
         assert!(metrics.global_status.shot_advice_action.starts_with("HOLD & ACCRETE"));
         let total: f64 = metrics.global_status.total_portfolio_usd.parse().unwrap();
@@ -411,7 +412,7 @@ database_url: "postgresql://localhost/test"
         // sizes nothing (no lump-sum "Deploy $" without a plan).
         raw.wallet_balances[1].amount = "5000.0".to_string();
         let metrics = compute_derived_metrics(
-            &raw, 0.0, &profile, StructuralChannels { channels: vec![] }, &[], &small, &MarketRegime::default(),
+            &raw, 0.0, &profile, StructuralChannels::default(), &[], &small, &MarketRegime::default(),
         );
         assert_eq!(metrics.global_status.shot_advice_action, "DIP ZONE (No Buy Plan Configured)");
         let total: f64 = metrics.global_status.total_portfolio_usd.parse().unwrap();
@@ -688,7 +689,7 @@ database_url: "postgresql://localhost/test"
 
     fn metrics_with_plan(raw: &RawOnChainData, ctx: &PlanContext, regime: &MarketRegime) -> DerivedMetrics {
         compute_derived_metrics_with_plan(
-            raw, 0.0, &operator_profile_2026_11(), StructuralChannels { channels: vec![] }, &[],
+            raw, 0.0, &operator_profile_2026_11(), StructuralChannels::default(), &[],
             &LedgerAggregate::default(), regime, ctx,
         )
     }
@@ -701,7 +702,7 @@ database_url: "postgresql://localhost/test"
         // No plan: the dip zone is stated as a fact and nothing is sized (v0.5.1). The dip
         // zone is below the operator's own ladder bottom (#198), here $0.020.
         let legacy = compute_derived_metrics_with_plan(
-            &raw, 0.0, &OperatorProfile { ladder_bottom_usd: Some(0.020), ..operator_profile_2026_11() }, StructuralChannels { channels: vec![] }, &[],
+            &raw, 0.0, &OperatorProfile { ladder_bottom_usd: Some(0.020), ..operator_profile_2026_11() }, StructuralChannels::default(), &[],
             &LedgerAggregate::default(), &MarketRegime::default(), &PlanContext::none(),
         );
         assert_eq!(legacy.global_status.shot_advice_action, "DIP ZONE (No Buy Plan Configured)");
@@ -1007,7 +1008,7 @@ database_url: "postgresql://localhost/test"
         aero.fee1 = 0.0;
         raw.fees_not_lp_claimable = vec![aero.position_id.clone()];
         raw.positions.push(aero.clone());
-        let m = compute_derived_metrics(&raw, 0.0, &OperatorProfile::default(), StructuralChannels { channels: vec![] }, &[], &LedgerAggregate::default(), &MarketRegime::default());
+        let m = compute_derived_metrics(&raw, 0.0, &OperatorProfile::default(), StructuralChannels::default(), &[], &LedgerAggregate::default(), &MarketRegime::default());
         let contracts = &m.velocity_gas_sandbox.contracts;
         let row = contracts.iter().find(|c| c.contract_name.starts_with("Aero")).expect("aero row");
         assert_eq!(row.recommended_action, "not_claimable");
@@ -1241,7 +1242,7 @@ database_url: "postgresql://localhost/test"
         let mut profile = operator_profile_2026_11();
         profile.lp_floor_tolerance_bps = 500; // 5% of the floor = 5,000 NOCK
         let loose = compute_derived_metrics_with_plan(
-            &raw, 0.0, &profile, StructuralChannels { channels: vec![] }, &[],
+            &raw, 0.0, &profile, StructuralChannels::default(), &[],
             &LedgerAggregate::default(), &MarketRegime::default(), &PlanContext::none(),
         );
         assert_eq!(loose.lp_rebuild.floor_tolerance_nock.as_deref(), Some("5000"));
@@ -1694,22 +1695,31 @@ database_url: "postgresql://localhost/test"
 
     #[test]
     fn test_structural_channels_final_window_includes_newest_sample() {
-        // 21 samples: the final 20-sample window must include the newest price.
-        let base_ts = Utc::now() - chrono::Duration::minutes(60);
-        let mut history: Vec<(DateTime<Utc>, f64)> = (0..20)
-            .map(|i| (base_ts + chrono::Duration::minutes(i as i64), 100.0))
+        // The first 21 hourly closes of the stored prices of 2026-12-02 (the recording of
+        // tests_structural_channels.rs): the final 20-close window must include the newest.
+        let doc: serde_json::Value =
+            serde_json::from_str(include_str!("../testdata/structural_channels/price_rows_2026-12-02_2026-12-23.json")).unwrap();
+        let rows: Vec<PriceRow> = doc["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| PriceRow { at: t(r["at"].as_str().unwrap()), nock: r["nock"].as_str().and_then(|v| v.parse().ok()), eth: None })
             .collect();
-        let newest_ts = base_ts + chrono::Duration::minutes(20);
-        history.push((newest_ts, 200.0)); // outlier newest sample
-
-        let channels = compute_structural_channels_sync(&history);
+        let through = t("2026-12-02T21:00:00Z");
+        let closes = hourly_closes(&rows, through);
+        assert_eq!(closes.len(), 21);
+        let channels = channels_from_closes(&closes, None, through, ChannelWindows::production(), Some(false));
         let ch = &channels.channels[0];
+        assert_eq!(ch.center_line.len(), 2);
         let last_center: f64 = ch.center_line.last().unwrap().value.parse().unwrap();
 
-        // Window of the last 20 samples = nineteen 100s + one 200 → mean 105.00
-        assert!((last_center - 105.0).abs() < 0.01);
-        // Point is labeled with the timestamp of the newest sample in the window
-        assert_eq!(ch.center_line.last().unwrap().time, newest_ts.to_rfc3339());
+        // The window of the last 20 closes leaves out the first close and takes the newest.
+        let mean = closes[1..].iter().map(|c| c.nock.unwrap()).sum::<f64>() / 20.0;
+        let without_newest = closes[..20].iter().map(|c| c.nock.unwrap()).sum::<f64>() / 20.0;
+        assert!((last_center - mean).abs() < 1e-8);
+        assert!((mean - without_newest).abs() > 1e-6, "the newest close moves the mean");
+        // The point is labeled with the end of the newest close's hour.
+        assert_eq!(ch.center_line.last().unwrap().time, through.to_rfc3339());
     }
 
     #[test]
@@ -1872,7 +1882,11 @@ database_url: "postgresql://localhost/test"
                         lower_2sd: vec![],
                         is_active: true,
                         break_point: None,
+                        started_by: None,
+                        tested_from: None,
+                        break_side: None,
                     }],
+                    ..Default::default()
                 },
                 total_value_vs_baseline: TotalValueVsBaseline {
                     time_points: vec!["2026-10-11T00:00:00Z".to_string()],
@@ -2105,13 +2119,13 @@ database_url: "postgresql://localhost/test"
         // #102: the panel's labels come from the data, so the ledger carries the ratio.
         let raw = four_position_fixture();
         let agg = LedgerAggregate { total_usd: 10.0, harvest_count: 2, last_at: None, unpriced_count: 1 };
-        let m = compute_derived_metrics(&raw, 0.0, &OperatorProfile::default(), StructuralChannels { channels: vec![] }, &[], &agg, &MarketRegime::default());
+        let m = compute_derived_metrics(&raw, 0.0, &OperatorProfile::default(), StructuralChannels::default(), &[], &agg, &MarketRegime::default());
         let l = &m.sovereign_ledger;
         assert_eq!((l.tax_reserve_ratio.as_str(), l.tax_reserve_usd.as_str(), l.growth_dry_powder_usd.as_str()), ("0.00", "0.00", "10.00"));
         assert_eq!(l.unpriced_count, 1);
         let mut profile = OperatorProfile::default();
         profile.tax_reserve_ratio = 0.25;
-        let m = compute_derived_metrics(&raw, 0.0, &profile, StructuralChannels { channels: vec![] }, &[], &agg, &MarketRegime::default());
+        let m = compute_derived_metrics(&raw, 0.0, &profile, StructuralChannels::default(), &[], &agg, &MarketRegime::default());
         let l = &m.sovereign_ledger;
         assert_eq!((l.tax_reserve_ratio.as_str(), l.tax_reserve_usd.as_str(), l.growth_dry_powder_usd.as_str()), ("0.25", "2.50", "7.50"));
     }
@@ -2390,7 +2404,7 @@ eth_price_pool: "0xd0b53d9277642d899df5c87a3966a349a798f224"
             &raw,
             0.0,
             &OperatorProfile::default(),
-            StructuralChannels { channels: vec![] },
+            StructuralChannels::default(),
             &[],
             &LedgerAggregate::default(),
             &MarketRegime::default(),
@@ -2402,7 +2416,7 @@ eth_price_pool: "0xd0b53d9277642d899df5c87a3966a349a798f224"
             &four_position_fixture(),
             0.0,
             &OperatorProfile::default(),
-            StructuralChannels { channels: vec![] },
+            StructuralChannels::default(),
             &[],
             &LedgerAggregate::default(),
             &MarketRegime::default(),
@@ -2738,7 +2752,7 @@ eth_price_pool: "0xd0b53d9277642d899df5c87a3966a349a798f224"
             &raw_above_floor_fixture(),
             0.0,
             &OperatorProfile::default(),
-            StructuralChannels { channels: vec![] },
+            StructuralChannels::default(),
             &[],
             &LedgerAggregate::default(),
             &regime,
@@ -2769,7 +2783,7 @@ eth_price_pool: "0xd0b53d9277642d899df5c87a3966a349a798f224"
             &raw_above_floor_fixture(),
             0.0,
             &OperatorProfile::default(),
-            StructuralChannels { channels: vec![] },
+            StructuralChannels::default(),
             &[],
             &LedgerAggregate::default(),
             &regime,
@@ -2832,7 +2846,7 @@ eth_price_pool: "0xd0b53d9277642d899df5c87a3966a349a798f224"
 
     fn zero_metrics(raw: &RawOnChainData, profile: &OperatorProfile, ctx: &PlanContext) -> DerivedMetrics {
         compute_derived_metrics_with_plan(
-            raw, 0.0, profile, StructuralChannels { channels: vec![] }, &[],
+            raw, 0.0, profile, StructuralChannels::default(), &[],
             &LedgerAggregate::default(), &MarketRegime::default(), ctx,
         )
     }
@@ -2996,7 +3010,7 @@ eth_price_pool: "0xd0b53d9277642d899df5c87a3966a349a798f224"
         // The dip zone is below the operator's own ladder bottom (#198); $0.020 here.
         let with_bottom = OperatorProfile { ladder_bottom_usd: Some(0.020), ..operator_profile_2026_11() };
         let m = compute_derived_metrics_with_plan(
-            &raw, 0.0, &with_bottom, StructuralChannels { channels: vec![] }, &[],
+            &raw, 0.0, &with_bottom, StructuralChannels::default(), &[],
             &LedgerAggregate::default(), &MarketRegime::default(), &PlanContext::none(),
         );
         assert_eq!(m.global_status.shot_advice_action, "DIP ZONE (No Buy Plan Configured)");
@@ -3018,7 +3032,7 @@ eth_price_pool: "0xd0b53d9277642d899df5c87a3966a349a798f224"
         raw.positions[1].fee0 = 6.0; // fees over the fixed $5.00 threshold
         let profile = OperatorProfile::default();
         let run = |raw: &RawOnChainData, ctx: &PlanContext| {
-            compute_derived_metrics_with_plan(raw, 0.0, &profile, StructuralChannels { channels: vec![] }, &[], &LedgerAggregate::default(), &MarketRegime::default(), ctx)
+            compute_derived_metrics_with_plan(raw, 0.0, &profile, StructuralChannels::default(), &[], &LedgerAggregate::default(), &MarketRegime::default(), ctx)
         };
         let due = PlanContext { cfg: Some(plan_cfg()), fills: PlanFills::default(), ledger_unavailable: false, now: t("2026-11-15T12:00:00Z") };
         let m = run(&raw, &due);
@@ -3057,7 +3071,7 @@ eth_price_pool: "0xd0b53d9277642d899df5c87a3966a349a798f224"
         let raw = raw_above_floor_fixture();
         let hot = MarketRegime { rsi_5m: None, rsi_1d: Some(82.0), overextended: true };
         let ctx = PlanContext { cfg: Some(plan_cfg()), fills: PlanFills::default(), ledger_unavailable: false, now: t("2026-11-15T12:00:00Z") };
-        let m = compute_derived_metrics_with_plan(&raw, 0.0, &OperatorProfile::default(), StructuralChannels { channels: vec![] }, &[], &LedgerAggregate::default(), &hot, &ctx);
+        let m = compute_derived_metrics_with_plan(&raw, 0.0, &OperatorProfile::default(), StructuralChannels::default(), &[], &LedgerAggregate::default(), &hot, &ctx);
         // The label is a measurement, not an instruction to sell (N13, G11).
         assert_eq!(m.global_status.shot_advice_action, "OVEREXTENDED (Daily RSI ≥ 70, No Buy Advised)");
         assert!(!m.global_status.shot_advice_action.contains("SWEEP"));
@@ -3068,7 +3082,7 @@ eth_price_pool: "0xd0b53d9277642d899df5c87a3966a349a798f224"
         }
         assert_eq!(m.accumulation_plan.unwrap().status, "paused");
         // Without a plan there is no pause to mention.
-        let m = compute_derived_metrics(&raw, 0.0, &OperatorProfile::default(), StructuralChannels { channels: vec![] }, &[], &LedgerAggregate::default(), &hot);
+        let m = compute_derived_metrics(&raw, 0.0, &OperatorProfile::default(), StructuralChannels::default(), &[], &LedgerAggregate::default(), &hot);
         assert!(!m.global_status.shot_advice_details.contains("accumulation plan"));
     }
 
@@ -3077,17 +3091,17 @@ eth_price_pool: "0xd0b53d9277642d899df5c87a3966a349a798f224"
         let mut raw = four_position_fixture();
         raw.positions[1].fee0 = 6.0;
         // No ratio configured: nothing is booked to a reserve, and no percentage is named.
-        let m = compute_derived_metrics(&raw, 0.0, &OperatorProfile::default(), StructuralChannels { channels: vec![] }, &[], &LedgerAggregate::default(), &MarketRegime::default());
+        let m = compute_derived_metrics(&raw, 0.0, &OperatorProfile::default(), StructuralChannels::default(), &[], &LedgerAggregate::default(), &MarketRegime::default());
         let d = &m.global_status.shot_advice_details;
         assert!(d.contains("no tax_reserve_ratio is configured, so none of it is booked to a virtual tax reserve"), "{d}");
         assert!(!d.contains('%'), "{d}");
         let mut profile = operator_profile_no_floor();
-        let m = compute_derived_metrics(&raw, 0.0, &profile, StructuralChannels { channels: vec![] }, &[], &LedgerAggregate::default(), &MarketRegime::default());
+        let m = compute_derived_metrics(&raw, 0.0, &profile, StructuralChannels::default(), &[], &LedgerAggregate::default(), &MarketRegime::default());
         let d = &m.global_status.shot_advice_details;
         assert!(d.contains("books 40% of the USDC, NOCK and WETH/ETH received to the virtual tax reserve and 60% to growth"), "{d}");
         assert!(d.contains("valued at the claim's block") && !d.contains("not booked"), "{d}");
         profile.tax_reserve_ratio = 0.25;
-        let m = compute_derived_metrics(&raw, 0.0, &profile, StructuralChannels { channels: vec![] }, &[], &LedgerAggregate::default(), &MarketRegime::default());
+        let m = compute_derived_metrics(&raw, 0.0, &profile, StructuralChannels::default(), &[], &LedgerAggregate::default(), &MarketRegime::default());
         let d = &m.global_status.shot_advice_details;
         assert!(d.contains("books 25% of the USDC, NOCK and WETH/ETH received to the virtual tax reserve and 75% to growth"), "{d}");
         assert!(!d.contains("60/40") && !d.contains("40%") && !d.contains("Tax Escrow"), "{d}");
@@ -3204,7 +3218,7 @@ eth_price_pool: "0xd0b53d9277642d899df5c87a3966a349a798f224"
     fn test_regime_unknown_without_daily_rsi() {
         // R16: no daily RSI is no regime reading, never "normal".
         let raw = raw_above_floor_fixture();
-        let run = |r: &MarketRegime| compute_derived_metrics(&raw, 0.0, &OperatorProfile::default(), StructuralChannels { channels: vec![] }, &[], &LedgerAggregate::default(), r);
+        let run = |r: &MarketRegime| compute_derived_metrics(&raw, 0.0, &OperatorProfile::default(), StructuralChannels::default(), &[], &LedgerAggregate::default(), r);
         assert_eq!(run(&MarketRegime::default()).global_status.regime, "unknown");
         assert_eq!(run(&MarketRegime { rsi_5m: None, rsi_1d: Some(34.2), overextended: false }).global_status.regime, "normal");
         assert_eq!(run(&MarketRegime { rsi_5m: None, rsi_1d: Some(82.0), overextended: true }).global_status.regime, "overextended");
@@ -3230,7 +3244,7 @@ eth_price_pool: "0xd0b53d9277642d899df5c87a3966a349a798f224"
         // labelled over- or under-funded against numbers they never set.
         let mut raw = liquid_wallet_fixture();
         raw.spot_price_nock_usd = 0.025; // above the dip line: HOLD
-        let m = compute_derived_metrics(&raw, 0.0, &OperatorProfile::default(), StructuralChannels { channels: vec![] }, &[], &LedgerAggregate::default(), &MarketRegime::default());
+        let m = compute_derived_metrics(&raw, 0.0, &OperatorProfile::default(), StructuralChannels::default(), &[], &LedgerAggregate::default(), &MarketRegime::default());
         let d = &m.global_status.shot_advice_details;
         assert!(m.global_status.shot_advice_action.starts_with("HOLD & ACCRETE"), "{}", m.global_status.shot_advice_action);
         assert!(d.contains("Liquid dry powder: $1053.00 (wallet USDC; no cash target or tax reserve ratio is configured)."), "{d}");
@@ -3244,7 +3258,7 @@ eth_price_pool: "0xd0b53d9277642d899df5c87a3966a349a798f224"
         // Set only a cash weight: only the cash target is named.
         let mut cash_only = OperatorProfile::default();
         cash_only.target_weights_bps.cash = 500;
-        let m = compute_derived_metrics(&raw, 0.0, &cash_only, StructuralChannels { channels: vec![] }, &[], &LedgerAggregate::default(), &MarketRegime::default());
+        let m = compute_derived_metrics(&raw, 0.0, &cash_only, StructuralChannels::default(), &[], &LedgerAggregate::default(), &MarketRegime::default());
         let d = &m.global_status.shot_advice_details;
         assert!(d.contains("cash target).") && !d.contains("virtual tax reserve"), "{d}");
         assert_eq!(m.portfolio_deviation_matrix.allocations[2].target_weight_bps, 500);
@@ -3288,7 +3302,7 @@ eth_price_pool: "0xd0b53d9277642d899df5c87a3966a349a798f224"
         raw.spot_price_nock_usd = 0.015;
         raw.wallet_balances[1].amount = "5000.0".to_string();
         raw.positions[1].fee0 = 6.0;
-        let run = |raw: &RawOnChainData, r: &MarketRegime| compute_derived_metrics(raw, 0.0, &operator_profile_no_floor(), StructuralChannels { channels: vec![] }, &[], &LedgerAggregate::default(), r);
+        let run = |raw: &RawOnChainData, r: &MarketRegime| compute_derived_metrics(raw, 0.0, &operator_profile_no_floor(), StructuralChannels::default(), &[], &LedgerAggregate::default(), r);
         assert_eq!(run(&raw, &MarketRegime::default()).global_status.shot_advice_action, "BATCH HARVEST SHOT (Execute Claim)");
         // BUILD FROM ZERO with fees still due on an emptied range: the harvest leads.
         let mut zero = from_zero_raw(500.0, 0.0);
@@ -3331,7 +3345,7 @@ eth_price_pool: "0xd0b53d9277642d899df5c87a3966a349a798f224"
         let none = PlanContext::none();
         // The dip zone is below the operator's own ladder bottom (#198); $0.020 here.
         let profile = OperatorProfile { ladder_bottom_usd: Some(0.020), ..operator_profile_no_floor() };
-        let run = |raw: &RawOnChainData| compute_derived_metrics_with_plan(raw, 0.0, &profile, StructuralChannels { channels: vec![] }, &[], &LedgerAggregate::default(), &MarketRegime::default(), &none);
+        let run = |raw: &RawOnChainData| compute_derived_metrics_with_plan(raw, 0.0, &profile, StructuralChannels::default(), &[], &LedgerAggregate::default(), &MarketRegime::default(), &none);
         raw.spot_price_nock_usd = 0.025;
         let above = run(&raw);
         raw.spot_price_nock_usd = 0.01229;
@@ -3353,7 +3367,7 @@ eth_price_pool: "0xd0b53d9277642d899df5c87a3966a349a798f224"
         for p in &raw.positions {
             raw.pool_liquidity.insert(p.position_id.clone(), "80173935548453779".to_string());
         }
-        let run = |raw: &RawOnChainData| compute_derived_metrics(raw, 0.0, &OperatorProfile::default(), StructuralChannels { channels: vec![] }, &[], &LedgerAggregate::default(), &MarketRegime::default());
+        let run = |raw: &RawOnChainData| compute_derived_metrics(raw, 0.0, &OperatorProfile::default(), StructuralChannels::default(), &[], &LedgerAggregate::default(), &MarketRegime::default());
         let a = run(&raw).global_status.shot_advice_action;
         // One cycle's pool reads fail: the keys are absent, which disproves nothing.
         raw.pool_liquidity.clear();
@@ -3388,7 +3402,7 @@ eth_price_pool: "0xd0b53d9277642d899df5c87a3966a349a798f224"
         // The engine no longer clamps a negative net to 0.
         let mut raw = four_position_fixture();
         raw.live_gas_cost_usd = 10.0;
-        let m = compute_derived_metrics(&raw, 0.0, &OperatorProfile::default(), StructuralChannels { channels: vec![] }, &[], &LedgerAggregate::default(), &MarketRegime::default());
+        let m = compute_derived_metrics(&raw, 0.0, &OperatorProfile::default(), StructuralChannels::default(), &[], &LedgerAggregate::default(), &MarketRegime::default());
         assert!(m.global_status.gas_to_fee_delta_usd.starts_with('-'), "{}", m.global_status.gas_to_fee_delta_usd);
     }
 
@@ -3423,7 +3437,7 @@ eth_price_pool: "0xd0b53d9277642d899df5c87a3966a349a798f224"
 
     fn gas_metrics(raw: &RawOnChainData) -> DerivedMetrics {
         compute_derived_metrics_with_plan(
-            raw, 0.0, &operator_profile_2026_11(), StructuralChannels { channels: vec![] }, &[],
+            raw, 0.0, &operator_profile_2026_11(), StructuralChannels::default(), &[],
             &LedgerAggregate::default(), &MarketRegime::default(), &PlanContext::none(),
         )
     }
@@ -3662,7 +3676,6 @@ eth_price_pool: "0xd0b53d9277642d899df5c87a3966a349a798f224"
         mut raw: RawOnChainData,
         prev_hwm: f64,
         profile: &OperatorProfile,
-        history: &[(DateTime<Utc>, f64)],
         counterfactual: &[(DateTime<Utc>, f64, f64)],
         ledger: &LedgerAggregate,
         regime: &MarketRegime,
@@ -3674,7 +3687,9 @@ eth_price_pool: "0xd0b53d9277642d899df5c87a3966a349a798f224"
         raw.pool_mechanics = build_pool_mechanics(&raw.positions, spot, eth);
         raw.contract_fees = build_contract_fees(&positions, raw.live_gas_cost_usd, &raw.fees_not_lp_claimable);
         let derived_metrics = compute_derived_metrics_with_plan(
-            &raw, prev_hwm, profile, compute_structural_channels_sync(history), counterfactual, ledger, regime, plan,
+            // The structural channels (#200) are left out of the state hash, so the
+            // canonical bytes below do not carry them: tests_structural_channels.rs pins them.
+            &raw, prev_hwm, profile, StructuralChannels::default(), counterfactual, ledger, regime, plan,
         );
         let mut data = SnapshotData {
             ladders: Vec::new(),
@@ -3714,13 +3729,13 @@ eth_price_pool: "0xd0b53d9277642d899df5c87a3966a349a798f224"
 
         // 1. The fixed fixture named by #97, exactly as the screenshot test uses it.
         let four = golden_snapshot(
-            four_position_fixture(), 2500.0, &OperatorProfile::default(), &[], &[],
+            four_position_fixture(), 2500.0, &OperatorProfile::default(), &[],
             &LedgerAggregate::default(), &MarketRegime::default(), &no_plan,
         );
 
         // 2. Every adapter and engine input at once: four Uniswap positions, the Aero
         //    volatile pool with a reverting claimFees(), gas read, pool activity, a
-        //    harvest ledger, both RSI reads, history, and a plan with a tranche due.
+        //    harvest ledger, both RSI reads, and a plan with a tranche due.
         let mut raw = rebuild_fixture();
         let mut aero = aero_position(false);
         // 0.01% of the pool instead of the fixture's 1%, so LP stays under its target.
@@ -3730,9 +3745,6 @@ eth_price_pool: "0xd0b53d9277642d899df5c87a3966a349a798f224"
         raw.pool_liquidity.insert(aero.position_id.clone(), "342542824101829799".to_string());
         raw.fees_not_lp_claimable = vec![aero.position_id.clone()];
         raw.positions.push(aero);
-        let history: Vec<(DateTime<Utc>, f64)> = (0..22)
-            .map(|i| (t("2026-11-14T00:00:00Z") + chrono::Duration::minutes(5 * i), 2400.0 + (i as f64) * 1.25))
-            .collect();
         let counterfactual = [
             (t("2026-11-14T00:00:00Z"), 2400.0, 1400.0),
             (t("2026-11-14T00:05:00Z"), 2401.25, 1400.5),
@@ -3740,11 +3752,11 @@ eth_price_pool: "0xd0b53d9277642d899df5c87a3966a349a798f224"
         let ledger = LedgerAggregate { total_usd: 12.5, harvest_count: 2, last_at: Some(t("2026-11-13T09:30:00Z")), unpriced_count: 1 };
         let regime = MarketRegime { rsi_5m: Some(48.2), rsi_1d: Some(55.4), overextended: false };
         let plan = PlanContext { cfg: Some(plan_cfg()), fills: PlanFills::default(), ledger_unavailable: false, now: t("2026-11-15T12:00:00Z") };
-        let whole = golden_snapshot(raw, 2600.0, &operator_profile_2026_11(), &history, &counterfactual, &ledger, &regime, &plan);
+        let whole = golden_snapshot(raw, 2600.0, &operator_profile_2026_11(), &counterfactual, &ledger, &regime, &plan);
 
         // 3. A wallet starting from zero: USDC only, no positions, no plan, no rules.
         let zero = golden_snapshot(
-            from_zero_raw(500.0, 0.0), 0.0, &OperatorProfile::default(), &[], &[],
+            from_zero_raw(500.0, 0.0), 0.0, &OperatorProfile::default(), &[],
             &LedgerAggregate::default(), &MarketRegime::default(), &no_plan,
         );
 
@@ -3764,3 +3776,25 @@ eth_price_pool: "0xd0b53d9277642d899df5c87a3966a349a798f224"
             "snapshot bytes changed; compare {path} with a fresh NOCKNOCK_BLESS_GOLDEN=1 run and `git diff` it"
         );
     }
+
+/// A test module without `#[cfg(test)]` is compiled into the shipped program. Every check in
+/// CI still passes, because `testdata/` is on disk there; the container image has only
+/// `src/`, so its build is the first thing to fail.
+#[test]
+fn test_every_test_module_is_left_out_of_the_shipped_program() {
+    for (name, source) in [("main.rs", include_str!("main.rs")), ("bin/mcp.rs", include_str!("bin/mcp.rs"))] {
+        let lines: Vec<&str> = source.lines().map(str::trim).collect();
+        let mut seen = 0;
+        for (i, line) in lines.iter().enumerate() {
+            let is_test_mod = line.strip_prefix("mod ").is_some_and(|m| m.split([';', ' ']).next().is_some_and(|m| m == "tests" || m.starts_with("tests_") || m.starts_with("mcp_bin_tests")));
+            if !is_test_mod {
+                continue;
+            }
+            seen += 1;
+            // The attributes and comments directly above the module.
+            let marked = lines[..i].iter().rev().take_while(|l| l.starts_with("#[") || l.starts_with("//")).any(|l| *l == "#[cfg(test)]");
+            assert!(marked, "{name}:{}: `{line}` has no #[cfg(test)], so it would ship", i + 1);
+        }
+        assert!(seen > 0, "{name}: no test module found, so this check reads nothing");
+    }
+}

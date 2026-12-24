@@ -110,8 +110,8 @@ paths:
       operationId: getHistoricalSnapshots
       description: |
         Each row is slimmed for the charts, which read only its figures: the embedded
-        counterfactual keeps its current point, structural channels and the cost-basis
-        prose are dropped, and (v0.8.1, issue #136) `accumulation_plan.route_quotes` is
+        counterfactual keeps its current point, the structural channels, their closes and
+        the cost-basis prose are dropped, and (v0.8.1, issue #136) `accumulation_plan.route_quotes` is
         null and `accumulation_plan.fill_detection.offers` and `.dismissed` are empty.
         Fill detection's status and check times stay. `/snapshot/latest` carries every
         field in full.
@@ -1036,6 +1036,25 @@ paths:
         position's liquidity decreased in one transaction and collected in a later one,
         while the position still holds liquidity, is booked in full by the later one;
         the Uniswap and Aero apps decrease and collect in one transaction.
+        AERO proven by its gauge is recorded even when the rest is refused (#222). The Aero
+        app claims a staked position's AERO inside the transaction that withdraws or tops up
+        the position. When the transaction is refused as PRINCIPAL_NOT_SEPARABLE or
+        NOT_A_CLAIM, the wallet sent it, and a gauge NockNock knows emitted its own
+        EmissionsClaimed event naming the wallet, only that AERO is recorded and `left_out`
+        names every other leg and why it was refused. The amount the events state must equal
+        the AERO minted to the wallet (Transfers from the zero address); if they differ the
+        whole transaction is refused and the detail says so. An event from any other contract
+        proves nothing. Known gauges are the ones the operator's positions have been staked
+        in (a list in the worker, so a claim stays provable after its position is closed or
+        untracked), each gauge_address in config.yaml, and those the latest cycle read.
+        No route records the legs left out yet: a repeat answers 409 and adds nothing. A row
+        is unique by (transaction, token) and an insert never changes one, so they can be
+        added once the worker can split them (#222, second half).
+        tx_hash is accepted in any letter case, with or without 0x, and is stored and
+        answered in lower case with 0x, so one transaction is never booked twice.
+        A row is dated by its block's time, never by the time of recording (#218): when the
+        receipt has no block number or the block's time cannot be read, nothing is recorded
+        (503 RPC_UNAVAILABLE).
         Nothing is recorded without on-chain verification. A 404 RECEIPT_NOT_FOUND
         also covers the Uniswap-app pending-broadcast quirk (approved but not yet
         broadcast): surface "approved, awaiting wallet broadcast" and retry.
@@ -1102,21 +1121,54 @@ paths:
                         token_symbol: { type: string }
                         token_address: { type: string }
                         amount_human: { type: string }
+                  left_out:
+                    type: object
+                    description: >
+                      Present only when just the gauge-proven AERO of an otherwise refused
+                      transaction was recorded: what is not in the ledger, and why. (#222)
+                    properties:
+                      code: { type: string, enum: [PRINCIPAL_NOT_SEPARABLE, NOT_A_CLAIM] }
+                      reason: { type: string }
+                      proven_by:
+                        type: array
+                        description: The gauges whose claim events prove the AERO
+                        items: { type: string }
+                      legs:
+                        type: array
+                        description: >
+                          Every other token transfer to or from the wallet, summed per token
+                          and direction, ETH unwrapped for it by a Uniswap position manager,
+                          and the ETH the transaction sent. ETH a contract pays the wallet
+                          leaves no log and is not listed.
+                        items:
+                          type: object
+                          properties:
+                            direction: { type: string, enum: [received, paid] }
+                            token_symbol: { type: string, nullable: true, description: Null for a token NockNock does not book }
+                            token_address: { type: string }
+                            amount_raw: { type: string }
+                            amount_human: { type: string, nullable: true, description: Null for a token NockNock does not book }
+                      statement: { type: string }
         '404':
           description: Receipt not found on-chain (may be pending broadcast in the wallet)
         '409':
-          description: Transfers already recorded and nothing to fill in (idempotent retry)
+          description: >
+            Transfers already recorded and nothing to fill in (idempotent retry). When only
+            the gauge-proven AERO of the transaction is in the ledger the detail says so and
+            `left_out` is included (#222).
         '422':
           description: >
             Invalid platform/hash, reverted transaction, or no tracked transfers; or
             a transaction that is not a claim (NOT_A_CLAIM, #157); or
             principal that cannot be split from fees (PRINCIPAL_NOT_SEPARABLE,
             PRINCIPAL_EXCEEDS_INFLOW), or a transaction that only returns principal
-            (PRINCIPAL_ONLY). Nothing is recorded.
+            (PRINCIPAL_ONLY). Nothing is recorded. For PRINCIPAL_NOT_SEPARABLE and
+            NOT_A_CLAIM, when the transaction holds AERO that its gauge does not prove, the
+            detail says why.
         '503':
           description: >
-            No RPC key configured; the receipt or the transaction could not be read
-            (RPC_UNAVAILABLE); or a position the transaction touches could not be read
+            No RPC key configured; the receipt, the transaction or its block's time could
+            not be read, or the receipt has no block number (RPC_UNAVAILABLE); or a position the transaction touches could not be read
             (POSITION_UNREADABLE). Nothing is recorded.
 
   /tax/export:
