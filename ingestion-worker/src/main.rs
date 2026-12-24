@@ -50,6 +50,8 @@ mod ledger;
 use ledger::*;
 mod harvest_principal;
 use harvest_principal::*;
+mod gauge_reward;
+use gauge_reward::*;
 mod ingest;
 use ingest::*;
 mod api;
@@ -3043,6 +3045,8 @@ mod tests_bet_field;
 #[cfg(test)]
 mod tests_v3_bet;
 #[cfg(test)]
+mod tests_empty_bet;
+#[cfg(test)]
 mod tests_exit;
 #[cfg(test)]
 mod tests_below_bottom;
@@ -3056,3 +3060,5 @@ mod tests_untrack_many;
 mod tests_ladder_reoffer;
 #[cfg(test)]
 mod tests_records_range;
+#[cfg(test)]
+mod tests_gauge_reward;

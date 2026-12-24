@@ -273,15 +273,6 @@ pub(crate) fn words_of(log: &serde_json::Value) -> Vec<String> {
     (0..data.len() / 64).map(|i| data[i * 64..(i + 1) * 64].to_string()).collect()
 }
 
-/// An unsigned word that fits a u128 (the high half is zero).
-pub(crate) fn word_u128(w: &str) -> Option<u128> {
-    let w = w.trim_start_matches("0x");
-    if w.len() != 64 || !w[..32].bytes().all(|b| b == b'0') {
-        return None;
-    }
-    u128::from_str_radix(&w[32..], 16).ok()
-}
-
 pub(crate) fn log_address(log: &serde_json::Value) -> String {
     log.get("address").and_then(|a| a.as_str()).map(lc).unwrap_or_default()
 }

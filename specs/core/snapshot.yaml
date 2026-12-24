@@ -37,6 +37,16 @@ info:
     (role: bet in config.yaml). `bet_suggestion.bets[]` gains venue, earns, fees_usd and
     price_from, and a bet outside the bet pool is counted in the bet field at its own
     pool's price.
+    Also in 2.17.0 (issue #216), additive: `bet_suggestion.bets[].status` can be `empty`, a
+    bet whose liquidity_amount is "0": withdrawn, its NFT still existing. Position.in_range
+    compares ticks only and stays as it was, so such a bet can still carry in_range true.
+    An empty bet does not count as in range, so the no_bet_in_range gate does not fail for
+    it; its line says it is empty and states what is still uncollected in its NFT; its event
+    is BET EMPTY. heavy_side leaves it out of bets_counted and bets_left_out: with every
+    bet empty the status is no_bets (invalid when the levels list is) and the text names
+    them. Liquidity that does not parse as a number is not zero, and that bet is not empty.
+    An Aero CL bet out of the gauge has earns swap_fees and its fees_usd, as a Uniswap v3
+    bet does.
     Also in 2.17.0 (issue #207): the deep pull's `ladder_rule_cannot_fire` event (and the
     rung's `rule_cannot_fire` status) is emitted only when deep_pull_recovery_pct is at
     least the rung's width (measured from its bottom) and the lowest price seen is not
@@ -115,7 +125,8 @@ info:
       that pool was not read: it is never priced at the bet pool instead.
     - venue, earns, fees_usd, price_from (2.17.0, #211), additive: venue is "Aero CL" or
       "Uniswap v3 <fee>%"; earns is aero (staked in the bet gauge) or swap_fees (a
-      Uniswap v3 bet: the pool's swap fees in WETH and NOCK, LP-claimable); fees_usd is
+      Uniswap v3 bet, or an Aero CL bet out of the gauge (#216): the pool's swap fees in
+      WETH and NOCK, LP-claimable); fees_usd is
       a swap_fees bet's uncollected fees and null otherwise or when they were not read;
       price_from is bet_pool | own_pool, or null when the legs are null. With a bet
       counted at its own pool's price, heavy_side.statement says "each bet at its own
@@ -232,7 +243,7 @@ info:
       {address, block, token0, token1, tick_spacing, fee_pips, fee_pct, gauge, tick,
       sqrt_price_x96, liquidity, nock_per_weth, usd_per_nock, label}: the bet pool read
       this cycle with no position needed; bets[] {position_id, source, status
-      (in_range | out_of_range: cashed out), ticks, low_usd, high_usd,
+      (in_range | out_of_range: cashed out | empty: no liquidity, 2.17.0, #216), ticks, low_usd, high_usd,
       nock_per_weth_low and nock_per_weth_high (2.16.0), weth, nock, value_usd, nock_usd
       and weth_usd (2.16.0), unclaimed_aero, unclaimed_aero_usd, aero_note, fees_note, staked,
       in_bet_pool, venue, earns, fees_usd and price_from (2.17.0, #211), line}; found_not_counted[] {nft_id, protocol, dismissed, ticks,

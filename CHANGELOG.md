@@ -65,6 +65,58 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **AERO claimed inside a withdrawal or a top-up is booked (#222, first half; worker).**
+  The Aero app claims a staked position's AERO in the transaction that withdraws it or adds
+  to it. `record-harvest` refused those transactions whole, so 7.119379 AERO in eight of them
+  was missing from the tax export. Now, when a transaction is refused as
+  `PRINCIPAL_NOT_SEPARABLE` or `NOT_A_CLAIM` and the wallet sent it, the AERO is recorded
+  alone if a gauge NockNock knows states it in its own claim event and exactly that amount is
+  minted to the wallet. The answer gains `left_out`: every other leg, and why it was refused.
+  A repeat (409) says the same instead of "all transfers are already in the ledger". An event
+  from an unknown contract proves nothing, and amounts that differ are refused with the
+  reason. Nothing records the other legs yet: a repeat answers 409 and adds nothing. The
+  ledger's key (transaction, token) leaves room for them once the worker can split them
+  (#222, second half). Answers to claims accepted before are
+  unchanged: the 48 claims recorded on 2026-12-23 were replayed and compared with the
+  deployed worker's own answers (all but the NOCK price, which its database holds). Fees inside a Uniswap v4 withdrawal are still refused (#222, second half).
+- **One transaction is one set of ledger rows however its hash is written (#222, worker).**
+  `record-harvest` stored the hash as it was sent, and the ledger's key is case-sensitive.
+  The same transaction sent again without `0x`, or in upper case, would have been verified
+  again and booked a second time. The hash is now stored and answered in lower case with `0x`, as
+  `record-accumulation` does. No stored row was affected: all 66 hashes were already in that
+  form.
+- **A harvest is never dated by the time of recording (#218, worker).** When the block's time
+  could not be read, `record-harvest` stored the row with the current time, which could put a
+  December claim in the next tax year. It now answers 503 `RPC_UNAVAILABLE` and records
+  nothing, as `record-accumulation` does; so does a receipt with no block number. No stored
+  row was affected: all 66 recorded transactions were compared with their blocks.
+- **The harvest ledger was reconciled with the chain on 2026-12-23 (#222).** 48 claims made in
+  the Uniswap and Aero apps had never been recorded: the export went from 18 transactions and
+  $42.11 to 66 and $100.53. The record, with every hash and what is still not covered, is
+  `docs/kb/reconciliation-2026-12-23-harvest-ledger.md`.
+- **A withdrawn bet whose NFT was not burned no longer blocks a new one (#216, worker and
+  dashboard; snapshot spec 2.17.0).** The Uniswap v3 bet #6991992 was withdrawn on
+  2026-12-23 and its NFT kept. A position's `in_range` compares ticks only, so the bet was
+  still "in range; $0.00 now" and the gate "a bet is in range" held back every new
+  suggestion while the other gates passed. Now:
+  - A bet whose liquidity is zero is `empty` in `bet_suggestion.bets[].status`. It does not
+    count as in range and blocks nothing. Its line says its liquidity was withdrawn and its
+    NFT still exists, and states what is still uncollected in the NFT. Its event is BET
+    EMPTY.
+  - An Aero CL bet taken out of the gauge states its uncollected swap fees. Its line said
+    "AERO not read", though nothing was asked.
+  - The bet field and its heavy-side levels leave it out. With no other bet, the field is
+    one line that names it; before, it said the bet had not been valued.
+  - The directive's count and the dashboard's summary say "1 empty" where they said
+    "1 cashed out", and the bet card's quiet line no longer counts it as in range. The
+    summary also counted other empty ranges as in range; it now counts them as empty, as the
+    directive does. The price-source range line says EMPTY where it said IN RANGE.
+  - Liquidity that was not read is not zero: that bet counts as before. `in_range` itself
+    is unchanged.
+
+  Tests on the deployed worker's snapshot of that evening
+  (`testdata/bets/live_empty_v3_bet_2026-12-23.json`).
+
 - **Bets are labelled as bets, and the rows that hold nothing go in one tap (#202).**
   The tracked-from-the-chain list called every WETH/NOCK bet "LP, never a rebuild target;
   tracked by itself: it matched a suggested rung". A bet is found staked in the bet gauge
