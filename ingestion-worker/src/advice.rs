@@ -360,6 +360,8 @@ pub(crate) fn compute_derived_metrics_with_fills(raw: &RawOnChainData, prev_hwm:
             }
         }
         status.fill_detection = fill_detection.cloned();
+        // At this cycle's price (#228), the one the directive was sized at.
+        attach_plan_rules(&mut status, cfg, &plan.fills, spot_price);
         status
     });
     // While a plan exists it owns the buy decision: the lump-sum dip arms are retired
@@ -564,8 +566,11 @@ pub(crate) fn compute_derived_metrics_with_fills(raw: &RawOnChainData, prev_hwm:
                 Some(done) => (
                     "DEFENSIVE LOCK (Floor Recovery)".to_string(),
                     format!(
-                        "{} Your accumulation plan \"{}\" is complete. NockNock does not size recovery buys: extend its budget_usdc or add a new plan with your own budget, tranches and interval to have them paced.",
-                        deficit, done.plan_id
+                        "{} Your accumulation plan \"{}\" is complete.{} NockNock does not size recovery buys: {} or add a new plan with your own budget, tranches and interval to have them paced.",
+                        deficit,
+                        done.plan_id,
+                        plan_rules_text::plan_end_sentence(&plan_as_json(done)).map(|s| format!(" {s}")).unwrap_or_default(),
+                        plan_extend_hint(done)
                     ),
                 ),
                 None => (

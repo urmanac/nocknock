@@ -25,7 +25,9 @@ pub(crate) fn next_tranche_due_at(cfg: &AccumulationPlanConfig, fills: &PlanFill
 /// Rules: progress counts verified fills only (a failed or unsigned transaction can
 /// never advance the plan); missed windows do NOT stack — after any absence exactly
 /// one tranche is due and the plan simply ends later; a pause defers without
-/// consuming a tranche; guardrails can shrink a tranche but never enlarge it.
+/// consuming a tranche; guardrails can shrink a tranche but never enlarge it. Only the
+/// operator's own dip rule (#228) asks for more than the nominal amount, every guardrail
+/// applies after it, and the plan ends at its NOCK target or its budget, whichever is first.
 pub(crate) fn plan_directive(
     cfg: &AccumulationPlanConfig,
     fills: &PlanFills,
@@ -48,13 +50,17 @@ pub(crate) fn plan_directive(
             reason: "operator_profile.cash_reserve_usdc must be zero or positive".to_string(),
         };
     }
+    let rules = match resolve_plan_rules(cfg) {
+        Ok(r) => r,
+        Err(reason) => return PlanDirective::Invalid { reason },
+    };
     if ledger_unavailable {
         return PlanDirective::Blocked {
             reason: PLAN_LEDGER_UNREADABLE_REASON.to_string(),
         };
     }
     let remaining = cfg.budget_usdc - fills.spent_usdc;
-    if remaining < PLAN_DUST_USDC {
+    if plan_end(cfg, &rules, fills).is_some() {
         return PlanDirective::Complete;
     }
     if let Some(starts_at) = cfg.starts_at {
@@ -83,17 +89,40 @@ pub(crate) fn plan_directive(
         }
     }
 
+    // What is left of a NOCK target can only be priced with a price: without one a nominal
+    // buy could pass the target, so nothing is advised (#228).
+    if rules.target_nock.is_some() && !readable_price(guards.spot_price) {
+        return PlanDirective::Blocked {
+            reason: "the NOCK price could not be read this cycle, so what is left of the NOCK target cannot be priced".to_string(),
+        };
+    }
+    let target = rules.target_nock.map(|t| (t, target_cost_usdc(t, fills, guards.spot_price)));
+
     let nominal = cfg.budget_usdc / cfg.tranches as f64;
-    // Candidate limits, smallest wins. The label names the guardrail in plain words.
-    let mut usdc = nominal;
+    // Candidate limits, smallest wins. The label names the guardrail in plain words. They
+    // start from what the dip rule asks for: the nominal amount without one.
+    let mut usdc = nominal * rules.multiple(guards.spot_price);
     let mut limited_by: Option<String> = None;
+    let mut smallest: Option<(f64, String)> = None;
     let mut cap = |limit: f64, label: String| {
+        if smallest.as_ref().map_or(true, |(s, _)| limit < *s) {
+            smallest = Some((limit, label.clone()));
+        }
         if limit < usdc - 0.005 {
             usdc = limit;
             limited_by = Some(label);
         }
     };
     cap(remaining, format!("only ${:.2} of the plan budget remains", remaining));
+    if let Some((t, cost)) = target {
+        let short = target_shortfall(t, fills);
+        let worth = if short * guards.spot_price < PLAN_DUST_USDC {
+            format!("under ${:.2} at spot, the smallest buy NockNock advises", PLAN_DUST_USDC)
+        } else {
+            format!("about ${:.2} at spot", cost)
+        };
+        cap(cost, format!("only {:.0} NOCK are left of the plan's {} NOCK target, {}", short, plain_number(t, 4), worth));
+    }
     cap(
         guards.wallet_usdc - guards.tax_reserve_usd,
         format!(
@@ -131,6 +160,15 @@ pub(crate) fn plan_directive(
                 stable, guards.wallet_usdc, guards.lp_usdc, ladders, whose, reserve
             ),
         );
+    }
+    // The amount is shown and swapped in cents. With a target or a dip rule, rounding never
+    // takes it over any limit by a fraction of one: not the budget or the target, and not a
+    // reserve or the wallet either.
+    if let Some((limit, label)) = smallest.filter(|_| rules.any()) {
+        if (usdc * 100.0).round() / 100.0 > limit + 1e-9 {
+            usdc = floor_cents(limit);
+            limited_by.get_or_insert(format!("{label}, rounded down to whole cents"));
+        }
     }
     if usdc < PLAN_DUST_USDC {
         return PlanDirective::Blocked {
@@ -171,6 +209,10 @@ pub(crate) fn build_plan_status(
         None
     };
     let nominal = if cfg.tranches > 0 { cfg.budget_usdc / cfg.tranches as f64 } else { 0.0 };
+    // The NOCK target (#228). An invalid setting is named by the Invalid status instead.
+    let rules = resolve_plan_rules(cfg).unwrap_or_default();
+    let unknown_or = |v: String| if progress_unknown { PLAN_PROGRESS_UNKNOWN.to_string() } else { v };
+    let target_short = rules.target_nock.map(|t| (t, target_shortfall(t, fills)));
     AccumulationPlanStatus {
         plan_id: cfg.id.clone(),
         status: status.to_string(),
@@ -204,6 +246,36 @@ pub(crate) fn build_plan_status(
         // tranche (issue #115).
         route_quotes: None,
         progress_unknown,
+        target_nock: rules.target_nock.map(|t| plain_number(t, 4)),
+        target_remaining_nock: target_short.map(|(_, short)| unknown_or(format!("{:.4}", short))),
+        // Rounded down, so it reads 100.0 only when the whole target was acquired.
+        target_progress_pct: target_short
+            .map(|(t, short)| unknown_or(format!("{:.1}", ((1.0 - short / t) * 1000.0 + 1e-9).floor() / 10.0))),
+        completed_by: rules.target_nock.filter(|_| complete).and(plan_end(cfg, &rules, fills)).map(|e| {
+            match e {
+                PlanEnd::Target => "target",
+                PlanEnd::Budget => "budget",
+            }
+            .to_string()
+        }),
+        // Attached by the directive engine, which knows this cycle's price (#228).
+        dip_rule: None,
+        next_buy: None,
+    }
+}
+
+/// The plan status as the shared wording (plan_rules_text.rs) reads it.
+pub(crate) fn plan_as_json(ps: &AccumulationPlanStatus) -> serde_json::Value {
+    serde_json::to_value(ps).unwrap_or_default()
+}
+
+/// Which settings make a complete plan run again, by name. Pure.
+pub(crate) fn plan_extend_hint(ps: &AccumulationPlanStatus) -> &'static str {
+    let budget_left = ps.remaining_usdc.parse::<f64>().is_ok_and(|r| r >= PLAN_DUST_USDC);
+    match (ps.completed_by.as_deref(), budget_left) {
+        (Some("target"), true) => "raise its target_nock",
+        (Some("target"), false) => "raise its target_nock and its budget_usdc",
+        _ => "extend its budget_usdc",
     }
 }
 
@@ -260,19 +332,38 @@ pub(crate) fn plan_advice_with(ps: &AccumulationPlanStatus, spot_price: f64, lad
         ),
         None => progress,
     };
+    // The NOCK target and the dip rule (#228): nothing without the settings.
+    let rules = plan_as_json(ps);
+    let progress = match plan_rules_text::target_progress(&rules) {
+        Some(p) => format!("{progress} NOCK target: {p}."),
+        None => progress,
+    };
+    let dip_reason = plan_rules_text::dip_reason(&rules);
+    // A guardrail can take a dip buy back under the nominal amount: it is not larger then.
+    let usd = |v: &str| v.parse::<f64>().unwrap_or(0.0);
+    let above_nominal = usd(&ps.tranche_usdc) > usd(&ps.nominal_tranche_usdc);
+    let (next_usdc, next_note) = plan_rules_text::next_buy(&rules);
     let n = format!("{} of {}", ps.tranche_index, ps.tranches_total);
     let (action, details) = match ps.status.as_str() {
         "tranche_due" => (
             format!("DCA TRANCHE DUE ({n})"),
             format!(
-                "Buy ${} of NOCK (spot ${:.5}{}).{} {} {}",
+                "Buy ${} of NOCK (spot ${:.5}{}).{}{} {} {}",
                 ps.tranche_usdc,
                 spot_price,
                 // The operator's own label, never a venue NockNock chose (issue #132).
                 ps.venue.as_deref().map(|v| format!("; your plan's venue label: {v}")).unwrap_or_default(),
+                // Why it is larger, then what a guardrail took off (#228).
+                dip_reason
+                    .as_ref()
+                    .map(|why| format!(" {}: {why}.", if above_nominal { "Larger than the nominal buy" } else { "Why this size" }))
+                    .unwrap_or_default(),
                 ps.binding_constraint
                     .as_ref()
-                    .map(|c| format!(" Sized below the nominal ${} tranche: {}.", ps.nominal_tranche_usdc, c))
+                    .map(|c| match (&dip_reason, &ps.dip_rule) {
+                        (Some(_), Some(d)) => format!(" Sized below that ${}: {}.", d.asks_usdc, c),
+                        _ => format!(" Sized below the nominal ${} tranche: {}.", ps.nominal_tranche_usdc, c),
+                    })
                     .unwrap_or_default(),
                 progress,
                 after_buying_sentence(ps)
@@ -281,8 +372,9 @@ pub(crate) fn plan_advice_with(ps: &AccumulationPlanStatus, spot_price: f64, lad
         "waiting" => (
             format!("DCA ON SCHEDULE ({n} next)"),
             format!(
-                "Nothing to buy yet: the next ${} tranche is due at {}. {}",
-                ps.nominal_tranche_usdc,
+                "Nothing to buy yet: the next ${} tranche{} is due at {}. {}",
+                next_usdc,
+                next_note,
                 ps.next_due_at.clone().unwrap_or_default(),
                 progress
             ),

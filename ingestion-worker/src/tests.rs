@@ -309,6 +309,7 @@ database_url: "postgresql://localhost/test"
                 amount_human: "0.119983".to_string(),
                 usd_value: Some("0.119983".to_string()),
                 confirmed_at: "2026-10-12T18:31:21+00:00".to_string(),
+                note: None,
             },
             HarvestExportRow {
                 platform: "uniswap-v4".to_string(),
@@ -317,6 +318,7 @@ database_url: "postgresql://localhost/test"
                 amount_human: "5.4468217823004916".to_string(),
                 usd_value: Some("0.2612".to_string()),
                 confirmed_at: "2026-10-12T18:35:00+00:00".to_string(),
+                note: None,
             },
         ];
         let csv = format_koinly_csv(&rows);
@@ -444,6 +446,9 @@ database_url: "postgresql://localhost/test"
             pause_when_overextended: true,
             respect_cash_target: true,
             cash_reserve_usdc: None,
+            target_nock: None,
+            dip_rule: None,
+            unknown_settings: Default::default(),
         }
     }
 
@@ -2841,6 +2846,9 @@ eth_price_pool: "0xd0b53d9277642d899df5c87a3966a349a798f224"
             pause_when_overextended: true,
             respect_cash_target: true,
             cash_reserve_usdc: None,
+            target_nock: None,
+            dip_rule: None,
+            unknown_settings: Default::default(),
         }
     }
 

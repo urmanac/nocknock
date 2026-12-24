@@ -1157,6 +1157,7 @@ fn test_koinly_export_describes_aero_as_a_reward_claim() {
         amount_human: amount.to_string(),
         usd_value: usd.map(|u| u.to_string()),
         confirmed_at: "2026-11-15T04:38:35+00:00".to_string(),
+        note: None,
     };
     let csv = format_koinly_csv(&[row("AERO", "1.359979366619354917", Some("0.5968")), row("AERO", "2.5", None), row("USDC", "0.12", Some("0.1200"))]);
     let lines: Vec<&str> = csv.lines().collect();

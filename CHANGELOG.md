@@ -37,12 +37,99 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   One migration, `20261224000015_wallet_transactions`, forward-only. No snapshot field,
   dashboard card or class is added, and nothing here computes tax.
 
+- **The accumulation plan can have a NOCK target, and buy more on a dip (#228, worker, MCP
+  and dashboard; snapshot spec 2.18.0).** Two optional settings on `accumulation_plan`,
+  with no default for any number:
+  - `target_nock`: the plan is complete once its verified buys acquired it, or when the
+    budget is spent, whichever is first, and the notification, `get_accumulation_plan` and
+    the plan panel say which one ended it. The last buy is capped at the USDC that buys
+    what is left at spot. A swap pays its fee and price impact over spot, so the last buy
+    can land slightly short; it is not padded. Under $1 short, at the plan's average cost,
+    counts as reached (`PLAN_TARGET_DUST_USDC`); more is one more small buy. That reads
+    the ledger only, so a price can neither end a plan nor reopen one.
+  - `dip_rule` {`reference_price_usd`, `steps[]` {`below_pct`, `multiple`}}: with spot at
+    or below the reference less `below_pct` percent, the buy is the nominal amount times
+    `multiple`, and the deepest step reached applies. Above every step it is the nominal
+    amount. The advice says which step, the reference and the price; the panel lists the
+    price each step starts at.
+  - `budget_usdc` stays the hard cap, and every reserve, target, ceiling and pause applies
+    after the rule. A shrunk buy names its limit against what the rule asked for. With no
+    readable price a buy is never enlarged, and with a target none is advised.
+  - An empty, half-filled or impossible setting makes the plan `invalid` with every problem
+    named; nothing is completed with a default. So does any setting of `accumulation_plan`
+    that NockNock does not know, with or without the two new ones: a misspelt
+    `target_nock` was dropped silently and left nothing to stop the buying. A plan that
+    carries a stray key today reads `invalid` until the key is removed.
+  - With either setting the printed amount is rounded down whenever rounding to the cent
+    would take it past a limit: the budget, the target, a reserve or the wallet.
+  - A buy that is not due yet is stated with what can still limit it (`next_buy`): "$1.20
+    when due (at this cycle's price, what buys the last 120 NOCK of the target)", never the
+    nominal amount when less is left.
+  - The ladder's stated lines count nothing of a plan that reached its target as money
+    still to be spent.
+  - Route quotes ask for the enlarged amount. A step crossed back and forth changes the
+    amount shown and pushes nothing: the push compares directive titles, which carry no
+    amount.
+  - With a target the panel compares the average cost on the dollars spent so far, not on a
+    whole budget the plan may not need.
+
+  New fields on the snapshot's `accumulation_plan`: `target_nock`, `target_remaining_nock`,
+  `target_progress_pct`, `completed_by`, `dip_rule` and `next_buy`, each absent without its
+  setting. A plan with neither setting, and no unknown one, is published and worded exactly
+  as before.
+
 - **Range records from receipts, the pure part (#188).** `records.rs` and `records_range.rs`
   read what a withdrawn Uniswap v4 USDC/NOCK range spent and bought from the wallet's own
   receipts, with fees and principal only. The first four rungs turned 664.327728 USDC into
-  63,783.6129 NOCK with fees, or 666.790144 into 61,689.0480 principal only. Nothing in the
-  worker calls this yet: no route, table or snapshot field changes. 97 real receipts and the
-  pool's `Swap` logs are in `ingestion-worker/testdata/records/`.
+  63,783.6129 NOCK with fees, or 666.790144 into 61,689.0480 principal only. No
+  route, table or snapshot field changes; the harvest ledger uses its split of one withdrawal
+  (below). 97 real receipts and the pool's `Swap` logs are in
+  `ingestion-worker/testdata/records/`.
+
+### Fixed
+
+- **Fees netted into a Uniswap v4 deposit are booked (#229; worker).** Adding liquidity to an open
+  v4 range settles the fees it had earned: the pool takes them off the payment, and nothing is sent
+  to the wallet. `record-harvest` refused the deposit, so they were in no row. The operator treats
+  them as income unless their CPA says otherwise.
+  - For a USDC/NOCK deposit the wallet sent, alone in its transaction, the fees are what the added
+    liquidity costs at the price of the pool's last swap before it, rounded up as the pool rounds
+    it, less what the wallet paid. They are booked only when the pool's own fee growth at the block
+    before gives the same amounts to the raw unit.
+  - The answer states the cost, the payment and the fees netted (`deposit`). The export keeps its
+    columns; the description of these rows says that they never arrived in the wallet as a transfer
+    and that the deposit cost what the wallet paid plus these fees. JSON rows say it in `note`.
+    Every other row keeps its bytes. No migration: the row's `from_address` holds
+    `netted-into-deposit:` and the position's id, because there was no sender.
+  - New refusals, nothing recorded: `DEPOSIT_NOT_SEPARABLE` (another event, ETH or a swap in the
+    transaction, an unknown pool, the wallet paid more than the cost, the two computations differ,
+    or a token's fees are more than the deposit cost of it), `NO_FEES_NETTED` (a new range, or
+    nothing was netted) and 503 `POOL_STATE_UNREADABLE`. These deposits answered `NOT_A_CLAIM`
+    before. One whose fees were more than its cost in both tokens was booked as a claim for the
+    difference alone; it is now refused.
+  - Two deposits of November 25 and 26 netted 0.507962 USDC and 29.4971011263748511 NOCK. They are
+    not in the ledger until they are recorded. The earlier ones still have to be found.
+- **The fees inside a Uniswap v4 withdrawal are booked (#222, second half; worker).** A v4
+  withdrawal pays principal and fees in one transfer per token, and its event states no
+  amounts, so `record-harvest` refused it whole. For a USDC/NOCK withdrawal the wallet sent,
+  with one liquidity change, no swap and no other transfer, the principal is now computed: what
+  the pool returns for that liquidity on those ticks at the price its last swap before the
+  withdrawal left it at, rounded down as the pool rounds it. The fees are what was received
+  less that. When one token came out as exactly zero no price is needed.
+  - The swap is read with `eth_getLogs` in at most four windows of 45,000 blocks. The answer has
+    to hold the withdrawal's own event, or the node is taken to be behind. A node that refuses
+    is 503 `POOL_PRICE_UNREADABLE`; no swap in the windows, more principal than was received, or
+    a transaction that is not the withdrawal alone is 422 `PRINCIPAL_NOT_SEPARABLE`. Nothing is
+    recorded, and the detail says why.
+  - `principal_excluded` gains `evidence` on these withdrawals: the position, the liquidity, and
+    the swap's hash, block and price. A withdrawal without fees answers `PRINCIPAL_ONLY` with
+    the same evidence.
+  - The wallet's fifteen v4 withdrawals since 2026-11-24 paid 2.555798 USDC and
+    3057.2772305530460147 NOCK in fees, twelve of them any. The pool's own fee bookkeeping gives
+    the same amounts to the last raw unit. They are not in the ledger until they are recorded;
+    the addendum of `docs/kb/reconciliation-2026-12-23-harvest-ledger.md` lists each.
+  - A repeat of a recorded withdrawal, v3 or v4, no longer answers that all transfers are in the
+    ledger: the 409 says the principal is not, and carries `principal_excluded`.
 
 ## [0.12.0] - 2026-12-23
 

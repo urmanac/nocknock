@@ -78,6 +78,9 @@ Everything comes from `ingestion-worker/config.yaml`:
   offers it on the dashboard: CONFIRM counts it (its receipt is verified again first),
   NOT PART OF THE PLAN leaves it out. A detected swap is never counted on its own, and
   recording a buy by its transaction hash works whether or not detection ran.
+  Two optional settings, with no default numbers: `target_nock` ends the plan at an amount
+  of NOCK (or when the budget is spent, whichever is first), and `dip_rule` makes a buy
+  larger at prices under your own reference. The budget stays the hard cap.
 - `route_quotes.enabled` (default `true`): while a tranche of the plan is due, NockNock
   asks Aero's and Uniswap's quoter contracts what that exact amount returns in NOCK and
   shows both. Read-only, a comparison and not a recommendation; set it to `false` to

@@ -143,10 +143,58 @@ export interface RecordHarvestResponse {
     amount_human: string;
     usd_value?: string | null;
     block_number: number;
+    /** The position, when the fees were netted into a deposit and never arrived (#229). */
+    netted_into_deposit?: string;
   }>;
   already_present: number;
   /** Liquidity the transaction returned, left out of the ledger (#156). */
-  principal_excluded?: Array<{ token_symbol: string; token_address: string; amount_human: string }>;
+  principal_excluded?: Array<{
+    token_symbol: string;
+    token_address: string;
+    amount_human: string;
+    /** How a Uniswap v4 withdrawal's principal was computed (#222). */
+    evidence?: {
+      position_id: string;
+      pool_id: string;
+      tick_lower: number;
+      tick_upper: number;
+      liquidity_removed: string;
+      swap: {
+        tx_hash: string;
+        block_number: number;
+        log_index: number;
+        sqrt_price_x96: string;
+        tick: number;
+        usdc_per_nock: string;
+      } | null;
+      statement: string;
+    };
+  }>;
+  /** A deposit into an open Uniswap v4 range: cost = paid + fees netted, per token (#229). */
+  deposit?: {
+    position_id: string;
+    pool_id: string;
+    tick_lower: number;
+    tick_upper: number;
+    liquidity_added: string;
+    liquidity_before: string;
+    cost: { usdc: string; nock: string };
+    paid: { usdc: string; nock: string };
+    /** Never arrived in the wallet as a transfer. */
+    fees_netted: { usdc: string; nock: string };
+    /** Arrived as a transfer: a token the deposit cost none of. */
+    fees_paid_out: { usdc: string; nock: string };
+    swap: {
+      tx_hash: string;
+      block_number: number;
+      log_index: number;
+      sqrt_price_x96: string;
+      tick: number;
+      usdc_per_nock: string;
+    };
+    growth_block: number;
+    statement: string;
+  };
   /** Only the gauge-proven AERO of an otherwise refused transaction was recorded (#222). */
   left_out?: {
     code: string;

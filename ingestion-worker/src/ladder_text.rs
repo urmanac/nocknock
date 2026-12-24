@@ -397,7 +397,11 @@ pub fn ladder_text(b: &Value) -> String {
         out.push_str(&format!("• At the top: {st}{}\n", or_v(t, "/note")));
     }
     let plan = match b.pointer("/reserve_check/accumulation_plan_unspent").filter(|v| !v.is_null()) {
-        Some(p) => format!("the accumulation plan's unspent ${}", or_v(p, "/usdc")),
+        Some(p) => {
+            // Why nothing is left to spend, for a plan its NOCK target ended (#228).
+            let ended = s(p, "/note").filter(|_| s(p, "/usdc") == Some("0.00")).map(|n| format!(" ({n})")).unwrap_or_default();
+            format!("the accumulation plan's unspent ${}{ended}", or_v(p, "/usdc"))
+        }
         None => format!("no accumulation plan ({})", or("/reserve_check/accumulation_plan_unspent_reason", "not configured")),
     };
     let tax = b

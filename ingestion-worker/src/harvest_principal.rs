@@ -16,6 +16,8 @@
 //! What cannot, and is refused with nothing recorded:
 //! - A Uniswap v4 `ModifyLiquidity` with a negative `liquidityDelta`: the event carries
 //!   no token amounts. (A v4 fee claim is a zero-delta decrease, which is not refused.)
+//!   The handler asks `v4_withdrawal` first, which computes the principal of a USDC/NOCK
+//!   withdrawal that is nothing else (#222); this refusal is for the rest.
 //! - An Aero basic (or v2-style) pool `Burn`: full-range liquidity returned.
 //! - A concentrated-liquidity pool `Burn` that releases tokens to an owner that is not a
 //!   known position manager: there is no `DecreaseLiquidity` to read it from.
@@ -489,7 +491,8 @@ pub(crate) fn block_before_tag(block_number: i64) -> Option<String> {
 /// A fee or reward claim only pays the wallet (#157). If the receipt shows the wallet
 /// paying out an ERC-20 (a 3-topic `Transfer` from the wallet: a 4-topic ERC-721
 /// `Transfer` is a position NFT moving, burned on withdrawal or staked), or the
-/// transaction sent ETH, it is a swap, a deposit or a purchase, not a claim. Pure.
+/// transaction sent ETH, it is a swap, a deposit or a purchase, not a claim. A Uniswap v4
+/// deposit is `v4_deposit`'s to judge (#229) and does not come here. Pure.
 pub(crate) fn check_is_claim(receipt: &serde_json::Value, tx_value_wei: u128, wallet: &str) -> Result<(), PrincipalRefusal> {
     let not_a_claim = |detail: String| PrincipalRefusal { code: "NOT_A_CLAIM", detail };
     if tx_value_wei > 0 {

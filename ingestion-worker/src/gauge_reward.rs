@@ -2,7 +2,8 @@
 //!
 //! The Aero app claims a staked position's AERO inside the transaction that withdraws or
 //! tops up the position. `record-harvest` refuses such a transaction, because what else it
-//! moves is principal it cannot split (PRINCIPAL_NOT_SEPARABLE) or a deposit (NOT_A_CLAIM).
+//! moves is principal it cannot split (PRINCIPAL_NOT_SEPARABLE) or a deposit (NOT_A_CLAIM, or
+//! DEPOSIT_NOT_SEPARABLE and NO_FEES_NETTED for a Uniswap v4 one).
 //! The AERO in it is still separable: the gauge states it in its own `EmissionsClaimed`
 //! event, and AERO is minted to the wallet for the same amount. Only that AERO is booked;
 //! every other leg is left out and named in the answer.
@@ -197,7 +198,8 @@ pub(crate) struct LeftOutLeg {
 /// What a recording of only the proven AERO left out, and why.
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub(crate) struct LeftOut {
-    /// The refusal the rest of the transaction got: PRINCIPAL_NOT_SEPARABLE | NOT_A_CLAIM.
+    /// The refusal the rest of the transaction got: PRINCIPAL_NOT_SEPARABLE | NOT_A_CLAIM |
+    /// DEPOSIT_NOT_SEPARABLE | NO_FEES_NETTED.
     pub(crate) code: String,
     pub(crate) reason: String,
     /// The gauges whose own claim events prove the AERO.
