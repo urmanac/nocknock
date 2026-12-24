@@ -113,6 +113,10 @@ struct Faults {
     refused: Vec<String>,
     /// Hashes whose receipt is null.
     no_receipt: HashSet<String>,
+    /// Hashes whose receipt the node refuses to give.
+    refused_receipts: HashSet<String>,
+    /// Blocks the node refuses to give with their transactions.
+    refused_blocks: HashSet<i64>,
     /// Hashes whose receipt names the block after the one the index names.
     moved: HashSet<String>,
     /// Hashes the index does not list.
@@ -128,6 +132,8 @@ struct Faults {
     bare_blocks: bool,
     /// A page is cut at its size and no key says that more follows.
     no_page_key: bool,
+    /// Every page is empty and names another one after it.
+    empty_pages: bool,
     /// The symbol the index states for every ERC-20.
     asset: Option<String>,
     delay: Duration,
@@ -195,14 +201,25 @@ impl Chain {
         if self.faults.no_method.iter().any(|m| m == method) {
             return json!({ "error": { "code": -32600, "message": format!("{}{method} is not available on your plan at http://{}/v2/SECRETKEY123", "x".repeat(self.faults.refusal_padding), self.host) } });
         }
+        let refusal = |what: &str| json!({ "error": { "code": -32000, "message": format!("{what} is not available") } });
+        if method == "eth_getTransactionReceipt" && self.faults.refused_receipts.contains(p[0].as_str().unwrap()) {
+            return refusal("this receipt");
+        }
         let result = match method {
             "eth_getBlockByNumber" => {
                 let b = if p[0] == "finalized" { self.pinned } else { block_arg(&p[0]).unwrap() };
-                let mut h = json!({ "number": format!("0x{b:x}"), "hash": format!("0x{b:064x}"), "timestamp": format!("0x{:x}", time_of(b)) });
-                if p[1] == true {
-                    let inside = self.txs.iter().filter(|(t, _)| num(t, "blockNumber") == b);
-                    h["transactions"] = inside.map(|(t, _)| if self.faults.bare_blocks { t["hash"].clone() } else { t.clone() }).collect();
+                if p[1] == true && self.faults.refused_blocks.contains(&b) {
+                    return refusal("this block");
                 }
+                let mut h = json!({ "number": format!("0x{b:x}"), "hash": format!("0x{b:064x}"), "timestamp": format!("0x{:x}", time_of(b)) });
+                let inside = self.txs.iter().filter(|(t, _)| num(t, "blockNumber") == b);
+                h["transactions"] = if p[1] == true {
+                    inside.map(|(t, _)| if self.faults.bare_blocks { t["hash"].clone() } else { t.clone() }).collect()
+                } else {
+                    // As hashes. Every block of Base begins with a deposit from L1 (its hash here
+                    // is ASSEMBLED from the block's number).
+                    std::iter::once(json!(format!("0x{b:064x}"))).chain(inside.map(|(t, _)| t["hash"].clone())).collect()
+                };
                 h
             }
             "eth_getTransactionCount" => {
@@ -232,6 +249,9 @@ impl Chain {
                 let direction = if q.get("toAddress").is_some() { "to" } else { "from" };
                 let all = self.entries(direction, category, block_arg(&q["fromBlock"]).unwrap(), block_arg(&q["toBlock"]).unwrap());
                 let at: usize = q.get("pageKey").map_or(0, |k| k.as_str().unwrap().parse().unwrap());
+                if self.faults.empty_pages {
+                    return json!({ "result": { "transfers": [], "pageKey": (at + 1).to_string() } });
+                }
                 let mut r = json!({ "transfers": all.iter().skip(at).take(self.page).collect::<Vec<_>>() });
                 if at + self.page < all.len() && !self.faults.no_page_key {
                     r["pageKey"] = json!((at + self.page).to_string());
@@ -693,6 +713,7 @@ async fn test_a_nonce_no_transaction_used_is_kept_only_on_a_signed_authorization
     let store = store_after_1255().await;
     let words = tap(&url, &store).await.stopped.unwrap();
     assert!(words.contains("nonce 1270: the wallet's count passed it in block 63640000, where the node lists neither"), "{words}");
+    assert!(words.contains("CREATE"), "an authorization is not the only way: {words}");
     let y = year_2026(&store).await;
     assert_eq!((&y["nonces"]["used_by_no_transaction"], &y["nonces"]["none_missing"]), (&json!([]), &json!(false)));
 
@@ -1166,6 +1187,219 @@ async fn test_no_request_starts_after_the_limit_even_inside_the_nonce_walk() {
     assert!(read.stopped.unwrap().contains("the read used its time; another tap goes on from here"));
 }
 
+// ---------------- What may not hold up everything after it ----------------
+
+/// `unsolicited` with its own hash.
+fn incoming(digit: char, block: i64) -> (Value, Value) {
+    many(1, digit, block)
+}
+
+fn hash_with(digit: char) -> String {
+    format!("0x{}", digit.to_string().repeat(64))
+}
+
+async fn tap_with(url: &str, store: &HistoryStore, budgets: HistoryBudgets) -> HistoryRead {
+    read_history(&Client::new(), url, store, WALLET, 2026, budgets).await
+}
+
+#[tokio::test]
+async fn test_hashes_the_node_always_refuses_do_not_end_every_later_read() {
+    // Three with others between them, and one of an earlier year.
+    let mut txs = real_txs();
+    txs.extend([incoming('a', 63_627_000), incoming('b', 63_628_600), incoming('c', 63_640_000), incoming('d', 45_000_000)]);
+    let refused: HashSet<String> = ['a', 'b', 'c'].map(hash_with).into();
+    let (url, chain) = node(txs, Faults { refused_receipts: refused.clone(), ..Default::default() }).await;
+    let store = store_after_1255().await;
+    tap(&url, &store).await;
+    // The wallet sends one more, which the index does not list: only the check finds it.
+    chain.lock().unwrap().txs.push(a_later_failure(PINNED + 50));
+    chain.lock().unwrap().pinned = PINNED + 100;
+    let words = tap(&url, &store).await.stopped.unwrap();
+    assert!(words.contains("2026: 3 listed transactions not stored"), "{words}");
+    let y = year_2026(&store).await;
+    assert_eq!((&y["checked_to_block"], &y["nonces"]["none_missing"], &y["backlog"]), (&json!(PINNED + 100), &json!(true), &json!(3)));
+    assert!(store.rows(WALLET).await.unwrap().iter().any(|r| r.tx_hash == hash_with('d')), "2025 was read");
+    // A read cut short does not forget that they failed before.
+    faults(&chain, |f| f.limited_methods = vec!["eth_getTransactionReceipt".to_string()]);
+    assert!(tap(&url, &store).await.stopped.unwrap().contains("HTTP 429"));
+    assert_eq!(asked(&chain, "eth_getTransactionReceipt"), 3, "429 stops at once");
+    for n in year_2026(&store).await["not_stored"].as_array().unwrap() {
+        assert_eq!(n["reason"], "the RPC answered with error -32000: this receipt is not available");
+    }
+    faults(&chain, |f| f.limited_methods.clear());
+    assert!(tap(&url, &store).await.stopped.unwrap().contains("2026: 3 listed transactions not stored"));
+    faults(&chain, |f| f.refused_receipts.clear());
+    assert_eq!(tap(&url, &store).await.stored, 3);
+}
+
+#[tokio::test]
+async fn test_a_node_that_gives_no_receipts_ends_the_read_early() {
+    let (url, chain) = node(real_txs(), Faults { no_method: vec!["eth_getTransactionReceipt".to_string()], ..Default::default() }).await;
+    let store = store_after_1255().await;
+    let words = tap(&url, &store).await.stopped.unwrap();
+    assert_eq!(asked(&chain, "eth_getTransactionReceipt"), 5, "one handful");
+    assert!(words.contains("0x") && words.contains("eth_getTransactionReceipt is not available"), "a hash is named: {words}");
+    // Those five are asked for last, so a node that recovers in part is read further.
+    faults(&chain, |f| f.no_method.clear());
+    assert_eq!(tap(&url, &store).await.stored, 16);
+}
+
+#[tokio::test]
+async fn test_known_hashes_the_node_always_refuses_are_named_and_passed() {
+    let mut txs = real_txs();
+    let digits = ['a', 'b', 'c', 'd', 'e'];
+    txs.extend(digits.map(|d| incoming(d, 63_640_000)));
+    let hashes = digits.map(hash_with);
+    let refused: HashSet<String> = hashes[..3].iter().cloned().collect();
+    let (url, _) = node(txs, Faults { unlisted: hashes.clone().into(), refused_receipts: refused, ..Default::default() }).await;
+    let store = store_after_1255().await;
+    if let HistoryStore::Mem(m) = &store {
+        m.lock().unwrap().known = hashes.to_vec();
+    }
+    let budgets = HistoryBudgets { at_once: 1, ..quick() };
+    let words = tap_with(&url, &store, budgets).await.stopped.unwrap();
+    assert!(words.contains(&hashes[2]), "it names the last one asked for: {words}");
+    let known = status(&store).await["known_hashes"].clone();
+    let why = "the RPC answered with error -32000: this receipt is not available";
+    let named = |reasons: &[&str]| json!(hashes.iter().zip(reasons).map(|(h, r)| json!({ "tx_hash": h, "reason": r })).collect::<Vec<_>>());
+    assert_eq!(known["not_stored"], named(&[why, why, why, "not asked for yet", "not asked for yet"]));
+    assert_eq!(known["checked_to_block"], PINNED);
+    let read = tap_with(&url, &store, budgets).await;
+    assert_eq!(read.stored, 2);
+    assert!(read.stopped.unwrap().contains("3 transactions that other tables name could not be read"));
+    assert_eq!(status(&store).await["known_hashes"]["not_stored"], named(&[why, why, why]));
+}
+
+#[tokio::test]
+async fn test_a_hash_a_listing_leaves_out_is_asked_for_and_not_forgotten() {
+    let mut txs = real_txs();
+    txs.push(incoming('a', 63_640_000));
+    let hash = hash_with('a');
+    let (url, chain) = node(txs, Faults { no_receipt: [hash.clone()].into(), ..Default::default() }).await;
+    let store = store_after_1255().await;
+    tap(&url, &store).await;
+    // The index leaves it out, and the node still has no receipt. Its block holds it.
+    faults(&chain, |f| f.unlisted = [hash.clone()].into());
+    for _ in 0..2 {
+        let read = tap(&url, &store).await;
+        assert!(read.stopped.expect("one is not stored").contains("2026: 1 listed transaction not stored"));
+        let y = year_2026(&store).await;
+        assert_eq!((&y["backlog"], &y["swept"], &y["not_on_chain"]), (&json!(1), &json!(false), &json!([])));
+        assert_eq!(y["not_stored"], json!([{ "tx_hash": hash, "block": 63_640_000, "reason": "the index no longer lists it; the node has no receipt for it" }]));
+    }
+    // The receipt is there; the index still leaves it out.
+    faults(&chain, |f| f.no_receipt.clear());
+    assert_eq!(tap(&url, &store).await, HistoryRead { stored: 1, stopped: None });
+    assert_eq!((&year_2026(&store).await["backlog"], &year_2026(&store).await["swept"]), (&json!(0), &json!(true)));
+}
+
+#[tokio::test]
+async fn test_a_hash_that_does_not_exist_is_let_go_on_its_blocks_word() {
+    let mut txs = real_txs();
+    txs.push(incoming('a', 63_640_000));
+    let hash = hash_with('a');
+    let (url, chain) = node(txs, Faults { no_receipt: [hash.clone()].into(), ..Default::default() }).await;
+    let store = store_after_1255().await;
+    tap(&url, &store).await;
+    // It was never there: no list, no receipt, and a block without it.
+    chain.lock().unwrap().txs.pop();
+    faults(&chain, |_| {});
+    assert_eq!(tap(&url, &store).await, HistoryRead { stored: 0, stopped: None });
+    let y = year_2026(&store).await;
+    assert_eq!((&y["backlog"], &y["swept"]), (&json!(0), &json!(true)));
+    assert_eq!((&y["not_on_chain"][0]["tx_hash"], &y["not_on_chain"][0]["block"]), (&json!(hash), &json!(63_640_000)));
+    assert!(y["not_on_chain"][0]["reason"].as_str().unwrap().contains("its block, read whole, does not hold it"));
+    // Listed after all, it is asked for like any other.
+    chain.lock().unwrap().txs.push(incoming('a', 63_640_000));
+    chain.lock().unwrap().pinned += 10;
+    faults(&chain, |f| f.no_receipt.clear());
+    assert_eq!(tap(&url, &store).await.stored, 1);
+}
+
+#[tokio::test]
+async fn test_a_held_cursor_does_not_keep_the_listing_on_the_same_pages() {
+    // One hash that cannot be stored, and more pages after it than a read lists.
+    let mut txs = real_txs();
+    txs.push(incoming('a', 63_640_000));
+    txs.extend("bcdef0123456789".chars().zip(1i64..).map(|(d, i)| incoming(d, 63_640_000 + i)));
+    let (url, chain) = node(txs, Faults { no_receipt: [hash_with('a')].into(), ..Default::default() }).await;
+    chain.lock().unwrap().page = 2;
+    let store = store_after_1255().await;
+    let budgets = HistoryBudgets { pages: 2, overlap_blocks: 0, ..quick() };
+    for _ in 0..12 {
+        tap_with(&url, &store, budgets).await;
+    }
+    let y = year_2026(&store).await;
+    assert_eq!((&y["not_sent_by_the_wallet"], &y["backlog"], &y["nonces"]["none_missing"]), (&json!(15), &json!(1), &json!(true)));
+    assert_eq!(y["covered"]["to_block"], 63_639_999, "still below the one not stored");
+}
+
+#[tokio::test]
+async fn test_a_listing_never_ends_where_it_began() {
+    // One transfer a page, one page a read: the first page past the cursor ends in the very
+    // next block, which may go on, so nothing would be gained by stopping there.
+    let (url, chain) = node(real_txs(), Faults::default()).await;
+    let store = store_after_1255().await;
+    tap(&url, &store).await;
+    chain.lock().unwrap().txs.extend("abcdef".chars().zip(1i64..).map(|(d, i)| incoming(d, PINNED + i)));
+    chain.lock().unwrap().pinned = PINNED + 100;
+    chain.lock().unwrap().page = 1;
+    let budgets = HistoryBudgets { pages: 1, ..quick() };
+    for _ in 0..8 {
+        tap_with(&url, &store, budgets).await;
+    }
+    let y = year_2026(&store).await;
+    assert_eq!((&y["not_sent_by_the_wallet"], &y["covered"]["to_block"]), (&json!(6), &json!(PINNED + 100)));
+}
+
+#[tokio::test]
+async fn test_empty_pages_without_an_end_are_given_up() {
+    let (url, chain) = node(real_txs(), Faults { empty_pages: true, ..Default::default() }).await;
+    let store = store_after_1255().await;
+    let words = tap(&url, &store).await.stopped.unwrap();
+    assert!(words.contains("the index gave 10 empty pages in a row and a key for one more"), "{words}");
+    assert_eq!(asked(&chain, "alchemy_getAssetTransfers"), 4 * 10 * 10, "four years, ten queries, ten pages");
+    assert_eq!(year_2026(&store).await["swept"], false);
+}
+
+#[test]
+fn test_only_a_block_read_whole_says_that_it_lacks_a_hash() {
+    let (hash, other) = (hash_with('a'), hash_with('b'));
+    let block = |list: Value| json!({ "number": "0x10", "transactions": list });
+    assert!(block_lacks(&block(json!([other])), 16, &hash));
+    assert!(!block_lacks(&block(json!([other])), 17, &hash), "another block");
+    assert!(!block_lacks(&block(json!([other, hash.to_uppercase().replace("0X", "0x")])), 16, &hash));
+    for not_whole in [json!([]), json!([other, null]), json!([other, { "hash": other }]), Value::Null] {
+        assert!(!block_lacks(&block(not_whole), 16, &hash));
+    }
+    assert!(!block_lacks(&Value::Null, 16, &hash), "the node does not have the block");
+}
+
+#[tokio::test]
+async fn test_a_first_year_before_the_chain_began_is_refused() {
+    let (url, _) = node(real_txs(), Faults::default()).await;
+    let store = HistoryStore::mem();
+    let read = read_history(&Client::new(), &url, &store, WALLET, 2020, quick()).await;
+    assert_eq!(read, HistoryRead { stored: 0, stopped: Some("wallet_history.first_year is 2020 and the chain began in 2023".to_string()) });
+    assert!(store.years(WALLET).await.unwrap().is_empty(), "no year that has no block");
+}
+
+#[tokio::test]
+async fn test_a_refusal_in_the_nonce_walk_does_not_hide_the_nonces_after_it() {
+    // The index lists none of 1257, 1261 (it failed) and 1266; the node refuses the first's block.
+    let block = num(&real_tx(1257).0, "blockNumber");
+    let left_out: HashSet<String> = [1257, 1266].map(hash_of).into();
+    let (url, chain) = node(real_txs(), Faults { unlisted: left_out, refused_blocks: [block].into(), ..Default::default() }).await;
+    let store = store_after_1255().await;
+    let read = tap(&url, &store).await;
+    assert_eq!(read.stored, 15);
+    let words = read.stopped.unwrap();
+    assert!(words.contains("nonce 1257: the RPC answered with error -32000: this block is not available"), "{words}");
+    assert_eq!(year_2026(&store).await["nonces"]["missing"], json!([{ "from": 1257, "to": 1257 }]));
+    faults(&chain, |f| f.refused_blocks.clear());
+    assert_eq!(tap(&url, &store).await, HistoryRead { stored: 1, stopped: None });
+}
+
 // ---------------- The routes ----------------
 
 const TEST_TOKEN: &str = "wallet-history-test-session";
@@ -1343,7 +1577,9 @@ async fn test_wallet_history_sql_against_a_scratch_database() {
     let known = altered(&unsolicited(63_641_000), 'd', 63_641_000, STRANGER);
     let known_hash = known.0["hash"].as_str().unwrap().to_string();
     txs.push(known);
-    let (node_url, chain) = node(txs, Faults { unlisted: [known_hash.clone()].into(), no_receipt: [hash_of(1262)].into(), asset: Some("SPAM\0\0".to_string()), ..Default::default() }).await;
+    // One that is listed in the first round only and does not exist.
+    txs.push(incoming('9', 63_642_000));
+    let (node_url, chain) = node(txs, Faults { unlisted: [known_hash.clone()].into(), no_receipt: [hash_of(1262), hash_with('9')].into(), asset: Some("SPAM\0\0".to_string()), ..Default::default() }).await;
     let (pg, mem) = (HistoryStore::Pg(db.clone()), store_after_1255().await);
     pg.save_year(WALLET, &the_past()).await.unwrap();
     if let HistoryStore::Mem(m) = &mem {
@@ -1367,8 +1603,10 @@ async fn test_wallet_history_sql_against_a_scratch_database() {
         assert_eq!(pg.rows(WALLET).await.unwrap(), mem.rows(WALLET).await.unwrap(), "round {round}");
         assert_eq!(without_clock(status(&pg).await), without_clock(status(&mem).await), "round {round}");
         faults(&chain, |f| f.no_receipt.clear());
+        chain.lock().unwrap().txs.retain(|(t, _)| t["hash"] != hash_with('9').as_str());
     }
     let s = status(&pg).await;
+    assert_eq!((&s["years"][0]["not_on_chain"][0]["tx_hash"], &s["years"][0]["backlog"]), (&json!(hash_with('9')), &json!(0)));
     assert_eq!((&s["transactions"], &s["years"][0]["nonces"]["none_missing"], &s["years"][0]["eth"]["unexplained_wei"]), (&json!(18), &json!(true), &json!("0")));
     assert_eq!(s["known_hashes_the_index_missed"], json!([known_hash]));
     assert_eq!((&s["last_error"], &s["years"][1]["listed_again"]["done"], &s["known_hashes"]["checked_to_block"]), (&Value::Null, &json!(true), &json!(PINNED)));

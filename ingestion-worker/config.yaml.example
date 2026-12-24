@@ -593,6 +593,6 @@ market_data:
 # The wallet's transaction inventory (#56): every transaction the wallet took part in on
 # Base, read on a signed-in viewer's POST /v1/history/backfill and never by a cycle.
 # first_year is the UTC year read first; later years follow it, then earlier ones back to
-# the chain's first block. 2026 when unset.
+# the chain's first block. 2026 when unset. A year before Base began (2023) is refused.
 # wallet_history:
 #   first_year: 2026

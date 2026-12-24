@@ -258,7 +258,7 @@ impl HistoryStore {
     pub(crate) async fn cursors(&self, wallet: &str) -> Result<Vec<CursorRow>> {
         match self {
             HistoryStore::Pg(db) => sqlx::query(
-                "SELECT year, direction, category, through_block, listed_late, last_error, listings, listed_at, settled, unstored \
+                "SELECT year, direction, category, through_block, listed_late, last_error, listings, listed_at, settled, unstored, listed_to_block \
                  FROM wallet_scan_cursors WHERE network = $1 AND wallet = $2",
             )
             .bind(HISTORY_NETWORK)
@@ -272,6 +272,7 @@ impl HistoryStore {
                     direction: r.try_get("direction")?,
                     category: r.try_get("category")?,
                     through: r.try_get("through_block")?,
+                    listed_to: r.try_get("listed_to_block")?,
                     listed_late: r.try_get("listed_late")?,
                     last_error: r.try_get("last_error")?,
                     listings: r.try_get("listings")?,
@@ -291,11 +292,12 @@ impl HistoryStore {
             HistoryStore::Pg(db) => {
                 sqlx::query(
                     "INSERT INTO wallet_scan_cursors (network, wallet, year, direction, category, through_block, listed_late, last_error, \
-                        listings, listed_at, settled, unstored) \
-                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) \
+                        listings, listed_at, settled, unstored, listed_to_block) \
+                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) \
                      ON CONFLICT (network, wallet, year, direction, category) DO UPDATE SET \
                         through_block = EXCLUDED.through_block, listed_late = EXCLUDED.listed_late, last_error = EXCLUDED.last_error, \
-                        listings = EXCLUDED.listings, listed_at = EXCLUDED.listed_at, settled = EXCLUDED.settled, unstored = EXCLUDED.unstored, updated_at = NOW()",
+                        listings = EXCLUDED.listings, listed_at = EXCLUDED.listed_at, settled = EXCLUDED.settled, unstored = EXCLUDED.unstored, \
+                        listed_to_block = EXCLUDED.listed_to_block, updated_at = NOW()",
                 )
                 .bind(HISTORY_NETWORK)
                 .bind(wallet)
@@ -309,6 +311,7 @@ impl HistoryStore {
                 .bind(c.listed_at)
                 .bind(c.settled)
                 .bind(json!(c.unstored))
+                .bind(c.listed_to)
                 .execute(db)
                 .await?;
                 Ok(())
@@ -327,7 +330,7 @@ impl HistoryStore {
         match self {
             HistoryStore::Pg(db) => sqlx::query(
                 "SELECT year, first_block, last_block, checked_block, nonce_start, nonce_end, balance_start_wei, balance_end_wei, \
-                        nonces_without_transaction, check_error \
+                        nonces_without_transaction, not_on_chain, check_error \
                  FROM wallet_scan_years WHERE network = $1 AND wallet = $2 ORDER BY year",
             )
             .bind(HISTORY_NETWORK)
@@ -348,6 +351,7 @@ impl HistoryStore {
                     balance_start_wei: balance("balance_start_wei")?,
                     balance_end_wei: balance("balance_end_wei")?,
                     nonces_without_transaction: serde_json::from_value(used)?,
+                    not_on_chain: serde_json::from_value(r.try_get("not_on_chain")?)?,
                     check_error: r.try_get("check_error")?,
                 })
             })
@@ -362,13 +366,13 @@ impl HistoryStore {
             HistoryStore::Pg(db) => {
                 sqlx::query(
                     "INSERT INTO wallet_scan_years (network, wallet, year, first_block, last_block, checked_block, nonce_start, nonce_end, \
-                        balance_start_wei, balance_end_wei, nonces_without_transaction, check_error) \
-                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) \
+                        balance_start_wei, balance_end_wei, nonces_without_transaction, check_error, not_on_chain) \
+                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) \
                      ON CONFLICT (network, wallet, year) DO UPDATE SET \
                         first_block = EXCLUDED.first_block, last_block = EXCLUDED.last_block, checked_block = EXCLUDED.checked_block, \
                         nonce_start = EXCLUDED.nonce_start, nonce_end = EXCLUDED.nonce_end, balance_start_wei = EXCLUDED.balance_start_wei, \
                         balance_end_wei = EXCLUDED.balance_end_wei, nonces_without_transaction = EXCLUDED.nonces_without_transaction, \
-                        check_error = EXCLUDED.check_error, updated_at = NOW()",
+                        check_error = EXCLUDED.check_error, not_on_chain = EXCLUDED.not_on_chain, updated_at = NOW()",
                 )
                 .bind(HISTORY_NETWORK)
                 .bind(wallet)
@@ -382,6 +386,7 @@ impl HistoryStore {
                 .bind(y.balance_end_wei.map(|v| v.to_string()))
                 .bind(json!(y.nonces_without_transaction))
                 .bind(&y.check_error)
+                .bind(json!(y.not_on_chain))
                 .execute(db)
                 .await?;
                 Ok(())

@@ -8,16 +8,19 @@
 //!    Base's block time has changed.
 //! 2. In a year, ten queries of the node's transfer index (two directions, five
 //!    categories), each with its own cursor, then receipts and transactions oldest first.
-//!    A cursor stops below the first hash that was not stored. A closed year is listed
-//!    whole again by later reads until a listing a day or more after its end brings
-//!    nothing new: the index can be behind the chain.
+//!    A cursor stops below the first hash that was not stored. A hash it waits for that
+//!    the index no longer lists is asked for all the same (`let_go`). A closed year is
+//!    listed whole again by later reads until a listing a day or more after its end
+//!    brings nothing new: the index can be behind the chain.
 //! 3. The account's nonce and balance at the year's edges, whether or not every hash was
 //!    stored. A nonce nobody holds is looked for by bisecting eth_getTransactionCount and
 //!    reading that block: this is how a failed transaction is found if the index does not
 //!    list it.
 //! 4. Last, the hashes other tables hold and the sweep did not list.
 //!
-//! HTTP 429 stops the read, as a node that does not answer does. What was stored stays,
+//! HTTP 429 stops the read, as a node that does not answer does. One hash, nonce or block
+//! the node does not give is named and passed over, so that nothing after it waits for it
+//! for ever; what failed in an earlier read is asked for last. What was stored stays,
 //! and the next tap goes on from the cursors. A read that went through every year says
 //! what it left open (`left_to_read`). The RPC URL is in no log, error or answer.
 use crate::history::*;
@@ -53,7 +56,7 @@ pub(crate) struct HistoryBudgets {
     /// Transactions fetched at once, two requests each.
     pub(crate) at_once: usize,
     pub(crate) transactions: usize,
-    /// Pages of each of a year's ten queries, beyond what an earlier read had listed.
+    /// Pages of each of a year's ten queries, beyond what an earlier listing reached.
     pub(crate) pages: usize,
     /// Missing nonces looked for.
     pub(crate) nonces: usize,
@@ -81,7 +84,8 @@ impl Default for HistoryBudgets {
 
 pub(crate) const HISTORY_COOLDOWN_SECONDS: u64 = 60;
 const REQUEST_ATTEMPTS: u32 = 2;
-/// This many transactions in a row that the node refused or left unanswered end the read.
+/// This many transactions in a row that the node refused or left unanswered end the read,
+/// not counting those that failed in an earlier one.
 const FAILURES_IN_A_ROW: usize = 3;
 /// How many problems of one year's account check are kept in words.
 const PROBLEMS_NAMED: usize = 5;
@@ -118,12 +122,29 @@ enum Stop {
     Because(String),
 }
 
+impl Stop {
+    fn words(&self) -> String {
+        match self {
+            Stop::Limited => NodeFailure::Limited.words(),
+            Stop::Because(why) => why.clone(),
+        }
+    }
+}
+
 impl From<NodeFailure> for Stop {
     fn from(f: NodeFailure) -> Stop {
         match f {
             NodeFailure::Limited => Stop::Limited,
             f => Stop::Because(f.words()),
         }
+    }
+}
+
+/// A failure in words when the read goes on after it. HTTP 429 and the time limit end it.
+fn passed_over(f: NodeFailure) -> std::result::Result<String, Stop> {
+    match f {
+        NodeFailure::Limited | NodeFailure::OutOfTime => Err(f.into()),
+        f => Ok(f.words()),
     }
 }
 
@@ -272,6 +293,17 @@ async fn fetch(node: &Node, hash: &str, index_block: Option<i64>, pinned: i64) -
 
 // ---------------- One read ----------------
 
+/// A transaction to ask for.
+struct Wanted {
+    hash: String,
+    /// The block the index names. None: the receipt decides.
+    block: Option<i64>,
+    /// What the index says of it.
+    entries: Vec<Value>,
+    /// Another table names it, and not the index: it may be another wallet's.
+    known: bool,
+}
+
 struct Reader<'a> {
     node: Arc<Node>,
     store: &'a HistoryStore,
@@ -285,6 +317,10 @@ struct Reader<'a> {
     cursors: Vec<CursorRow>,
     /// Why each hash asked for in this read is not stored.
     missed: BTreeMap<String, String>,
+    /// The same of earlier reads.
+    failed_before: BTreeMap<String, String>,
+    /// Known hashes whose receipt does not name the wallet.
+    of_others: BTreeSet<String>,
     known: Option<KnownHashes>,
     stored: usize,
     walked: usize,
@@ -321,7 +357,13 @@ impl Reader<'_> {
         }
         let start = new_year(year).ok_or_else(|| Stop::Because(format!("{year} is not a year")))?;
         let (mut before, mut at_or_after) = (0i64, self.years.range(year..).next().map_or(self.pinned, |(_, y)| y.first_block));
-        let first = if self.node.header_at(0).await?.2 >= start {
+        let began = self.node.header_at(0).await?.2;
+        // Only the configured year can be one without a block: earlier ones are not read
+        // once the chain's first block is reached.
+        if began.year() > year {
+            return Err(Stop::Because(format!("wallet_history.first_year is {year} and the chain began in {}", began.year())));
+        }
+        let first = if began >= start {
             0
         } else {
             while at_or_after - before > 1 {
@@ -351,6 +393,7 @@ impl Reader<'_> {
             direction: direction.to_string(),
             category: category.to_string(),
             through: first - 1,
+            listed_to: first - 1,
             ..Default::default()
         });
         self.cursors.len() - 1
@@ -365,11 +408,11 @@ impl Reader<'_> {
         let mut from = if again { first } else { first.max(c.through.saturating_add(1).saturating_sub(self.budgets.overlap_blocks)) };
         let mut entries: Vec<IndexEntry> = Vec::new();
         let mut key: Option<String> = None;
-        let mut pages = 0;
-        // The limit counts from the cursor on: what lies below it was listed before, and a
-        // read that stopped in there would never get past it.
-        while pages < self.budgets.pages || entries.last().is_some_and(|e| e.block <= c.through) {
-            pages += 1;
+        // The limit counts pages that go beyond what an earlier listing reached. What lies
+        // below was listed before, and a read that stopped in there would never get past it.
+        let reached = c.listed_to.max(c.through);
+        let (mut pages, mut empty) = (0, 0);
+        loop {
             let params = index_params(&self.wallet, &c.direction, &c.category, from, end, key.as_deref());
             let page = match self.node.ask("alchemy_getAssetTransfers", params).await {
                 Ok(result) => parse_index_page(&result, &self.wallet, &c.direction, &c.category, (entries.last().map_or(from, |e| e.block.max(from)), end)),
@@ -378,22 +421,29 @@ impl Reader<'_> {
             };
             let page = page.and_then(|(more, next)| {
                 let full_at = more.last().filter(|_| next.is_none() && more.len() >= INDEX_PAGE_SIZE).map(|e| e.block);
+                empty = if more.is_empty() { empty + 1 } else { 0 };
                 match full_at {
                     Some(block) if block == from => Err(format!("block {block}: a full page of one block and no key for the next page")),
                     _ if next.is_some() && next == key => Err("the index gave the same key for the next page twice".to_string()),
+                    _ if next.is_some() && empty >= self.budgets.pages => Err(format!("the index gave {empty} empty pages in a row and a key for one more")),
                     _ => Ok((more, next, full_at)),
                 }
             });
-            match page {
+            let through = match page {
                 Ok((more, next, full_at)) => {
                     entries.extend(more);
                     key = next;
-                    // A full page and no key: not taken for the last one. Its last block is
-                    // listed again, from its start.
-                    if let Some(block) = full_at {
-                        entries.retain(|e| e.block < block);
-                        from = block;
-                        continue;
+                    match full_at {
+                        // A full page and no key: not taken for the last one. Its last block is
+                        // listed again, from its start.
+                        Some(block) => {
+                            entries.retain(|e| e.block < block);
+                            from = block;
+                            block - 1
+                        }
+                        None if key.is_none() => return Ok(Some(Listed { cursor, entries, through: end, again, late: 0 })),
+                        // The last block listed may go on in the next page.
+                        None => entries.last().map_or(from, |e| e.block) - 1,
                     }
                 }
                 Err(why) => {
@@ -401,14 +451,15 @@ impl Reader<'_> {
                     self.store.save_cursor(&self.wallet, &self.cursors[cursor]).await.map_err(database)?;
                     return Ok(None);
                 }
-            }
-            if key.is_none() {
-                return Ok(Some(Listed { cursor, entries, through: end, again, late: 0 }));
+            };
+            // Only a page that gained a block can be the last of a read.
+            if through > reached {
+                pages += 1;
+                if pages >= self.budgets.pages {
+                    return Ok(Some(Listed { cursor, entries, through, again, late: 0 }));
+                }
             }
         }
-        // More pages are left. The last block listed may go on in the next one.
-        let through = entries.last().map_or(from - 1, |e| e.block - 1);
-        Ok(Some(Listed { cursor, entries, through, again, late: 0 }))
     }
 
     /// Some(why) when the database refuses this one row; the read goes on without it.
@@ -430,20 +481,24 @@ impl Reader<'_> {
         !self.missed.contains_key(hash) && self.rows.get(hash).is_some_and(|r| r.block == block)
     }
 
-    /// Read and store `todo` (block, hash, entries), oldest first, a few at a time. What
-    /// could not be stored goes to `missed`. A 429 stops the read after the same handful
-    /// is stored. One transaction the node cannot give is passed over, so that it does not
-    /// block those after it for ever; several in a row stop the read.
-    async fn store_all(&mut self, todo: &[(i64, String, Vec<Value>)]) -> std::result::Result<(), Stop> {
-        let mut failing = 0;
+    /// Read and store `todo`, in its order, a few at a time. What could not be stored goes
+    /// to `missed`. A 429 stops the read after the same handful is stored. One transaction
+    /// the node cannot give is passed over; several in a row stop the read, for the node may
+    /// be down. Those that failed in an earlier read come last and do not count: they would
+    /// stand next to each other in every later read and end it.
+    async fn store_all(&mut self, todo: Vec<Wanted>) -> std::result::Result<(), Stop> {
+        let (again, mut todo): (Vec<Wanted>, Vec<Wanted>) = todo.into_iter().partition(|w| self.failed_before.contains_key(&w.hash));
+        let new = todo.len();
+        todo.extend(again);
+        let (mut failing, mut asked) = (0, 0);
         for handful in todo.chunks(self.budgets.at_once.max(1)) {
             if self.stored >= self.budgets.transactions {
                 return Err(Stop::Because(format!("the read stored its {} transactions; another tap goes on from here", self.budgets.transactions)));
             }
             let mut tasks = tokio::task::JoinSet::new();
-            for (i, (block, hash, _)) in handful.iter().enumerate() {
-                let (node, hash, block, pinned) = (self.node.clone(), hash.clone(), *block, self.pinned);
-                tasks.spawn(async move { (i, fetch(&node, &hash, Some(block), pinned).await) });
+            for (i, w) in handful.iter().enumerate() {
+                let (node, hash, block, pinned) = (self.node.clone(), w.hash.clone(), w.block, self.pinned);
+                tasks.spawn(async move { (i, fetch(&node, &hash, block, pinned).await) });
             }
             let mut answers = BTreeMap::new();
             while let Some(done) = tasks.join_next().await {
@@ -452,37 +507,49 @@ impl Reader<'_> {
             }
             let mut stop = None;
             for (i, answer) in answers {
-                let (_, hash, entries) = &handful[i];
+                let w = &handful[i];
+                let mut node_failed = false;
                 let why = match answer {
-                    Ok(mut found) => {
-                        found.0.absorb(entries);
+                    Ok(found) if w.known && !names_wallet(&found.1, &self.wallet) => {
+                        self.of_others.insert(w.hash.clone());
                         failing = 0;
+                        continue;
+                    }
+                    Ok(mut found) => {
+                        found.0.absorb(&w.entries);
+                        if w.known {
+                            found.0.found_by = "known_hash".to_string();
+                        }
                         match self.insert(found).await? {
-                            None => continue,
+                            None => {
+                                failing = 0;
+                                continue;
+                            }
                             Some(why) => why,
                         }
                     }
-                    Err(Miss::Because(why)) => {
-                        failing = 0;
-                        why
-                    }
-                    Err(Miss::Node(f @ (NodeFailure::Limited | NodeFailure::OutOfTime))) => {
-                        stop = Some(f.into());
-                        continue;
-                    }
-                    Err(Miss::Node(f)) => {
-                        failing += 1;
-                        f.words()
-                    }
+                    Err(Miss::Because(why)) => why,
+                    Err(Miss::Node(f)) => match passed_over(f) {
+                        Ok(why) => {
+                            node_failed = true;
+                            why
+                        }
+                        Err(s) => {
+                            stop = Some(s);
+                            continue;
+                        }
+                    },
                 };
+                failing = if node_failed && asked + i < new { failing + 1 } else { 0 };
                 if failing >= FAILURES_IN_A_ROW && stop.is_none() {
-                    stop = Some(Stop::Because(why.clone()));
+                    stop = Some(Stop::Because(format!("the node gave none of {failing} transactions in a row, the last {} ({why}); another tap goes on", w.hash)));
                 }
-                self.missed.insert(hash.clone(), why);
+                self.missed.insert(w.hash.clone(), why);
             }
             if let Some(stop) = stop {
                 return Err(stop);
             }
+            asked += handful.len();
         }
         Ok(())
     }
@@ -518,7 +585,16 @@ impl Reader<'_> {
                 c.listed_at = Some(self.pinned_at);
             }
         }
-        let mut todo = Vec::new();
+        // What a cursor waits for and no query lists any more.
+        let listed_now: BTreeSet<&String> = found.keys().map(|(_, hash)| hash).collect();
+        let unlisted: BTreeSet<(i64, String)> = listed
+            .iter()
+            .flat_map(|l| self.cursors[l.cursor].unstored.iter().filter(|u| u.block <= l.through))
+            .filter(|u| !listed_now.contains(&u.tx_hash) && !self.is_let_go(year, &u.tx_hash, u.block))
+            .map(|u| (u.block, u.tx_hash.clone()))
+            .collect();
+        let asked_for: BTreeSet<&String> = unlisted.iter().map(|(_, hash)| hash).filter(|h| !self.rows.contains_key(*h)).collect();
+        let mut todo: Vec<Wanted> = asked_for.into_iter().map(|hash| Wanted { hash: hash.clone(), block: None, entries: Vec::new(), known: false }).collect();
         for ((block, hash), entries) in found {
             match self.rows.get(&hash) {
                 Some(row) if row.block == block => {
@@ -539,10 +615,13 @@ impl Reader<'_> {
                     let why = format!("the index lists it in block {block} and the stored receipt names block {}", row.block);
                     self.missed.insert(hash, why);
                 }
-                None => todo.push((block, hash, entries)),
+                None => todo.push(Wanted { hash, block: Some(block), entries, known: false }),
             }
         }
-        let outcome = self.store_all(&todo).await;
+        let outcome = match self.store_all(todo).await {
+            Ok(()) => self.let_go(year, &unlisted).await,
+            stopped => stopped,
+        };
         self.move_cursors(span, &listed).await?;
         outcome?;
         if listed.iter().any(|l| l.through < end) {
@@ -551,22 +630,66 @@ impl Reader<'_> {
         Ok(listed)
     }
 
+    fn is_let_go(&self, year: i32, hash: &str, block: i64) -> bool {
+        self.years.get(&year).is_some_and(|y| y.not_on_chain.iter().any(|(h, b)| h == hash && *b == block))
+    }
+
+    /// Of the hashes no query lists any more: those that do not exist are kept on the year
+    /// and waited for no longer. Only on evidence, because an index that is behind leaves
+    /// out real ones: the node has no receipt, and the finalized block the index had named,
+    /// read whole, does not hold it. Without both answers the cursor waits on.
+    async fn let_go(&mut self, year: i32, unlisted: &BTreeSet<(i64, String)>) -> std::result::Result<(), Stop> {
+        for (block, hash) in unlisted {
+            if self.rows.contains_key(hash) || *block > self.pinned {
+                continue;
+            }
+            let evidence = async {
+                Ok(self.node.ask("eth_getTransactionReceipt", json!([hash])).await?.is_null()
+                    && block_lacks(&self.node.ask("eth_getBlockByNumber", json!([format!("0x{block:x}"), false])).await?, *block, hash))
+            };
+            match evidence.await {
+                Ok(false) => {}
+                Ok(true) => {
+                    let mut y = self.years[&year].clone();
+                    y.not_on_chain.push((hash.clone(), *block));
+                    self.save_year(y).await?;
+                }
+                Err(f) => {
+                    passed_over(f)?; // `missed` says why it is not stored
+                }
+            }
+        }
+        Ok(())
+    }
+
     /// Every cursor that was listed, whatever stopped the read: up to what it listed, and
     /// never past a hash of its own that is not stored. A hash an earlier read could not
-    /// store stays named until it is stored or its blocks are listed without it.
+    /// store stays named until it is stored or let go; that a listing leaves it out proves
+    /// nothing.
     async fn move_cursors(&mut self, span: Span, listed: &[Listed]) -> std::result::Result<(), Stop> {
         for l in listed {
-            let mut unstored: BTreeMap<(i64, String), Option<String>> = BTreeMap::new();
+            let mut unstored: BTreeMap<(i64, String), Unstored> = BTreeMap::new();
+            let why = |hash: &str| self.missed.get(hash).or_else(|| self.failed_before.get(hash)).cloned();
             for e in l.entries.iter().filter(|e| !self.is_stored(&e.tx_hash, e.block)) {
-                unstored.insert((e.block, e.tx_hash.clone()), self.missed.get(&e.tx_hash).cloned());
+                unstored.insert((e.block, e.tx_hash.clone()), Unstored { tx_hash: e.tx_hash.clone(), block: e.block, reason: why(&e.tx_hash), unlisted: false });
             }
-            for u in self.cursors[l.cursor].unstored.iter().filter(|u| u.block > l.through && !self.is_stored(&u.tx_hash, u.block)) {
-                unstored.entry((u.block, u.tx_hash.clone())).or_insert_with(|| u.reason.clone());
+            for u in &self.cursors[l.cursor].unstored {
+                let left_out = u.block <= l.through;
+                let done = if left_out {
+                    // Stored: the receipt has said which block it is in.
+                    self.rows.contains_key(&u.tx_hash) || self.is_let_go(span.year, &u.tx_hash, u.block)
+                } else {
+                    self.is_stored(&u.tx_hash, u.block)
+                };
+                if !done {
+                    unstored.entry((u.block, u.tx_hash.clone())).or_insert_with(|| Unstored { reason: why(&u.tx_hash), unlisted: left_out || u.unlisted, ..u.clone() });
+                }
             }
             let first_unstored = unstored.keys().next().map_or(i64::MAX, |(block, _)| block - 1);
             let c = &mut self.cursors[l.cursor];
             c.through = l.through.min(first_unstored).max(span.first - 1);
-            c.unstored = unstored.into_iter().map(|((block, tx_hash), reason)| Unstored { tx_hash, block, reason }).collect();
+            c.listed_to = c.listed_to.max(l.through);
+            c.unstored = unstored.into_values().collect();
             c.last_error = None;
             c.settled = span.last.is_some()
                 && l.again
@@ -586,15 +709,11 @@ impl Reader<'_> {
         let mut problems = Vec::new();
         let outcome = match self.check_edges(&mut y, first, end).await {
             Ok(()) => self.walk(&mut y, first, end, listed, &mut problems).await,
-            e => e,
+            Err(f) => passed_over(f).map(|why| problems.push(why)),
         };
-        let stop = match outcome {
-            Ok(()) => None,
-            Err(f) => {
-                problems.push(f.words());
-                if matches!(f, NodeFailure::Refused(_)) { None } else { Some(f.into()) }
-            }
-        };
+        if let Err(stop) = &outcome {
+            problems.push(stop.words());
+        }
         let more = problems.len().saturating_sub(PROBLEMS_NAMED);
         problems.truncate(PROBLEMS_NAMED);
         if more > 0 {
@@ -602,7 +721,7 @@ impl Reader<'_> {
         }
         y.check_error = (!problems.is_empty()).then(|| problems.join("; "));
         self.save_year(y).await?;
-        stop.map_or(Ok(()), Err)
+        outcome
     }
 
     async fn check_edges(&mut self, y: &mut YearRow, first: i64, end: i64) -> std::result::Result<(), NodeFailure> {
@@ -621,10 +740,27 @@ impl Reader<'_> {
         Ok(())
     }
 
+    /// The block in `low..=high` in which the account's count passed nonce `n`, with its
+    /// transactions.
+    async fn block_of_nonce(&self, n: i64, mut low: i64, mut high: i64) -> std::result::Result<(i64, Value), NodeFailure> {
+        while low < high {
+            let mid = low + (high - low) / 2;
+            if self.node.nonce_count(&self.wallet, mid).await? > n { high = mid } else { low = mid + 1 }
+        }
+        Ok((low, self.node.ask("eth_getBlockByNumber", json!([format!("0x{low:x}"), true])).await?))
+    }
+
+    /// The account's count before a block and after it.
+    async fn counts_around(&self, block: i64) -> std::result::Result<(i64, i64), NodeFailure> {
+        let before = if block == 0 { 0 } else { self.node.nonce_count(&self.wallet, block - 1).await? };
+        Ok((before, self.node.nonce_count(&self.wallet, block).await?))
+    }
+
     /// For each missing nonce: the block in which the account's count passed it, and the
-    /// transaction there. `listed` is what the index gave for this year: a transaction of it
+    /// transaction there. A nonce the node gives no answer for is named, and the ones after
+    /// it are looked for. `listed` is what the index gave for this year: a transaction of it
     /// that is stored here after all takes its entries along.
-    async fn walk(&mut self, y: &mut YearRow, first: i64, end: i64, listed: &[Listed], problems: &mut Vec<String>) -> std::result::Result<(), NodeFailure> {
+    async fn walk(&mut self, y: &mut YearRow, first: i64, end: i64, listed: &[Listed], problems: &mut Vec<String>) -> std::result::Result<(), Stop> {
         let (Some(start), Some(stop)) = (y.nonce_start, y.nonce_end) else { return Ok(()) };
         // nonce -> block, of what the wallet sent in this year.
         let mut held: BTreeMap<i64, i64> =
@@ -639,13 +775,15 @@ impl Reader<'_> {
             }
             self.walked += 1;
             // The least block whose count is above n lies between the neighbours' blocks.
-            let mut low = held.range(..n).next_back().map_or(first, |(_, b)| *b);
-            let mut high = held.range(n..).next().map_or(end, |(_, b)| *b);
-            while low < high {
-                let mid = low + (high - low) / 2;
-                if self.node.nonce_count(&self.wallet, mid).await? > n { high = mid } else { low = mid + 1 }
-            }
-            let block = self.node.ask("eth_getBlockByNumber", json!([format!("0x{low:x}"), true])).await?;
+            let from = held.range(..n).next_back().map_or(first, |(_, b)| *b);
+            let to = held.range(n..).next().map_or(end, |(_, b)| *b);
+            let (low, block) = match self.block_of_nonce(n, from, to).await {
+                Ok(found) => found,
+                Err(f) => {
+                    problems.push(format!("nonce {n}: {}", passed_over(f)?));
+                    continue;
+                }
+            };
             let Some(mine) = sent_in_block(&block, low, &self.wallet) else {
                 problems.push(format!("nonce {n}: the transactions of block {low} cannot be read"));
                 continue;
@@ -656,15 +794,14 @@ impl Reader<'_> {
                 // authorization for n that the wallet signed.
                 if !authorized_in_block(&block, &self.wallet, n) {
                     problems.push(format!(
-                        "nonce {n}: the wallet's count passed it in block {low}, where the node lists neither its transaction nor an authorization the wallet signed for it"
+                        "nonce {n}: the wallet's count passed it in block {low}, where the node lists neither its transaction nor an authorization the wallet signed for it \
+                         (a CREATE run by code the wallet delegated to also uses a nonce, and is not proved here)"
                     ));
                 } else {
-                    let before = if low == 0 { 0 } else { self.node.nonce_count(&self.wallet, low - 1).await? };
-                    let after = self.node.nonce_count(&self.wallet, low).await?;
-                    if before <= n && n < after && after - before > mine.len() as i64 {
-                        y.nonces_without_transaction.push((n, low));
-                    } else {
-                        problems.push(format!("nonce {n}: the node's counts at block {low} and its transactions disagree"));
+                    match self.counts_around(low).await {
+                        Ok((before, after)) if before <= n && n < after && after - before > mine.len() as i64 => y.nonces_without_transaction.push((n, low)),
+                        Ok(_) => problems.push(format!("nonce {n}: the node's counts at block {low} and its transactions disagree")),
+                        Err(f) => problems.push(format!("nonce {n}: {}", passed_over(f)?)),
                     }
                 }
             }
@@ -680,17 +817,16 @@ impl Reader<'_> {
                             if !found.0.absorb(&entries) {
                                 found.0.found_by = "nonce_walk".to_string();
                             }
-                            match self.insert(found).await {
-                                Ok(None) => {
+                            match self.insert(found).await? {
+                                None => {
                                     held.insert(nonce, low);
                                     continue;
                                 }
-                                Ok(Some(why)) => why,
-                                Err(_) => return Err(NodeFailure::Silent("the database did not take a row, so the read stopped".to_string())),
+                                Some(why) => why,
                             }
                         }
-                        Err(Miss::Node(NodeFailure::Refused(why)) | Miss::Because(why)) => why,
-                        Err(Miss::Node(f)) => return Err(f),
+                        Err(Miss::Because(why)) => why,
+                        Err(Miss::Node(f)) => passed_over(f)?,
                     },
                 };
                 problems.push(format!("{hash} (nonce {nonce}): {why}"));
@@ -701,48 +837,23 @@ impl Reader<'_> {
 
     /// Hashes this database holds from elsewhere that no query listed. One that cannot be
     /// read is named: it is a gap this worker knows of. One whose receipt does not name the
-    /// wallet is another wallet's and is left out.
+    /// wallet is another wallet's and is left out. Whatever stops this, each one not stored
+    /// is named first, those not asked for included.
     async fn read_known(&mut self) -> std::result::Result<(), Stop> {
-        let mut known = KnownHashes { checked_to_block: self.pinned, not_stored: Vec::new() };
-        let mut failing = 0;
-        for hash in self.store.known_hashes(&self.wallet).await.map_err(database)? {
-            let waiting = |c: &CursorRow| c.unstored.iter().any(|u| u.tx_hash == hash);
-            if self.rows.contains_key(&hash) || self.cursors.iter().any(waiting) {
-                continue; // stored, or named by its year already
-            }
-            let why = if !is_valid_tx_hash(&hash) {
-                "it is not a transaction hash".to_string()
-            } else {
-                match fetch(&self.node, &hash, None, self.pinned).await {
-                    Ok(mut found) => {
-                        failing = 0;
-                        if !names_wallet(&found.1, &self.wallet) {
-                            continue;
-                        }
-                        found.0.found_by = "known_hash".to_string();
-                        match self.insert(found).await? {
-                            None => continue,
-                            Some(why) => why,
-                        }
-                    }
-                    Err(Miss::Because(why)) => {
-                        failing = 0;
-                        why
-                    }
-                    Err(Miss::Node(f @ (NodeFailure::Limited | NodeFailure::OutOfTime))) => return Err(f.into()),
-                    Err(Miss::Node(f)) => {
-                        failing += 1;
-                        if failing >= FAILURES_IN_A_ROW {
-                            return Err(f.into());
-                        }
-                        f.words()
-                    }
-                }
-            };
-            known.not_stored.push(json!({ "tx_hash": hash, "reason": why }));
-        }
-        self.known = Some(known);
-        Ok(())
+        let waiting: BTreeSet<&String> = self.cursors.iter().flat_map(|c| &c.unstored).map(|u| &u.tx_hash).collect();
+        // Not those that are stored, or named by their year already.
+        let hashes: Vec<String> =
+            self.store.known_hashes(&self.wallet).await.map_err(database)?.into_iter().filter(|h| !self.rows.contains_key(h) && !waiting.contains(h)).collect();
+        let (valid, invalid): (Vec<String>, Vec<String>) = hashes.iter().cloned().partition(|h| is_valid_tx_hash(h));
+        self.missed.extend(invalid.into_iter().map(|h| (h, "it is not a transaction hash".to_string())));
+        let outcome = self.store_all(valid.into_iter().map(|hash| Wanted { hash, block: None, entries: Vec::new(), known: true }).collect()).await;
+        let not_stored = hashes
+            .into_iter()
+            .filter(|h| !self.rows.contains_key(h) && !self.of_others.contains(h))
+            .map(|h| KnownMissing { reason: self.missed.get(&h).or_else(|| self.failed_before.get(&h)).cloned(), tx_hash: h })
+            .collect();
+        self.known = Some(KnownHashes { checked_to_block: self.pinned, not_stored });
+        outcome
     }
 
     /// Every year in order. `current` is the pinned block's year.
@@ -802,6 +913,10 @@ pub(crate) async fn read_history(client: &Client, url: &str, store: &HistoryStor
         // Finalized: a block no reorganisation takes back, some minutes behind the head.
         let (pinned, _, at) = node.header("finalized").await?;
         scan.pinned_block = Some(pinned);
+        let cursors = store.cursors(wallet).await.map_err(database)?;
+        let known = store.scan(wallet).await.map_err(database)?.and_then(|s| s.known).unwrap_or_default();
+        let of_years = cursors.iter().flat_map(|c| &c.unstored).filter_map(|u| Some((u.tx_hash.clone(), u.reason.clone()?)));
+        let failed_before = of_years.chain(known.not_stored.into_iter().filter_map(|k| Some((k.tx_hash, k.reason?)))).collect();
         let mut reader = Reader {
             node: node.clone(),
             store,
@@ -811,8 +926,10 @@ pub(crate) async fn read_history(client: &Client, url: &str, store: &HistoryStor
             pinned_at: at,
             rows: store.rows(wallet).await.map_err(database)?.into_iter().map(|r| (r.tx_hash.clone(), r)).collect(),
             years: store.years(wallet).await.map_err(database)?.into_iter().map(|y| (y.year, y)).collect(),
-            cursors: store.cursors(wallet).await.map_err(database)?,
+            cursors,
             missed: BTreeMap::new(),
+            failed_before,
+            of_others: BTreeSet::new(),
             known: None,
             stored: 0,
             walked: 0,

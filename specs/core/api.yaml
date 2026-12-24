@@ -485,18 +485,26 @@ paths:
         index (`alchemy_getAssetTransfers`, zero values included, no token filter) ten
         questions, one per direction (`to`, `from`) and category (`external`, `internal`,
         `erc20`, `erc721`, `erc1155`), each with its own cursor, and stores the receipt and
-        the transaction of every hash listed, oldest first. A cursor never passes a hash
-        that was not stored. A closed year is listed whole again by later reads, until a
+        the transaction of every hash listed, oldest first; those that failed in an earlier
+        read come last. A cursor never passes a hash that was not stored. When the index no
+        longer lists such a hash, its receipt is asked for all the same. It is let go only
+        when the node has no receipt for it and its block, read whole, does not hold it
+        (`not_on_chain`). A closed year is listed whole again by later reads, until a
         listing made a day or more after the year ended brings nothing new. The read then
         takes the wallet's transaction count and balance at the year's edges, also when a
         hash could not be stored, and looks for each nonce nobody holds by bisecting the
-        count; failed transactions are found this way when the index does not list them.
+        count; failed transactions are found this way when the index does not list them. A
+        hash, nonce or block the node refuses is named and passed over.
         Last, it reads the hashes other tables of the database name and the index did not.
 
         The answer comes within 20 seconds. The read runs in its own task. It starts no
-        request after 240 seconds and stops at 2,000 transactions, 10 new pages a query and
-        150 nonces, and a client that goes away does not stop it. Reads start at least 60 seconds apart. HTTP 429 from the node
-        ends the read; what was stored is kept and the next tap goes on from the cursors.
+        request after 240 seconds and stops at 2,000 transactions, 150 nonces and 10 pages a
+        query beyond the furthest block an earlier read listed. A client that goes away does
+        not stop it. Reads start at least 60 seconds apart. HTTP 429 from the node ends the
+        read, as three receipts in a row do that it does not give and that had not failed
+        before. What was stored is kept and the next tap goes on from the cursors.
+        A `wallet_history.first_year` before the chain began, or after its current year, is
+        refused in `stopped`, and nothing is read.
       responses:
         '200':
           description: |
@@ -1549,7 +1557,7 @@ components:
         known_hashes_the_index_missed: { type: array, items: { type: string }, description: 'Other tables held these, all ten queries are past their blocks, and none listed them' }
         known_hashes:
           type: object
-          description: 'The hashes other tables hold: checked_to_block (null: never compared), not_stored (tx_hash and reason of each that could not be read), text'
+          description: 'The hashes other tables hold: checked_to_block (null: never compared), not_stored (tx_hash and reason of each that could not be read or was not asked for yet), text'
         years_are: { type: string }
         not_proved: { type: array, items: { type: string } }
         years:
@@ -1572,7 +1580,7 @@ components:
               listed_again:
                 type: object
                 description: 'done (null while the year is open), from (when a second whole listing counts), text'
-              cursors: { type: array, items: { type: object }, description: 'direction, category, through_block, finished, listings, listed_at (the time of the finalized block the last whole listing was read at), listed_late (null while listed only once: not measured), last_error' }
+              cursors: { type: array, items: { type: object }, description: 'direction, category, through_block, finished, listed_to_block (the furthest block a listing has reached; beyond through_block while a hash not stored holds that), listings, listed_at (the time of the finalized block the last whole listing was read at), listed_late (null while listed only once: not measured), last_error' }
               checked_to_block: { type: integer, format: int64, nullable: true }
               nonces:
                 type: object
@@ -1581,7 +1589,8 @@ components:
                 type: object
                 description: 'read, balance_start_wei, balance_end_wei, unexplained_wei (null when not computed, or not read up to the end; "0" when every movement is accounted for), text'
               backlog: { type: integer, description: 'Hashes listed and not stored' }
-              not_stored: { type: array, items: { type: object }, description: 'At most 50: tx_hash, block, reason. Kept until stored, or until its query is listed again without it' }
+              not_stored: { type: array, items: { type: object }, description: 'At most 50: tx_hash, block, reason (it says so when the index no longer lists the hash). Kept until stored, or until it is in not_on_chain' }
+              not_on_chain: { type: array, items: { type: object }, description: 'tx_hash, block, reason: the index listed it once and then no longer, the node has no receipt for it, and its block, read whole, does not hold it. No longer waited for' }
               last_error: { type: string, nullable: true, description: 'Why the nonce or balance check could not be made or finished' }
     HistoryTransaction:
       type: object

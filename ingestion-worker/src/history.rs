@@ -299,6 +299,15 @@ pub(crate) fn sent_in_block(block: &Value, number: i64, wallet: &str) -> Option<
     Some(mine)
 }
 
+/// True when a block asked for with its transactions' hashes does not hold this one. False
+/// when it is another block, an entry is not a hash, or the list is empty: each block of
+/// Base begins with a deposit from L1, so an empty one was not read whole. Pure.
+pub(crate) fn block_lacks(block: &Value, number: i64, hash: &str) -> bool {
+    let Some(all) = block.get("transactions").and_then(|t| t.as_array()) else { return false };
+    let is_another = |t: &Value| t.as_str().map(lc).is_some_and(|h| is_valid_tx_hash(&h) && h != lc(hash));
+    hex_field(block, "number") == Some(number) && !all.is_empty() && all.iter().all(is_another)
+}
+
 /// Who signed an EIP-7702 authorization: the key recovered from
 /// keccak256(0x05 ‖ rlp([chain_id, address, nonce])). Pure.
 pub(crate) fn authorization_signer(a: &Value) -> Option<String> {
@@ -320,7 +329,9 @@ pub(crate) fn authorization_signer(a: &Value) -> Option<String> {
 }
 
 /// True when the block holds an authorization the wallet signed for this nonce: the one
-/// way an account's count passes a nonce that no transaction of its own used. Pure.
+/// proof taken here that no transaction of its own used it. It is not the only way: under
+/// EIP-7702, code the wallet delegated to that runs CREATE or CREATE2 in the account raises
+/// its count too. Such a nonce stays missing, for no block shows it. Pure.
 pub(crate) fn authorized_in_block(block: &Value, wallet: &str, nonce: i64) -> bool {
     let lists = block.get("transactions").and_then(|t| t.as_array()).into_iter().flatten().filter_map(|t| t.get("authorizationList")?.as_array());
     lists.flatten().any(|a| hex_field(a, "nonce") == Some(nonce) && authorization_signer(a).as_deref() == Some(lc(wallet).as_str()))
@@ -393,13 +404,16 @@ impl TxRow {
 
 // ---------------- The scan's own rows ----------------
 
-/// A hash the index listed that is not stored.
+/// A hash the index listed that is not stored. Kept until it is stored or let go.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Unstored {
     pub(crate) tx_hash: String,
     pub(crate) block: i64,
     /// None: the read ended before it was asked for.
     pub(crate) reason: Option<String>,
+    /// The last listing of its blocks left it out.
+    #[serde(default)]
+    pub(crate) unlisted: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -408,6 +422,8 @@ pub(crate) struct CursorRow {
     pub(crate) direction: String,
     pub(crate) category: String,
     pub(crate) through: i64,
+    /// The furthest block a listing has reached. Beyond `through` while a hash holds that.
+    pub(crate) listed_to: i64,
     pub(crate) listed_late: i32,
     pub(crate) last_error: Option<String>,
     /// How often it was listed up to the end of its blocks, and the time of the finalized
@@ -417,7 +433,6 @@ pub(crate) struct CursorRow {
     /// The year is closed, and a whole listing made after `listed_again_from` brought
     /// nothing new. Until then a read lists it again.
     pub(crate) settled: bool,
-    /// Kept until stored, or until its own query is listed again without it.
     pub(crate) unstored: Vec<Unstored>,
 }
 
@@ -435,6 +450,9 @@ pub(crate) struct YearRow {
     /// (nonce, block): used there by an EIP-7702 authorization the wallet signed, and by no
     /// transaction it sent.
     pub(crate) nonces_without_transaction: Vec<(i64, i64)>,
+    /// (hash, block): the index listed it there once and then no longer, the node has no
+    /// receipt for it, and the block, read whole, does not hold it.
+    pub(crate) not_on_chain: Vec<(String, i64)>,
     pub(crate) check_error: Option<String>,
 }
 
@@ -450,12 +468,21 @@ pub(crate) struct ScanRow {
 }
 
 /// The hashes this database holds from elsewhere: up to which block they were asked for,
-/// and those that could not be read, {tx_hash, reason}.
+/// and those that are not stored.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub(crate) struct KnownHashes {
     pub(crate) checked_to_block: i64,
-    pub(crate) not_stored: Vec<Value>,
+    pub(crate) not_stored: Vec<KnownMissing>,
 }
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub(crate) struct KnownMissing {
+    pub(crate) tx_hash: String,
+    /// None: the read ended before it was asked for.
+    pub(crate) reason: Option<String>,
+}
+
+const NOT_ASKED_FOR: &str = "not asked for yet";
 
 pub(crate) fn new_year(year: i32) -> Option<DateTime<Utc>> {
     Utc.with_ymd_and_hms(year, 1, 1, 0, 0, 0).single()
@@ -517,7 +544,8 @@ struct YearView<'a> {
     cursors: Vec<(&'static str, &'static str, Option<&'a CursorRow>)>,
     /// Every one of the ten has read up to here.
     covered_to: i64,
-    unstored: BTreeMap<(i64, &'a str), Option<&'a str>>,
+    /// (block, hash) -> why, and whether every query that waits for it now leaves it out.
+    unstored: BTreeMap<(i64, &'a str), (Option<&'a str>, bool)>,
     /// The rows up to the block the account was read at, and the wallet's nonces in them.
     checked: Vec<&'a TxRow>,
     held: BTreeSet<i64>,
@@ -535,10 +563,11 @@ impl<'a> YearView<'a> {
                 ten.push((d, c, cursors.iter().find(|k| k.year == y.year && k.direction == d && k.category == c)));
             }
         }
-        let mut unstored: BTreeMap<(i64, &str), Option<&str>> = BTreeMap::new();
+        let mut unstored: BTreeMap<(i64, &str), (Option<&str>, bool)> = BTreeMap::new();
         for u in ten.iter().filter_map(|t| t.2).flat_map(|c| &c.unstored) {
-            let why = unstored.entry((u.block, u.tx_hash.as_str())).or_default();
+            let (why, unlisted) = unstored.entry((u.block, u.tx_hash.as_str())).or_insert((None, true));
             *why = why.or(u.reason.as_deref());
+            *unlisted &= u.unlisted;
         }
         let checked: Vec<&TxRow> = inside.iter().filter(|r| y.checked_block.is_some_and(|b| r.block <= b)).copied().collect();
         let held: BTreeSet<i64> = checked.iter().filter(|r| r.sent_by(wallet)).map(|r| r.nonce).collect();
@@ -609,6 +638,7 @@ fn year_status(v: &YearView, wallet: &str) -> Value {
             let through = cur.map_or(y.first_block - 1, |k| k.through);
             json!({
                 "direction": d, "category": c, "through_block": through, "finished": through >= v.end,
+                "listed_to_block": cur.map_or(through, |k| k.listed_to),
                 "listings": cur.map_or(0, |k| k.listings),
                 "listed_at": cur.and_then(|k| k.listed_at).map(|t| t.to_rfc3339()),
                 // One listing cannot tell whether the index was late.
@@ -654,7 +684,8 @@ fn year_status(v: &YearView, wallet: &str) -> Value {
     });
     // Those that were asked for first: they have a reason.
     let mut not_stored: Vec<_> = v.unstored.iter().collect();
-    not_stored.sort_by_key(|(_, why)| why.is_none());
+    not_stored.sort_by_key(|(_, (why, _))| why.is_none());
+    let said = |why: Option<&str>, unlisted: bool| format!("{}{}", if unlisted { "the index no longer lists it; " } else { "" }, why.unwrap_or(NOT_ASKED_FOR));
     json!({
         "year": y.year,
         "first_block": y.first_block,
@@ -674,7 +705,11 @@ fn year_status(v: &YearView, wallet: &str) -> Value {
         "eth": eth,
         "backlog": v.unstored.len(),
         "not_stored": not_stored.iter().take(NOT_STORED_LISTED)
-            .map(|((block, hash), why)| json!({ "tx_hash": hash, "block": block, "reason": why.unwrap_or("not asked for yet") })).collect::<Vec<_>>(),
+            .map(|((block, hash), (why, unlisted))| json!({ "tx_hash": hash, "block": block, "reason": said(*why, *unlisted) })).collect::<Vec<_>>(),
+        "not_on_chain": y.not_on_chain.iter().map(|(hash, block)| json!({
+            "tx_hash": hash, "block": block,
+            "reason": "the index listed it once and then no longer; the node has no receipt for it, and its block, read whole, does not hold it",
+        })).collect::<Vec<_>>(),
         "last_error": y.check_error,
     })
 }
@@ -753,7 +788,10 @@ pub(crate) fn history_status(wallet: &str, first_year: i32, rows: &[TxRow], year
         r.found_by == "known_hash" && r.index_transfers.is_empty() && views.iter().any(|v| v.covered_to >= r.block && v.inside.iter().any(|i| i.tx_hash == r.tx_hash))
     };
     let known = scan.and_then(|s| s.known.as_ref());
-    let unread: Vec<&Value> = known.map(|k| k.not_stored.iter().filter(|n| !rows.iter().any(|r| n["tx_hash"] == r.tx_hash.as_str())).collect()).unwrap_or_default();
+    let unread: Vec<Value> = known.map_or(Vec::new(), |k| {
+        let missing = k.not_stored.iter().filter(|n| !rows.iter().any(|r| r.tx_hash == n.tx_hash));
+        missing.map(|n| json!({ "tx_hash": n.tx_hash, "reason": n.reason.as_deref().unwrap_or(NOT_ASKED_FOR) })).collect()
+    });
     let first = rows.iter().min_by_key(|r| (r.block, r.tx_index));
     json!({
         "network": HISTORY_NETWORK,

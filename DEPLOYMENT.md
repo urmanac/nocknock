@@ -254,7 +254,11 @@ public certificate authority can vouch for the name, see
      that could not be made, a second listing that is due. Tap again, a minute or more
      apart, until it is null. When the read is still running after 20 seconds, the same
      words are `last_error` in the status once it ends. If a tap changes nothing, the words
-     name something another tap cannot fix.
+     name something another tap cannot fix. A hash or nonce the node keeps refusing stays
+     named and holds up nothing else.
+   - A hash the index listed once and then no longer is asked for directly. Only when the
+     node has no receipt for it and its block does not hold it does a read stop waiting;
+     the year's `not_on_chain` names it.
    - Null is not a proof. Then read `GET /v1/history/status`: for every UTC year
      `nonces.none_missing` must be true and `eth.unexplained_wei` must be `"0"`. Both are
      null while the account was not read up to the year's last block, and the text names the
@@ -267,6 +271,7 @@ public certificate authority can vouch for the name, see
    - After a database loss, the same taps bring everything back.
 
    `wallet_history.first_year` in `config.yaml` sets the year read first (2026 when unset).
+   A year before Base began (2023) or after the current one is refused in words.
 
 3. **Deduplication Safeguard**:
    The ingestion worker includes built-in deduplication. If on-chain balances and pool reserves do not change between intervals, `store_snapshot` refreshes the `generated_at` timestamp on the active record rather than inserting redundant rows. Storage footprint remains under 50 MB/year.
