@@ -34,8 +34,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     later reads still ask for its receipt. Neither such a hash, nor a page, nonce or balance
     the node gives no answer for, nor a row the database refuses holds up the others.
 
-  One migration, `20261224000015_wallet_transactions`, forward-only. No snapshot field,
-  dashboard card or class is added, and nothing here computes tax.
+  One migration, `20261224000015_wallet_transactions`, forward-only. No snapshot field or
+  class is added, and nothing here computes tax.
+
+- **A card for the wallet's transactions, with one button (#232, dashboard).** The last card
+  of the dashboard, and low on the phone page, shows what is stored and what is missing, from
+  `GET /v1/history/status`. A signed-in viewer has one button that reads more; there is no
+  field. Signed out, the same status without the button.
+  - Each year, newest first: the transactions stored, whether every one the wallet sent is
+    accounted for or how many are missing, whether its ETH is explained or the difference,
+    the hashes not stored with the reasons, and the block each was checked to.
+  - Only what the worker proves reads as fine. A null, a check that ended before the year's
+    last block and a year not in the answer read as not checked. There is no overall
+    "complete", and the card says that what others sent cannot be proved complete.
+  - While a read runs the card says so and asks for the status until it ends, then shows the
+    worker's own words for what is left. The wait between reads is counted down. An ended
+    sign-in, HTTP 429, a lost answer and a worker without the route are each said.
+  - No push, no event, and no change to the directive or the worker.
 
 - **The accumulation plan can have a NOCK target, and buy more on a dip (#228, worker, MCP
   and dashboard; snapshot spec 2.18.0).** Two optional settings on `accumulation_plan`,

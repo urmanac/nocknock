@@ -68,6 +68,7 @@ import { BetQuietLine, BetSuggestionCard } from './components/BetSuggestionCard'
 import { BetFieldSection } from './components/BetFieldSection';
 import { betAtTop, betSuggestionOf } from './betSuggestion';
 import { ExitQuietLine } from './components/ExitCard';
+import { InventoryCard } from './components/InventoryCard';
 import { FoundPositionsCard } from './components/FoundPositions';
 import { ViewerSessionBar } from './components/ViewerSession';
 import { positionDetectionOf } from './foundPositions';
@@ -942,6 +943,10 @@ function Dashboard() {
         </CanvasPanel>
       </main>
 
+      {/* The wallet's transaction inventory (#232): what is stored and what is missing, from
+          the worker's database. Last on the page: no event, no push, never the directive. */}
+      <InventoryCard />
+
       {/* Stale Banner — non-obtrusive */}
       <StaleBanner freshness={freshness} />
     </div>
@@ -1312,7 +1317,7 @@ root.render(
   <React.StrictMode>
     <ErrorBoundary>
       {new URLSearchParams(window.location.search).get('view') === 'lite' ? (
-        <LiteCockpit top={<LiteStatusCard />} bottom={<LitePhoneSetup />} />
+        <LiteCockpit top={<LiteStatusCard />} bottom={<><InventoryCard compact /><LitePhoneSetup /></>} />
       ) : (
         <Dashboard />
       )}

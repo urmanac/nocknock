@@ -17,6 +17,10 @@ use serde_json::Value;
 use std::collections::{BTreeSet, HashSet};
 use std::time::Duration;
 
+/// The bodies the dashboard's card is tested on (#232).
+#[path = "tests_history_card.rs"]
+mod card;
+
 const WALLET: &str = "0xee114cc97ec5adeb34ba5645e315b497d8487a45";
 const FAILED: i64 = 1261;
 const FIRST_BLOCK: i64 = 63_626_575;
@@ -158,6 +162,8 @@ struct Chain {
     asked: Vec<(String, Value)>,
     host: String,
     wallet: String,
+    /// The nonce of the first transaction in `txs`: what the wallet sent before them.
+    first_nonce: i64,
 }
 
 type SharedChain = Arc<std::sync::Mutex<Chain>>;
@@ -239,8 +245,8 @@ impl Chain {
             }
             "eth_getTransactionCount" => {
                 let b = block_arg(&p[1]).unwrap();
-                let sent = self.txs.iter().filter(|(t, _)| t["from"] == self.wallet.as_str() && num(t, "blockNumber") <= b && num(t, "nonce") >= 1256).count() as i64;
-                json!(format!("0x{:x}", 1256 + sent + i64::from(self.faults.phantom_nonce_at.is_some_and(|at| b >= at))))
+                let sent = self.txs.iter().filter(|(t, _)| t["from"] == self.wallet.as_str() && num(t, "blockNumber") <= b && num(t, "nonce") >= self.first_nonce).count() as i64;
+                json!(format!("0x{:x}", self.first_nonce + sent + i64::from(self.faults.phantom_nonce_at.is_some_and(|at| b >= at))))
             }
             "eth_getBalance" => json!(format!("0x{:x}", wei_at(block_arg(&p[1]).unwrap()))),
             "eth_getTransactionByHash" => find(&p[0]).map_or(Value::Null, |(t, _)| t.clone()),
@@ -286,7 +292,7 @@ async fn node(txs: Vec<(Value, Value)>, faults: Faults) -> (String, SharedChain)
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let host = listener.local_addr().unwrap().to_string();
     let url = format!("http://{host}/v2/SECRETKEY123");
-    let chain: SharedChain = Arc::new(std::sync::Mutex::new(Chain { txs, page: 1000, pinned: PINNED, faults, asked: Vec::new(), host, wallet: WALLET.to_string() }));
+    let chain: SharedChain = Arc::new(std::sync::Mutex::new(Chain { txs, page: 1000, pinned: PINNED, first_nonce: 1256, faults, asked: Vec::new(), host, wallet: WALLET.to_string() }));
     let shared = chain.clone();
     let handler = move |Json(req): Json<Value>| {
         let chain = shared.clone();
@@ -386,7 +392,7 @@ fn test_the_fee_of_a_real_failed_transaction_is_what_left_the_wallet() {
 
 #[test]
 fn test_every_real_block_moved_the_balance_by_what_its_transactions_say() {
-    let (url_free, mut by_block) = (Chain { txs: real_txs(), page: 1000, pinned: PINNED, faults: Faults::default(), asked: vec![], host: String::new(), wallet: WALLET.to_string() }, std::collections::BTreeMap::new());
+    let (url_free, mut by_block) = (Chain { txs: real_txs(), page: 1000, pinned: PINNED, first_nonce: 1256, faults: Faults::default(), asked: vec![], host: String::new(), wallet: WALLET.to_string() }, std::collections::BTreeMap::new());
     let internal = url_free.entries("to", "internal", 0, PINNED);
     for t in real_txs() {
         let mut r = row(&t);
@@ -453,7 +459,7 @@ fn test_answers_that_disagree_make_no_row() {
 #[test]
 fn test_a_page_that_is_not_what_was_asked_for_is_an_error() {
     let page = |entries: Vec<Value>| json!({ "transfers": entries });
-    let chain = Chain { txs: real_txs(), page: 1000, pinned: PINNED, faults: Faults::default(), asked: vec![], host: String::new(), wallet: WALLET.to_string() };
+    let chain = Chain { txs: real_txs(), page: 1000, pinned: PINNED, first_nonce: 1256, faults: Faults::default(), asked: vec![], host: String::new(), wallet: WALLET.to_string() };
     let good = chain.entries("from", "external", 0, PINNED);
     assert_eq!(good.len(), 15, "the failed one is not listed");
     let parse = |v: &Value| parse_index_page(v, WALLET, "from", "external", (0, PINNED), 0);
@@ -1113,7 +1119,7 @@ async fn test_a_row_the_database_refuses_is_named_and_the_others_are_stored() {
 
 #[test]
 fn test_a_symbol_the_database_cannot_hold_is_made_visible() {
-    let chain = Chain { txs: vec![unsolicited(63_640_000)], page: 1000, pinned: PINNED, faults: Faults { asset: Some("SPAM\0\0".to_string()), ..Default::default() }, asked: vec![], host: String::new(), wallet: WALLET.to_string() };
+    let chain = Chain { txs: vec![unsolicited(63_640_000)], page: 1000, pinned: PINNED, first_nonce: 1256, faults: Faults { asset: Some("SPAM\0\0".to_string()), ..Default::default() }, asked: vec![], host: String::new(), wallet: WALLET.to_string() };
     let entries = parse_index_page(&json!({ "transfers": chain.entries("to", "erc20", 0, PINNED) }), WALLET, "to", "erc20", (0, PINNED), 0).entries;
     assert_eq!((&entries[0].entry["asset"], &entries[0].entry["nul_replaced"]), (&json!("SPAM\u{2400}\u{2400}"), &json!(true)));
 }

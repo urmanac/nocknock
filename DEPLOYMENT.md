@@ -247,13 +247,20 @@ public certificate authority can vouch for the name, see
 
 2. **The wallet's transactions (v0.13.0, #56).** Migration
    `20261224000015_wallet_transactions` adds the tables. They fill only when a signed-in
-   viewer sends `POST /v1/history/backfill`, never from a cycle:
+   viewer presses READ TRANSACTIONS on the WALLET TRANSACTIONS card (#232), the last one on
+   the dashboard and low on the phone page (`/?view=lite`). No cycle fills them, and no
+   request has to be made by hand. The card shows the state per year, signed in or not:
+   amber is missing or not checked, and there is no overall "complete". What follows is what
+   the card reads: the button sends `POST /v1/history/backfill`, and the figures are
+   `GET /v1/history/status`.
 
-   - Each tap starts no request after 240 seconds. The answer's `read.stopped` says in words
+   - Each tap starts no request after 240 seconds. "What is left" on the card (the answer's
+     `read.stopped`, then the status's `last_error`) says in words
      what is left: hashes not stored, a category the node refused, missing nonces, a check
      that could not be made, a second listing that is due. Tap again, a minute or more
-     apart, until it is null. When the read is still running after 20 seconds, the same
-     words are `last_error` in the status once it ends. If a tap changes nothing, the words
+     apart, until the card says that the last read named nothing more to ask for (null in the
+     API). A read runs on when the page is closed; the card says so and shows the words once
+     it ends. If a tap changes nothing, the words
      name something another tap cannot fix. A hash, a nonce, a balance or a page of the
      index the node keeps refusing stays named and holds up nothing else. What the index
      listed before a page was refused, or before HTTP 429 or the time limit, is stored or
@@ -262,8 +269,9 @@ public certificate authority can vouch for the name, see
      reads found no receipt for it, and its block without it, does a read stop waiting; the
      year's `not_on_chain` names it. Later reads still ask for its receipt, and it leaves
      `not_on_chain` if it is stored after all.
-   - Null is not a proof. Then read `GET /v1/history/status`: for every UTC year
-     `nonces.none_missing` must be true and `eth.unexplained_wei` must be `"0"`. Both are
+   - That is not a proof. Then look at every UTC year on the card: "Sent by the wallet" must
+     be "All accounted for" or "Nothing was sent" (`nonces.none_missing` true), and "ETH"
+     must be "Explained, to the wei" (`eth.unexplained_wei` `"0"`). Both are
      null while the account was not read up to the year's last block, and the text names the
      blocks not checked. The count and the balance are read apart: one can be ahead. `not_proved` names what no check covers.
    - A closed year is listed twice, because the index can be behind the chain. The second
