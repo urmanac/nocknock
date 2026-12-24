@@ -9,6 +9,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A plan for fixing Koinly's missing cost basis, and a check of the result (#186,
+  `tools/koinly`).** Two commands that read Koinly's CSV exports and write local files. They
+  never talk to Koinly, change nothing there and compute no tax.
+  - `plan` lists the merges that give a pool position its cost back: one position token
+    without a cost and one or two untagged assets going out in the same transaction, and the
+    reverse for Solana exits. Each shows the exact rows, the rows to leave alone and why, and
+    the cost and gain to expect with the assumption behind each. Rewards and pool fees to tag
+    and fake transfers to mark as spam follow. A near miss is listed as "needs a person" with
+    its reason, and is never planned.
+  - `check` reads a newer export and says for each item: done as expected, not done, or done
+    but different, with the numbers. It lists every other row that changed, and tells Koinly's
+    own recalculation of later sales from a change nobody planned. It stops when a merge you
+    said you made is not in that export, and when merged rows carry another tag or fee.
+  - The result is one local page with tick boxes, which can make no network request, and the
+    same as JSON. The tool refuses to write inside a git checkout, and its tests use an
+    invented account.
+
 - **The wallet's transactions, stored with a statement of what is missing (#56, for #186).**
   A signed-in viewer's `POST /v1/history/backfill` stores every transaction the wallet took
   part in on Base, 2026 first and then back to the chain's first block: every token, NFT and
