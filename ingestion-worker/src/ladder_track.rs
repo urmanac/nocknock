@@ -274,7 +274,7 @@ pub(crate) fn words_of(log: &serde_json::Value) -> Vec<String> {
 }
 
 /// An unsigned word that fits a u128 (the high half is zero).
-pub(crate) fn word_u128(w: &str) -> Option<u128> {
+fn word_u128(w: &str) -> Option<u128> {
     let w = w.trim_start_matches("0x");
     if w.len() != 64 || !w[..32].bytes().all(|b| b == b'0') {
         return None;

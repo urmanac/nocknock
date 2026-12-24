@@ -37,6 +37,16 @@ info:
     (role: bet in config.yaml). `bet_suggestion.bets[]` gains venue, earns, fees_usd and
     price_from, and a bet outside the bet pool is counted in the bet field at its own
     pool's price.
+    Also in 2.17.0 (issue #216), additive: `bet_suggestion.bets[].status` can be `empty`, a
+    bet whose liquidity_amount is "0": withdrawn, its NFT still existing. Position.in_range
+    compares ticks only and stays as it was, so such a bet can still carry in_range true.
+    An empty bet does not count as in range, so the no_bet_in_range gate does not fail for
+    it; its line says it is empty and states what is still uncollected in its NFT; its event
+    is BET EMPTY. heavy_side leaves it out of bets_counted and bets_left_out: with every
+    bet empty the status is no_bets (invalid when the levels list is) and the text names
+    them. Liquidity that does not parse as a number is not zero, and that bet is not empty.
+    An Aero CL bet out of the gauge has earns swap_fees and its fees_usd, as a Uniswap v3
+    bet does.
     Also in 2.17.0 (issue #207): the deep pull's `ladder_rule_cannot_fire` event (and the
     rung's `rule_cannot_fire` status) is emitted only when deep_pull_recovery_pct is at
     least the rung's width (measured from its bottom) and the lowest price seen is not
@@ -44,6 +54,57 @@ info:
     which raised it whenever the price entered the rung from above. New `numbers`:
     low_needed_usd, that low. With a recovery under the width a low not deep enough yet
     is one sentence in the rung's text (status holding), never an event.
+    Also in 2.17.0 (issue #200; operator decision, 2026-12-15): the structural channels
+    are drawn on NOCK's USD price at hourly closes, and a break rule ends a channel and
+    starts the next. Before, the one channel was a moving average of the stored total
+    portfolio value, RegressionChannel.break_point was the time of its last point every
+    cycle, and nothing was compared with a band. Now:
+    - The series is the last stored reading of each completed UTC hour (`series:
+      nock_usd_hourly_close`), read from the stored snapshots at most once an hour and
+      carried forward, the same read the below-bottom signals use. An hour with no stored
+      reading has no close. `closes[]` publishes them; each is stamped with the end of its
+      hour. Line values and closes have 8 decimals.
+    - A channel is the mean of its last 20 closes (of its closes since it started, when
+      fewer) with bands at 1 and 2 population standard deviations of the same closes. No
+      regression is fitted; the schema keeps the name RegressionChannel.
+    - The break rule is operator_profile.structural_channels {band_sigma,
+      closes_outside}. Neither has a default: until both are set `break_rule.state` is
+      `off` (`invalid` when one is out of range), there is one channel, no close is
+      compared with a band and every break_point is null, which then says that nothing
+      was measured. With `state: on`, a close is outside when it is beyond band_sigma
+      deviations from the mean of the 20 closes ending at it; closes_outside closes in a
+      row outside, on the same side and each one hour after the one before, end the
+      channel at the first of them (`break_point` and `end_time` are that close's time,
+      `is_active: false`, `break_side`), it stays in `channels[]`, and a new channel
+      starts at that same close from its own closes. A channel is not tested until it
+      holds 20 closes (`tested_from`).
+    - A close on the band line is inside, exactly. The side is decided in whole numbers,
+      on the closes as published (8 decimals) and band_sigma as the decimal it is written
+      as, never by a float comparison and never on the rounded line points: simple price
+      shapes land on the line (16 closes at one price then 4 at another are exactly 2
+      sigma).
+    - Only the first close of a breaking run can be checked against a published band:
+      the ended channel's lines stop there. The run's later closes were each tested
+      against the band of the 20 closes ending at them, which is published nowhere; at
+      those times the only points are the new channel's, made of its own few closes.
+    - `window` states the bounds: 336 hours of closes are loaded and the last 168 are
+      published. `window.settled` says that what is published does not depend on where
+      the loaded window starts: the channels are then the ones counted from the first
+      stored close, so a published break does not move or vanish when the window slides.
+    - `status` is measured, insufficient (fewer than 20 closes) or unavailable (the stored
+      history could not be read and nothing was carried forward; nothing is invented).
+    - The block is about 63 KB of GET /v1/snapshot/latest with the rule on at 2 and 2 on
+      the stored prices of 2026-12-17..23 (about 60 KB with the rule off): five lines of
+      168 points and 168 closes. The channel it replaces was about 10 KB.
+    The whole block is left out of the state hash: it moves every hour while the wallet
+    does not, and by itself it stores no row and changes no ETag. It is a measurement: no
+    event, no push, never the directive. A stored row keeps the rule, the window and each
+    channel's times without the line points and the closes (`detail_note`); GET
+    /v1/snapshot/historical carries neither channels nor closes. Every new field is
+    additive and optional. A snapshot stored before v0.12.0 has only `channels`, drawn on
+    the stored total portfolio value, with the old time in break_point; builds made
+    between issue #204 (2026-12-15) and this change published those as 2.17.0, so the
+    version does not tell the two apart: `series`, `break_rule` and `window` do.
 
     2.16.1 (dashboard defects of 2026-12-06, issue #193), one change to an event's id:
     - DerivedMetrics.events[]: the closed positions are ONE quiet entry, id
@@ -115,7 +176,8 @@ info:
       that pool was not read: it is never priced at the bet pool instead.
     - venue, earns, fees_usd, price_from (2.17.0, #211), additive: venue is "Aero CL" or
       "Uniswap v3 <fee>%"; earns is aero (staked in the bet gauge) or swap_fees (a
-      Uniswap v3 bet: the pool's swap fees in WETH and NOCK, LP-claimable); fees_usd is
+      Uniswap v3 bet, or an Aero CL bet out of the gauge (#216): the pool's swap fees in
+      WETH and NOCK, LP-claimable); fees_usd is
       a swap_fees bet's uncollected fees and null otherwise or when they were not read;
       price_from is bet_pool | own_pool, or null when the legs are null. With a bet
       counted at its own pool's price, heavy_side.statement says "each bet at its own
@@ -232,7 +294,7 @@ info:
       {address, block, token0, token1, tick_spacing, fee_pips, fee_pct, gauge, tick,
       sqrt_price_x96, liquidity, nock_per_weth, usd_per_nock, label}: the bet pool read
       this cycle with no position needed; bets[] {position_id, source, status
-      (in_range | out_of_range: cashed out), ticks, low_usd, high_usd,
+      (in_range | out_of_range: cashed out | empty: no liquidity, 2.17.0, #216), ticks, low_usd, high_usd,
       nock_per_weth_low and nock_per_weth_high (2.16.0), weth, nock, value_usd, nock_usd
       and weth_usd (2.16.0), unclaimed_aero, unclaimed_aero_usd, aero_note, fees_note, staked,
       in_bet_pool, venue, earns, fees_usd and price_from (2.17.0, #211), line}; found_not_counted[] {nft_id, protocol, dismissed, ticks,
@@ -3357,28 +3419,200 @@ components:
 
     StructuralChannels:
       type: object
+      description: >-
+        The channels on NOCK's USD price at hourly closes, the closes themselves, the
+        break rule's state and the windows (issue #200, v0.12.0). A measurement: it is
+        left out of the state hash and changes no directive, event, push or amount. Every
+        property but `channels` is absent from a snapshot stored before v0.12.0.
       required: [channels]
       properties:
         channels:
           type: array
           items:
             $ref: '#/components/schemas/RegressionChannel'
-          description: Standard-deviation corridors; old trends ghosted on break
+          description: >-
+            Oldest first: the channels that broke, then the live one last. One channel
+            while the break rule is off. Empty with fewer than 20 hourly closes, when the
+            history could not be read, and in GET /v1/snapshot/historical.
+        series:
+          type: string
+          description: >-
+            What the lines are drawn on. `nock_usd_hourly_close`: NOCK's USD price, the
+            last stored reading of each completed UTC hour. A snapshot stored before
+            v0.12.0 has no such field and reads as `total_portfolio_usd_stored_rows`:
+            its one channel was drawn on the stored total portfolio value, a point per
+            stored row.
+        status:
+          type: string
+          nullable: true
+          enum: [measured, insufficient, unavailable, null]
+          description: >-
+            measured: the cycle measured at least one channel. insufficient: fewer than
+            20 hourly closes loaded, or none in the hours published; `reason` says which.
+            unavailable: the stored history could not be read this cycle and no earlier
+            read was carried forward; no channel and no close is published. It is the
+            cycle's status: a row of GET /v1/snapshot/historical keeps it, with the rule
+            and the window, while its `channels` and `closes` are empty. Null before
+            v0.12.0.
+        reason:
+          type: string
+          nullable: true
+          description: >-
+            Why the status is not measured. With status measured it is set only when the
+            history could not be read this cycle and the last hourly closes read are used
+            (`computed_at` says how old they are).
+        break_rule:
+          type: object
+          nullable: true
+          description: >-
+            The break rule's state from operator_profile.structural_channels. With `off`
+            or `invalid` no close is compared with a band, so a null break_point means
+            nothing was measured; with `on` it means measured and none found. Null before
+            v0.12.0.
+          required: [state, reason, band_sigma, closes_outside]
+          properties:
+            state:
+              type: string
+              enum: [on, off, invalid]
+              description: >-
+                on: both settings are set and valid. off: at least one is not set (there
+                is no default). invalid: one is out of range (band_sigma must be a number
+                above 0, closes_outside a whole number of 1 or more).
+            reason:
+              type: string
+              description: The rule in words when on; the settings missing or invalid otherwise.
+            band_sigma:
+              type: number
+              nullable: true
+              description: >-
+                The operator's setting as written, null when not set. A close is outside
+                when it is further than this many standard deviations from the mean of
+                the 20 closes ending at it: beyond center ± band_sigma × (upper_1sd −
+                center) at that close. A close on the line is inside, exactly: the test
+                is made in whole numbers on the closes as published (units of 0.00000001
+                USD) and on this setting as the decimal it is written as. With S the sum
+                and Q the sum of the squares of the 20 closes and x the last, the close is
+                outside when (20x − S)² > band_sigma² × (20Q − S²). It is not made on the
+                line points, which are rounded to 8 decimals.
+            closes_outside:
+              type: integer
+              nullable: true
+              description: >-
+                The operator's setting as written, null when not set. This many closes in
+                a row outside, on the same side and each one hour after the one before,
+                end the channel at the first of them.
+        window:
+          type: object
+          nullable: true
+          description: The bounds of what was loaded and what is published. Null before v0.12.0.
+          required: [loaded_hours, published_hours, from, through, closes_loaded, closes_published, settled]
+          properties:
+            loaded_hours:
+              type: integer
+              description: Hours of stored readings the channels are counted over, ending at `through`. 336, a measurement window and not a setting.
+            published_hours:
+              type: integer
+              description: Hours published, ending at `through`. 168, not a setting.
+            from:
+              type: string
+              format: date-time
+              nullable: true
+              description: >-
+                The earliest close time that can be published (included): `through` less
+                `published_hours`, plus one hour, whether or not that hour has a close.
+                Null when the history could not be read.
+            through:
+              type: string
+              format: date-time
+              nullable: true
+              description: >-
+                The latest close time that can be published (included): the start of the
+                UTC hour the history was read in. Null when the history could not be read.
+            closes_loaded:
+              type: integer
+              description: Hourly closes in the loaded window. An hour with no stored reading has none.
+            closes_published:
+              type: integer
+              description: >-
+                Hourly closes in the published window, as the cycle measured them. It is
+                the length of `closes`, except in a stored row and in GET
+                /v1/snapshot/historical, which keep this count and carry no closes.
+            settled:
+              type: boolean
+              nullable: true
+              description: >-
+                With the rule on: true when nothing published depends on where the loaded
+                window starts, so the channels are the ones counted from the first stored
+                close, over the same published hours. That holds when 19 closes in a row
+                at which no run outside the band starts end at or before the first
+                published close (after such a stretch the next break is the same however
+                the earlier closes are counted), or in a young history: no row at all was
+                stored before the loaded window, which the hourly read answers. An hour
+                with no stored reading at the window's edge is not a young history. A
+                break published by a settled block is published unchanged by every later
+                settled block until it leaves the published window. false: neither
+                holds, or the read could not say whether earlier rows are stored; the
+                channels are counted from the first loaded close, and a break can still
+                move or vanish as the window slides. Null with the rule off or invalid.
+        closes:
+          type: array
+          description: >-
+            The published hourly closes, oldest first. Empty in a stored row (see
+            detail_note) and in GET /v1/snapshot/historical.
+          items:
+            type: object
+            required: [time, value]
+            properties:
+              time:
+                type: string
+                format: date-time
+                description: The end of the close's UTC hour.
+              value:
+                type: string
+                description: USD per NOCK, 8 decimals.
+        computed_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the hourly closes were read from the stored history (at most once per UTC hour).
+        note:
+          type: string
+          nullable: true
+          description: What the series and the lines are, in words. Fixed text.
+        detail_note:
+          type: string
+          description: >-
+            Only in a stored row: it keeps the rule, the window and each channel's times,
+            and leaves out the line points and the closes, which the worker's memory
+            carries and the next cycle measures again.
 
     RegressionChannel:
       type: object
+      description: >-
+        One channel on NOCK's hourly closes: at each close, the mean of the channel's
+        last 20 closes (of its closes since it started, when it holds fewer) with bands at
+        1 and 2 population standard deviations of the same closes. No regression is
+        fitted; the schema keeps its name for the consumers that key on it. The five
+        lines have one point per hourly close, at the same times. In a snapshot stored
+        before v0.12.0 it is a 20-row moving average of the stored total portfolio value
+        (see StructuralChannels.series).
       required: [start_time, end_time, center_line, upper_1sd, lower_1sd, upper_2sd, lower_2sd, is_active, break_point]
       properties:
         start_time:
           type: string
           format: date-time
+          description: >-
+            The time of its first published point: the close it started at when
+            `started_by` is break, otherwise the first published close of a channel that
+            started earlier.
         end_time:
           type: string
           format: date-time
           nullable: true
-          description: Null if channel is still active
+          description: The time of the close it broke at, equal to break_point. Null for the live channel.
         center_line:
           type: array
+          description: The mean, one point per close.
           items:
             type: object
             required: [time, value]
@@ -3386,10 +3620,13 @@ components:
               time:
                 type: string
                 format: date-time
+                description: The end of the close's UTC hour.
               value:
                 type: string
+                description: USD per NOCK, 8 decimals.
         upper_1sd:
           type: array
+          description: The mean plus one standard deviation.
           items:
             type: object
             required: [time, value]
@@ -3397,10 +3634,13 @@ components:
               time:
                 type: string
                 format: date-time
+                description: The end of the close's UTC hour.
               value:
                 type: string
+                description: USD per NOCK, 8 decimals.
         lower_1sd:
           type: array
+          description: The mean minus one standard deviation.
           items:
             type: object
             required: [time, value]
@@ -3408,10 +3648,13 @@ components:
               time:
                 type: string
                 format: date-time
+                description: The end of the close's UTC hour.
               value:
                 type: string
+                description: USD per NOCK, 8 decimals.
         upper_2sd:
           type: array
+          description: The mean plus two standard deviations.
           items:
             type: object
             required: [time, value]
@@ -3419,10 +3662,13 @@ components:
               time:
                 type: string
                 format: date-time
+                description: The end of the close's UTC hour.
               value:
                 type: string
+                description: USD per NOCK, 8 decimals.
         lower_2sd:
           type: array
+          description: The mean minus two standard deviations.
           items:
             type: object
             required: [time, value]
@@ -3430,15 +3676,54 @@ components:
               time:
                 type: string
                 format: date-time
+                description: The end of the close's UTC hour.
               value:
                 type: string
+                description: USD per NOCK, 8 decimals.
         is_active:
           type: boolean
+          description: >-
+            True for the last channel of the list, the live one; false for one that
+            broke. With the break rule off the one channel is live and that is not a
+            measurement: StructuralChannels.break_rule.state says whether a break is
+            measured.
         break_point:
           type: string
           format: date-time
           nullable: true
-          description: Timestamp where price broke out, freezing this channel
+          description: >-
+            The time of the first close of the run outside the band that ended this
+            channel; its lines stop at that close and the next channel starts there. Null
+            for the live channel. With the break rule off or invalid it is always null
+            and says nothing was measured. Only this first close can be checked against
+            a published band (this channel's last points). The run's later closes were
+            each outside the band of the 20 closes ending at them, which no line
+            publishes: at those times the only points are the next channel's, made of its
+            own few closes, and such a close lies inside them. A snapshot stored before
+            v0.12.0 carries the time of its last centre-line point here, which never
+            marked a break.
+        started_by:
+          type: string
+          nullable: true
+          enum: [break, window, null]
+          description: >-
+            break: start_time is the break that started it, and its first points are
+            measured on fewer than 20 closes. window: it started before the published
+            window (or at the first loaded close, where it is published only from its
+            20th close on), and start_time is its first published point.
+        tested_from:
+          type: string
+          format: date-time
+          nullable: true
+          description: >-
+            The first published point at which the channel holds 20 closes: from there
+            on each point is a full 20-close window and, with the rule on, the channel is
+            tested for a break. Null while it holds fewer than 20.
+        break_side:
+          type: string
+          nullable: true
+          enum: [above, below, null]
+          description: The side of the band the breaking run closed on. Null for the live channel.
 
     StrategyCounterfactual:
       type: object

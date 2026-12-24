@@ -1,0 +1,3294 @@
+{
+ "data": {
+  "closed_positions": [
+   {
+    "config_id": "aero-cl-weth-usdc",
+    "evidence": [
+     {
+      "answer": "Error(\"ID\")",
+      "call": "positions(uint256)",
+      "contract": "0x4857db576ee0e45f10525ec59527bfd10beec60b",
+      "outcome": "reverted",
+      "raw": "0x08c379a0000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000024944000000000000000000000000000000000000000000000000000000000000"
+     },
+     {
+      "answer": "Error(\"ERC721: owner query for nonexistent token\")",
+      "call": "ownerOf(uint256)",
+      "contract": "0x4857db576ee0e45f10525ec59527bfd10beec60b",
+      "outcome": "reverted",
+      "raw": "0x08c379a0000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000294552433732313a206f776e657220717565727920666f72206e6f6e6578697374656e7420746f6b656e0000000000000000000000000000000000000000000000"
+     }
+    ],
+    "first_seen_closed_at": "2026-11-29T01:36:19.518941528+00:00",
+    "label": "Aero CL #3449558 (aero-cl-weth-usdc)",
+    "network": "base",
+    "nft_id": 3449558,
+    "pool_id": "0x4a7af46bc8abc00048c6c7920a1488daf568366c",
+    "position_id": "aerodrome-cl:base:3449558",
+    "position_manager": "0x4857db576ee0e45f10525ec59527bfd10beec60b",
+    "protocol": "aerodrome-cl",
+    "reason": "NFT #3449558 does not exist on position manager 0x4857db576ee0e45f10525ec59527bfd10beec60b: withdrawn and burned, or a mistyped nft_id",
+    "status": "closed"
+   },
+   {
+    "config_id": "tracked-bet-8301529",
+    "evidence": [
+     {
+      "answer": "Error(\"ID\")",
+      "call": "positions(uint256)",
+      "contract": "0x4857db576ee0e45f10525ec59527bfd10beec60b",
+      "outcome": "reverted",
+      "raw": "0x08c379a0000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000024944000000000000000000000000000000000000000000000000000000000000"
+     },
+     {
+      "answer": "Error(\"ERC721: owner query for nonexistent token\")",
+      "call": "ownerOf(uint256)",
+      "contract": "0x4857db576ee0e45f10525ec59527bfd10beec60b",
+      "outcome": "reverted",
+      "raw": "0x08c379a0000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000294552433732313a206f776e657220717565727920666f72206e6f6e6578697374656e7420746f6b656e0000000000000000000000000000000000000000000000"
+     }
+    ],
+    "first_seen_closed_at": "2026-12-22T15:01:09.234208961+00:00",
+    "label": "Aero CL #8301529 (tracked-bet-8301529)",
+    "network": "base",
+    "nft_id": 8301529,
+    "pool_id": "0x957256c98d61a714081de2ee70ae3a96c9b40874",
+    "position_id": "aerodrome-cl:base:8301529",
+    "position_manager": "0x4857db576ee0e45f10525ec59527bfd10beec60b",
+    "protocol": "aerodrome-cl",
+    "reason": "NFT #8301529 does not exist on position manager 0x4857db576ee0e45f10525ec59527bfd10beec60b: withdrawn and burned, or a mistyped nft_id",
+    "source": "tracked",
+    "status": "closed"
+   },
+   {
+    "config_id": "tracked-bet-8777750",
+    "evidence": [
+     {
+      "answer": "Error(\"ID\")",
+      "call": "positions(uint256)",
+      "contract": "0x4857db576ee0e45f10525ec59527bfd10beec60b",
+      "outcome": "reverted",
+      "raw": "0x08c379a0000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000024944000000000000000000000000000000000000000000000000000000000000"
+     },
+     {
+      "answer": "Error(\"ERC721: owner query for nonexistent token\")",
+      "call": "ownerOf(uint256)",
+      "contract": "0x4857db576ee0e45f10525ec59527bfd10beec60b",
+      "outcome": "reverted",
+      "raw": "0x08c379a0000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000294552433732313a206f776e657220717565727920666f72206e6f6e6578697374656e7420746f6b656e0000000000000000000000000000000000000000000000"
+     }
+    ],
+    "first_seen_closed_at": "2026-12-22T15:01:09.234208961+00:00",
+    "label": "Aero CL #8777750 (tracked-bet-8777750)",
+    "network": "base",
+    "nft_id": 8777750,
+    "pool_id": "0x957256c98d61a714081de2ee70ae3a96c9b40874",
+    "position_id": "aerodrome-cl:base:8777750",
+    "position_manager": "0x4857db576ee0e45f10525ec59527bfd10beec60b",
+    "protocol": "aerodrome-cl",
+    "reason": "NFT #8777750 does not exist on position manager 0x4857db576ee0e45f10525ec59527bfd10beec60b: withdrawn and burned, or a mistyped nft_id",
+    "source": "tracked",
+    "status": "closed"
+   }
+  ],
+  "concentrated_liquidity": [],
+  "contract_fees": [
+   {
+    "amount": "0.000000 USDC + 0.00000000 NOCK",
+    "amount_usd": "0.000000",
+    "claimable": false,
+    "contract_address": "0x7c5f5a4bbd8fd63184577525326123b519429bdc",
+    "fee_token_address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+    "fee_token_symbol": "USDC+NOCK (Uniswap V4 #3163450)",
+    "gas_break_even_usd": "0.0034"
+   },
+   {
+    "amount": "0.000000 USDC + 0.00000000 NOCK",
+    "amount_usd": "0.000000",
+    "claimable": false,
+    "contract_address": "0x770fe8fc9248c6382950a86e39a9391b41d59e0a",
+    "fee_token_address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+    "fee_token_symbol": "USDC+NOCK (Aerodrome)",
+    "gas_break_even_usd": "0.0034",
+    "reward": {
+     "amount": "0.000000",
+     "collect_url": "https://app.aero.xyz",
+     "collected_in": "the Aero app",
+     "gauge": "0xc82782ee66d82c4d19db0429652091a085083526",
+     "note": null,
+     "status": "read",
+     "token_address": "0x3f5bF3EdAc59d650D8fDf9657a71F2f904A3a4Ee",
+     "token_symbol": "AERO",
+     "usd": "0.00"
+    }
+   },
+   {
+    "amount": "0.00000000 WETH + 0.000000 USDC",
+    "amount_usd": "0.000000",
+    "claimable": false,
+    "contract_address": "0x03a520b32C04BF3bEEf7BEb72E919cf822Ed34f1",
+    "fee_token_address": "0x4200000000000000000000000000000000000006",
+    "fee_token_symbol": "WETH+USDC (Uniswap V3 #6607225)",
+    "gas_break_even_usd": "0.0034"
+   },
+   {
+    "amount": "0.00000000 WETH + 0.00000000 NOCK",
+    "amount_usd": "0.000000",
+    "claimable": false,
+    "contract_address": "0x03a520b32C04BF3bEEf7BEb72E919cf822Ed34f1",
+    "fee_token_address": "0x4200000000000000000000000000000000000006",
+    "fee_token_symbol": "WETH+NOCK (Uniswap V3 #6991992)",
+    "gas_break_even_usd": "0.0034"
+   }
+  ],
+  "derived_metrics": {
+   "accumulation_plan": {
+    "acquired_nock": "7717.6498",
+    "avg_price_usd": "0.012957",
+    "binding_constraint": null,
+    "budget_usdc": "100.00",
+    "cash_reserve_usdc": "950.00",
+    "fill_detection": {
+     "checked_back_to": null,
+     "detail": "the plan's budget is spent, so no further buys are looked for",
+     "dismissed": [],
+     "last_checked_at": "2026-11-18T03:11:21.445565+00:00",
+     "offers": [],
+     "status": "not_run"
+    },
+    "fills": 5,
+    "last_fill_at": "2026-11-18T03:14:39+00:00",
+    "lump_sum_nock": "7989.6710",
+    "next_due_at": null,
+    "nominal_tranche_usdc": "20.00",
+    "plan_id": "2026-11-reentry",
+    "remaining_usdc": "0.00",
+    "route_quotes": null,
+    "spent_usdc": "100.00",
+    "status": "complete",
+    "tranche_index": 5,
+    "tranche_usdc": "0.00",
+    "tranches_total": 5,
+    "venue": "Aero"
+   },
+   "asset_aggregation_series": {
+    "active_protocol_series": [
+     "0.00"
+    ],
+    "positions_nock": [
+     {
+      "position_id": "uniswap-v4:base:3163450",
+      "series": [
+       "0.00"
+      ]
+     },
+     {
+      "position_id": "aerodrome:base:0x770fe8fc9248c6382950a86e39a9391b41d59e0a",
+      "series": [
+       "0.00"
+      ]
+     },
+     {
+      "position_id": "uniswap-v3:base:6991992",
+      "series": [
+       "0.00"
+      ]
+     }
+    ],
+    "safe_haven_series": [
+     "2313.88"
+    ],
+    "time_points": [
+     "2026-12-24T00:38:17.070098664+00:00"
+    ],
+    "wallet_nock_series": [
+     "230412.5741"
+    ]
+   },
+   "below_bottom": {
+    "alert": {
+     "above_since": null,
+     "active": false,
+     "armed": true,
+     "below_since": null,
+     "bottom_usd": "0.010000",
+     "episode_started_at": null,
+     "hours_below": null,
+     "low_at": null,
+     "low_usd": null,
+     "observed_since": null,
+     "rearm_hours_above": "24",
+     "rearms_at": null,
+     "spot_usd": "0.010042",
+     "text": "NOCK $0.010042 is at or above your $0.010000 ladder bottom; the next crossing below it is pushed."
+    },
+    "below": false,
+    "bottom_usd": "0.010000",
+    "buy": null,
+    "double": {
+     "applied_multiple": null,
+     "doubled_add_usd": null,
+     "label": null,
+     "limited_by": null,
+     "min_room_below_pct": null,
+     "multiplier": "2",
+     "nock_above_floor": null,
+     "nock_in_tranches": null,
+     "ranges": [],
+     "status": "not_below",
+     "text": "NOCK is at or above the $0.010000 ladder bottom: the usual LP tranche suggestion stands.",
+     "usdc_available": null,
+     "usdc_in_tranches": null,
+     "usual_add_usd": null
+    },
+    "reserve_available_usdc": null,
+    "reserve_released": false,
+    "rules": [
+     {
+      "invalid": [],
+      "missing": [],
+      "rule": "alert",
+      "status": "on",
+      "text": "The alert rule is on."
+     },
+     {
+      "invalid": [],
+      "missing": [],
+      "rule": "double",
+      "status": "on",
+      "text": "The double rule is on."
+     },
+     {
+      "invalid": [],
+      "missing": [],
+      "rule": "reanchor",
+      "status": "on",
+      "text": "The reanchor rule is on."
+     },
+     {
+      "invalid": [],
+      "missing": [],
+      "rule": "buy",
+      "status": "on",
+      "text": "The buy rule is on."
+     },
+     {
+      "invalid": [],
+      "missing": [],
+      "rule": "signals",
+      "status": "on",
+      "text": "The signals rule is on."
+     }
+    ],
+    "settings": {
+     "operator_profile.below_bottom.bottom_market_max_fade_pct": "3",
+     "operator_profile.below_bottom.bottom_market_min_rebound_pct": "5",
+     "operator_profile.below_bottom.bottom_no_new_low_hours": "6",
+     "operator_profile.below_bottom.bottom_nock_max_above_low_pct": "10",
+     "operator_profile.below_bottom.knife_new_low_hours": "12",
+     "operator_profile.below_bottom.lookback_hours": "72",
+     "operator_profile.below_bottom.lp_multiplier": "2",
+     "operator_profile.below_bottom.min_room_below_pct": "20",
+     "operator_profile.below_bottom.rearm_hours_above": "24",
+     "operator_profile.below_bottom.reserve_funds_below_bottom": "true",
+     "operator_profile.ladder_bottom_usd": "0.01"
+    },
+    "signals": {
+     "bottom_may_be_in": false,
+     "computed_at": "2026-12-24T00:08:17.569976160+00:00",
+     "eth_close_usd": "1521.61",
+     "eth_closes": 72,
+     "eth_fade_pct": "2.7",
+     "eth_high_since_low_usd": "1564.17",
+     "eth_low_hour": "2026-12-22T07:00:00+00:00",
+     "eth_low_usd": "1450.65",
+     "eth_rebound_pct": "4.9",
+     "falling_knife": false,
+     "line": "NOCK $0.010042: no new 72 h low for 47 h, 1.1% above its 72 h low; ETH +4.9% off its 72 h low and within 2.7% of its high since (hourly closes through 2026-12-23 23:00 UTC). Observed: none. Not observed: falling knife; a bottom may be in.",
+     "lookback_hours": "72",
+     "nock_close_usd": "0.010042",
+     "nock_closes": 72,
+     "nock_hours_since_low": 47,
+     "nock_last_new_low_hour": null,
+     "nock_low_hour": "2026-12-22T00:00:00+00:00",
+     "nock_low_usd": "0.009936",
+     "nock_pct_above_low": "1.1",
+     "not_observed": [
+      "falling knife (no NOCK close in the last 12 h was below every close of the 72 h before it)",
+      "a bottom may be in (NOCK no new low for 6 h or more, ETH 5% or more off its low and within 3% of its high since, NOCK at most 10% above its low)"
+     ],
+     "note": "Descriptive only, on hourly closes (the last stored reading of each completed UTC hour): these signals never change an amount or the directive, and they are not a forecast.",
+     "observed": [],
+     "reason": null,
+     "status": "measured",
+     "through_hour": "2026-12-23T23:00:00+00:00"
+    },
+    "spot_usd": "0.010042",
+    "statement": "Below the ladder bottom (#198): the alert, the doubled LP tranches and the buy follow your below_bottom settings; the market signals are descriptive only and change no amount."
+   },
+   "bet_suggestion": {
+    "after_deposit": "After you deposit there is nothing to copy or configure. The Aero app stakes the bet in the pool's gauge (its default, rewards=aero), and NockNock reads that gauge for your wallet's stakes at the start of every cycle (CHECK NOW runs one at once). A bet your wallet deposited itself into this pool is tracked by itself; anything else it finds staked there waits for one tap.",
+    "assumptions": [
+     "Both sides are valued at the pool's price: WETH at this cycle's ETH/USD, NOCK at the pool's own NOCK per WETH.",
+     "The amounts are exact for the pool's price this cycle; the app recomputes the other side from whichever amount is typed.",
+     "Staked in the gauge, a bet earns AERO instead of swap fees: it has no LP-claimable fee figure.",
+     "A bet that leaves its range holds one token only and earns nothing more; it counts as cashed out and does not stop a new one.",
+     "The outcomes hold ETH/USD constant: a NOCK/USD move is the same NOCK/ETH move."
+    ],
+    "bets": [
+     {
+      "aero_note": null,
+      "earns": "swap_fees",
+      "fees_note": null,
+      "fees_usd": "0.000000",
+      "high_usd": "0.01341147",
+      "in_bet_pool": false,
+      "line": "Bet $0.009172–$0.01341 per NOCK on Uniswap v3 1.00%: in range; $0.00 now; $0.000000 of swap fees uncollected (WETH and NOCK, not AERO).",
+      "low_usd": "0.00917176",
+      "nock": "0.000000",
+      "nock_per_weth_high": "166841",
+      "nock_per_weth_low": "114099",
+      "nock_usd": "0.00",
+      "position_id": "uniswap-v3:base:6991992",
+      "price_from": "own_pool",
+      "source": null,
+      "staked": false,
+      "status": "in_range",
+      "tick_lower": 70400,
+      "tick_upper": 74200,
+      "unclaimed_aero": null,
+      "unclaimed_aero_usd": null,
+      "value_usd": "0.00",
+      "venue": "Uniswap v3 1.00%",
+      "weth": "0.000000",
+      "weth_usd": "0.00"
+     }
+    ],
+    "detection": {
+     "checked_at_block": 74411580,
+     "deferred": 0,
+     "reason": null,
+     "refresh_deferred": 0,
+     "staked_in_gauge": 0,
+     "statement": "NockNock reads the bet pool's gauge for the NFTs your wallet staked there. It tracks one by itself only when your wallet sent the deposit, the NFT was minted to the Aero router and moved to the gauge in that same transaction, and the pool is the bet pool; anything else waits for one tap and is not counted until then. It never signs or sends.",
+     "status": "ok",
+     "unread": 0
+    },
+    "floor_crossing": null,
+    "found_not_counted": [],
+    "gas": {
+     "above_floor_eth": "0.035565",
+     "deposit_token": "ETH",
+     "eth_usdc_ranges": 1,
+     "eth_usdc_ranges_weth": "0.000000",
+     "gas_floor_eth": "0.005",
+     "needed_eth": "0.012506",
+     "short_by_eth": null,
+     "state": "covered",
+     "text": "Gas floor: the wallet holds 0.0400 ETH and 0.0006 WETH; 0.0356 ETH is above your 0.005 ETH gas floor, and the bet's ETH side is 0.0125 WETH. The wallet's WETH does not cover it and its ETH does, so the link deposits native ETH.",
+     "wallet_eth": "0.039998",
+     "wallet_weth": "0.000567"
+    },
+    "gates": [
+     {
+      "gate": "settings",
+      "status": "pass",
+      "text": "Settings: all set."
+     },
+     {
+      "gate": "gas_floor",
+      "status": "pass",
+      "text": "Gas floor: the wallet holds 0.0400 ETH and 0.0006 WETH; 0.0356 ETH is above your 0.005 ETH gas floor, and the bet's ETH side is 0.0125 WETH. The wallet's WETH does not cover it and its ETH does, so the link deposits native ETH."
+     },
+     {
+      "gate": "nock_floor",
+      "status": "pass",
+      "text": "NOCK floor: total NOCK held is 230,413, at or above your 100,000 NOCK floor; NOCK moved into a bet is still held."
+     },
+     {
+      "gate": "no_bet_in_range",
+      "status": "fail",
+      "text": "A bet is in range (1 of 1 tracked): it is shown instead of a new one."
+     }
+    ],
+    "headline": "Bets: a bet is in range. No new one is suggested.",
+    "heavy_side": {
+     "anchor": "#bet-field",
+     "bets_counted": 1,
+     "bets_left_out": 0,
+     "block": 74411580,
+     "crossing": null,
+     "field_only_note": "The levels are read on the whole field, never on one bet: a bet out of its range holds one token only by construction, so on its own it is always 100% one side.",
+     "heavy_bets": [],
+     "invalid": null,
+     "left_out": [],
+     "levels_pct": null,
+     "nock_pct": null,
+     "nock_usd": null,
+     "previous": {
+      "block": null,
+      "nock_pct": null,
+      "reason": "the previous snapshot's bets were not valued at its bet pool's price",
+      "status": "unknown",
+      "weth_pct": null
+     },
+     "setting_key": "operator_profile.nock_bets.heavy_side_levels_pct",
+     "statement": "A measurement of the bet field, each bet at its own pool's price. NockNock states the split and, when it crosses one of your levels between two snapshots, the level and the direction, once. It builds no transaction and does not say what to do.",
+     "status": "not_valued",
+     "text": "Bet field: no bet's NOCK and WETH were valued at the bet pool's price this cycle, so the split is not known.",
+     "total_usd": null,
+     "weth_pct": null,
+     "weth_usd": null
+    },
+    "id": "bet_suggestion:WETH/NOCK",
+    "invalid": [],
+    "missing": [],
+    "nock": {
+     "floor": "100000",
+     "needed_nock": "2103.4395",
+     "text": "NOCK floor: total NOCK held is 230,413, at or above your 100,000 NOCK floor; NOCK moved into a bet is still held.",
+     "total_held": "230413",
+     "wallet_nock": "230412.5741"
+    },
+    "pool": {
+     "address": "0x957256c98d61a714081de2ee70ae3a96c9b40874",
+     "block": 74411580,
+     "fee_pct": "0.97",
+     "fee_pips": 9700,
+     "gauge": "0x3bf70c880adc8370917994ab0df68e763b7a60fd",
+     "label": "the Aero CL200 WETH/NOCK 0.97% pool",
+     "liquidity": "296250839618273398437",
+     "nock_per_weth": "154277",
+     "sqrt_price_x96": "0000000000000000000000000000000000000027476695ebeefee9c4fecf4c88",
+     "tick": 73417,
+     "tick_spacing": 200,
+     "token0": "0x4200000000000000000000000000000000000006",
+     "token1": "0x9b5e262cf9bb04869ab40b19af91d2dc85761722",
+     "usd_per_nock": "0.00991874"
+    },
+    "reason": "A bet is in range (1 of 1 tracked): it is shown instead of a new one.",
+    "settings": {
+     "bet_usd": "40.00",
+     "gas_floor_eth": "0.005",
+     "heavy_side_levels_pct": null,
+     "pool": "0x957256c98d61A714081DE2EE70ae3A96c9b40874",
+     "width_pct": null,
+     "width_ticks": 400,
+     "width_ticks_used": 400
+    },
+    "shown": false,
+    "statement": "A measurement from this cycle's reads of what a bet would be. NockNock does not choose its size, width or pool, builds no transaction, and signs and sends nothing.",
+    "status": "bet_in_range",
+    "suggestion": {
+     "amount0_raw": "12506240923809562",
+     "amount1_raw": "21034395360624094965",
+     "bet_usd": "40.00",
+     "deposit_token": "ETH",
+     "high_pct": "+4.3%",
+     "high_usd": "0.01034107",
+     "link": {
+      "amounts_to_enter": "Amounts to enter in the Aero app: 0.012506 ETH and 2103.44 NOCK",
+      "format_note": "The link opens the bet pool's deposit page with the range filled in. The Aero app has no amount in its link: type the amounts shown here. Check the pool and the range in the app against the figures here.",
+      "host": "app.aero.xyz",
+      "native": true,
+      "not_prefilled": [
+       "amounts"
+      ],
+      "prefilled": [
+       "pool",
+       "range ticks"
+      ],
+      "url": "https://app.aero.xyz/deposit/8453-0x957256c98d61A714081DE2EE70ae3A96c9b40874?range=custom&tickLow=73000&tickHigh=73800&native=true"
+     },
+     "liquidity": "25927943299562444383",
+     "low_pct": "-3.8%",
+     "low_usd": "0.00954605",
+     "nock": "2103.44",
+     "nock_usd": "20.86",
+     "outcomes": [
+      {
+       "kind": "fall",
+       "text": "If NOCK falls to $0.009546 (-3.8%) or below, the bet holds only NOCK: about 4,070 NOCK, its WETH spent buying NOCK."
+      },
+      {
+       "kind": "rise",
+       "text": "If NOCK rises to $0.01034 (+4.3%) or above, the bet holds only WETH: about 0.0264 WETH, its NOCK sold."
+      },
+      {
+       "kind": "staked",
+       "text": "Staked in the gauge it earns AERO while in range; its swap fees go to the gauge, so it has no LP-claimable fee."
+      }
+     ],
+     "pool_usd_per_nock": "0.00991831",
+     "range_text": "$0.009546–$0.01034 per NOCK (-3.8% to +4.3% of the pool's $0.009918), ticks 73000..73800, ±400 ticks rounded to the pool's 200-tick spacing.",
+     "staked": true,
+     "tick_lower": 73000,
+     "tick_upper": 73800,
+     "value_usd": "40.00",
+     "weth": "0.012506",
+     "weth_usd": "19.14",
+     "width": "±400 ticks"
+    },
+    "tier": "quiet"
+   },
+   "cost_basis": {
+    "plan_buys": {
+     "acquired_nock": "7717.6498",
+     "avg_cost_usd": "0.012957",
+     "excludes": [
+      "NOCK held before the first recorded buy, and any buy that was not recorded.",
+      "Everything that is not a buy: sells, NOCK that LP ranges sell or buy back, fees earned.",
+      "Gas paid in ETH."
+     ],
+     "fills": 5,
+     "first_fill_at": "2026-11-14T06:02:25+00:00",
+     "includes": [
+      "Every receipt-verified buy in the accumulation ledger, across all plans: the USDC that left the wallet and the NOCK that entered it in each recorded transaction. Swap fees and price impact are inside those amounts."
+     ],
+     "last_fill_at": "2026-11-18T03:14:39+00:00",
+     "plans": [
+      {
+       "acquired_nock": "7717.6498",
+       "avg_cost_usd": "0.012957",
+       "fills": 5,
+       "first_fill_at": "2026-11-14T06:02:25+00:00",
+       "last_fill_at": "2026-11-18T03:14:39+00:00",
+       "plan_id": "2026-11-reentry",
+       "spent_usdc": "100.00"
+      }
+     ],
+     "reason": null,
+     "spent_usdc": "100.00",
+     "status": "ok",
+     "unrealized_pct": "-22.50",
+     "unrealized_usd": "-22.50",
+     "value_at_spot_usd": "77.50"
+    },
+    "spot_price_usd": "0.010042",
+    "whole_stack": {
+     "as_of": "2026-11-21T02:30:00+00:00",
+     "avg_cost_usd": "0.016929",
+     "basis_cost_usd": "1525.05",
+     "basis_nock": "90086.7900",
+     "bought_since_nock": "0.0000",
+     "bought_since_usdc": "0.00",
+     "excludes": [
+      "Buys confirmed at or before 2026-11-21T02:30:00+00:00: they are taken to be inside the opening figures and are not added again.",
+      "Everything after 2026-11-21T02:30:00+00:00 that is not a recorded buy: sells, NOCK that LP ranges sell or buy back, fees earned, transfers in or out, unrecorded buys.",
+      "Realized gains and losses, and gas paid in ETH."
+     ],
+     "fills_since": 0,
+     "held_nock": "230413",
+     "includes": [
+      "The opening figures entered in config: 90086.7900 NOCK for $1525.05 as of 2026-11-21T02:30:00+00:00, source: Uniswap portfolio page, NOCK row: 90,086.79 NOCK worth $1,181.26, unrealized -$343.79 (wallet only, pools excluded). NockNock did not read or check them.",
+      "Every receipt-verified buy confirmed after 2026-11-21T02:30:00+00:00: 0 so far."
+     ],
+     "opening_avg_cost_usd": "0.016929",
+     "opening_cost_usd": "1525.05",
+     "opening_nock": "90086.7900",
+     "reason": null,
+     "source": "Uniswap portfolio page, NOCK row: 90,086.79 NOCK worth $1,181.26, unrealized -$343.79 (wallet only, pools excluded)",
+     "status": "ok",
+     "unrealized_pct": "-40.68",
+     "unrealized_usd": "-620.37",
+     "value_at_spot_usd": "904.68"
+    }
+   },
+   "events": [
+    {
+     "card": "directive",
+     "deep_link": "#event-directive",
+     "id": "directive",
+     "kind": "directive",
+     "links": [],
+     "numbers": {},
+     "since": "2026-12-04T19:09:20.635321446+00:00",
+     "source": "derived_metrics.global_status.shot_advice_action",
+     "text": "NOCK LP holds $0.00 against a $668.64 target (20% of portfolio), $668.64 short. Re-establishing ranges from NOCK and USDC already held is a reposition, not a purchase: the stable total is unchanged, only its location moves. Suggested: add 113.52 USDC + 21987 NOCK ($334.32) to v4 USDC/NOCK 3.00% #3163450 (sells all its NOCK by a 4.09x rise); add 165.45 USDC + 16815 NOCK ($334.32) to Aero USDC/NOCK 0.30% (full range). If every range sold out, 191611 NOCK would remain. Meanwhile: HOLD & ACCRETE (NOCK LP Empty) — Total NOCK held is 230413 (+130413 above the 100000 floor). 2 NOCK LP positions tracked: 1 ranged (0 in range, 1 empty), 1 full range. +1 ETH/USDC range, measured only (0 in range). +1 WETH/NOCK bet, measured only (0 in range, 1 cashed out). $0.00 of LP fees uncollected. Liquid dry powder: $12.00 (wallet USDC $962.00 less the larger of the $167.16 cash target and the $16.84 virtual tax reserve, and no more than the $12.00 the stable balance holds above the reserve). The $950.00 protected cash reserve is measured on wallet USDC plus the $0.00 of USDC in NOCK LP: $962.00, $12.00 above it.",
+     "tier": "quiet",
+     "title": "REBUILD LP TRANCHES (No Net Cash Change)",
+     "what_changed": "The directive is REBUILD LP TRANCHES (No Net Cash Change).",
+     "would_sign": null
+    },
+    {
+     "card": "found_positions",
+     "deep_link": "#event-found-positions",
+     "id": "found_positions",
+     "kind": "found_positions",
+     "links": [],
+     "numbers": {
+      "tracked": "2"
+     },
+     "since": "2026-12-04T19:09:20.635321446+00:00",
+     "source": "derived_metrics.position_detection",
+     "text": "2 positions tracked from the chain · checked at block 74411576",
+     "tier": "quiet",
+     "title": "FOUND ON-CHAIN",
+     "what_changed": "Nothing new to decide.",
+     "would_sign": null
+    },
+    {
+     "card": "bet_suggestion",
+     "deep_link": "#event-bet-suggestion-weth-nock-bet-in-range",
+     "id": "bet_suggestion:WETH/NOCK:bet_in_range",
+     "kind": "bet_suggestion",
+     "links": [],
+     "numbers": {},
+     "since": "2026-12-23T23:17:23.243551494+00:00",
+     "source": "derived_metrics.bet_suggestion",
+     "text": "Bets: a bet is in range. No new one is suggested.",
+     "tier": "quiet",
+     "title": "WETH/NOCK BET",
+     "what_changed": "A bet is in range (1 of 1 tracked): it is shown instead of a new one.",
+     "would_sign": null
+    },
+    {
+     "bets": [],
+     "card": "bet_field",
+     "deep_link": "#event-bet-field-split",
+     "id": "bet_field:split",
+     "kind": "bet_field",
+     "links": [],
+     "numbers": {
+      "bets_counted": "1",
+      "bets_left_out": "0",
+      "block": "74411580",
+      "direction": null,
+      "level_pct": null,
+      "levels_crossed": null,
+      "nock_pct": null,
+      "nock_usd": null,
+      "side": null,
+      "total_usd": null,
+      "was_pct": null,
+      "weth_pct": null,
+      "weth_usd": null
+     },
+     "push": null,
+     "since": "2026-12-15T22:59:57.780808665+00:00",
+     "source": "derived_metrics.bet_suggestion.heavy_side",
+     "text": "Bet field: no bet's NOCK and WETH were valued at the bet pool's price this cycle, so the split is not known.",
+     "tier": "quiet",
+     "title": "BET FIELD",
+     "what_changed": "The bet field's split between NOCK and WETH.",
+     "would_sign": null
+    },
+    {
+     "card": "bet_suggestion",
+     "deep_link": "#event-bet-uniswap-v3-base-6991992",
+     "id": "bet:uniswap-v3:base:6991992",
+     "kind": "bet",
+     "links": [],
+     "numbers": {
+      "value_usd": "0.00"
+     },
+     "since": "2026-12-19T19:04:15.951075705+00:00",
+     "source": "derived_metrics.bet_suggestion.bets",
+     "text": "Bet $0.009172–$0.01341 per NOCK on Uniswap v3 1.00%: in range; $0.00 now; $0.000000 of swap fees uncollected (WETH and NOCK, not AERO).",
+     "tier": "quiet",
+     "title": "BET IN RANGE",
+     "what_changed": "A bet is in range.",
+     "would_sign": null
+    },
+    {
+     "card": "exit",
+     "deep_link": "#event-exit-preview-nock",
+     "id": "exit_preview:NOCK",
+     "kind": "exit_preview",
+     "links": [],
+     "numbers": {
+      "locked_positions": "0",
+      "total_nock": "230413",
+      "wallet_nock": "230412.5741"
+     },
+     "since": "2026-12-06T23:40:30.355812513+00:00",
+     "source": "derived_metrics.exit_preview",
+     "text": "Exit preview: 230,412.5741 NOCK in the wallet of 230,413 NOCK held, none of it in a position. Quotes are read only on a signed-in viewer's tap.",
+     "tier": "quiet",
+     "title": "EXIT PREVIEW",
+     "what_changed": "Where the NOCK is, as measured this cycle.",
+     "would_sign": null
+    },
+    {
+     "card": "closed_positions",
+     "deep_link": "#event-closed-positions",
+     "id": "closed_positions",
+     "kind": "closed_position",
+     "links": [],
+     "numbers": {
+      "count": "3"
+     },
+     "since": "2026-12-15T05:11:26.128224350+00:00",
+     "source": "closed_positions",
+     "text": "3 closed positions, not counted in any total: Aero CL #3449558 (aero-cl-weth-usdc); Aero CL #8301529 (tracked-bet-8301529); Aero CL #8777750 (tracked-bet-8777750). Each one's NFT no longer exists: withdrawn and burned, or a mistyped nft_id.",
+     "tier": "quiet",
+     "title": "POSITIONS CLOSED",
+     "what_changed": "3 positions no longer exist on-chain.",
+     "would_sign": null
+    }
+   ],
+   "exit_preview": {
+    "basis": {
+     "cost_usd": "1525.05",
+     "covered_nock": "90086.7900",
+     "held_nock": "230413",
+     "text": "Recorded cost covers 90,086.79 of the 230,413 NOCK held: $1,525.05. No cost is recorded for the other 140,326.21 NOCK."
+    },
+    "floor": {
+     "configured": true,
+     "delta_nock": "130413",
+     "nock_after_wallet_sale": "0",
+     "target_nock": "100000",
+     "text": "Your floor is 100,000 NOCK and you hold 230,413 NOCK, 130,413 above it. With the wallet's 230,412.5741 NOCK sold, 0 NOCK would remain, 100,000 below the floor. While the floor is set, a total below it brings the DEFENSIVE LOCK directive and a push."
+    },
+    "locked": [],
+    "sizes": [
+     {
+      "id": "wallet",
+      "nock": "230412.5741"
+     },
+     {
+      "id": "above_floor",
+      "nock": "130412"
+     }
+    ],
+    "statement": "This measures where your NOCK is and what one swap could sell from the wallet now; it is a preview, not a plan, and NockNock builds, signs and sends nothing.",
+    "status": "ok",
+    "total_nock": "230413",
+    "wallet_nock": "230412.5741"
+   },
+   "fee_yield": {
+    "computed_at": "2026-12-24T00:38:17Z",
+    "constants_note": "window_days, max_gap_seconds, day_min_seconds and refresh_seconds are measurement and display constants, not settings",
+    "day_min_seconds": 72000,
+    "excluded": [
+     {
+      "position_id": "aerodrome:base:0x770fe8fc9248c6382950a86e39a9391b41d59e0a",
+      "reason": "a full-range position (a basic Aero pool): it has no range to measure, and its claimFees reverts"
+     },
+     {
+      "position_id": "uniswap-v3:base:6991992",
+      "reason": "a WETH/NOCK pool: fees are measured only in USDC/NOCK pools, where a ladder sits"
+     }
+    ],
+    "max_gap_seconds": 7200,
+    "pools": [
+     {
+      "by_day": [
+       {
+        "date": "2026-11-24",
+        "nock_per_liquidity_day": "2.009379e-13",
+        "seconds": 83700.293,
+        "usd_per_liquidity_day": "2.136467e-15",
+        "usdc_per_liquidity_day": "1.185780e-16"
+       },
+       {
+        "date": "2026-11-25",
+        "nock_per_liquidity_day": "5.717290e-14",
+        "seconds": 86099.451,
+        "usd_per_liquidity_day": "2.349004e-15",
+        "usdc_per_liquidity_day": "1.774854e-15"
+       },
+       {
+        "date": "2026-11-26",
+        "nock_per_liquidity_day": "3.840573e-14",
+        "seconds": 86100.128,
+        "usd_per_liquidity_day": "5.574599e-16",
+        "usdc_per_liquidity_day": "1.717760e-16"
+       },
+       {
+        "date": "2026-11-27",
+        "nock_per_liquidity_day": "4.492243e-14",
+        "seconds": 86400.008,
+        "usd_per_liquidity_day": "6.018687e-16",
+        "usdc_per_liquidity_day": "1.507418e-16"
+       },
+       {
+        "date": "2026-11-28",
+        "nock_per_liquidity_day": "1.297102e-13",
+        "seconds": 86399.166,
+        "usd_per_liquidity_day": "1.302596e-15",
+        "usdc_per_liquidity_day": "0.000000e0"
+       },
+       {
+        "date": "2026-11-29",
+        "nock_per_liquidity_day": "0.000000e0",
+        "seconds": 5399.34,
+        "usd_per_liquidity_day": "9.831196e-15",
+        "usdc_per_liquidity_day": "9.831196e-15"
+       },
+       {
+        "date": "2026-12-01",
+        "nock_per_liquidity_day": "4.253426e-14",
+        "seconds": 81599.499,
+        "usd_per_liquidity_day": "2.377020e-15",
+        "usdc_per_liquidity_day": "1.949876e-15"
+       },
+       {
+        "date": "2026-12-02",
+        "nock_per_liquidity_day": "2.365979e-14",
+        "seconds": 86400.471,
+        "usd_per_liquidity_day": "4.534491e-16",
+        "usdc_per_liquidity_day": "2.158492e-16"
+       },
+       {
+        "date": "2026-12-03",
+        "nock_per_liquidity_day": "7.942422e-13",
+        "seconds": 49977.221,
+        "usd_per_liquidity_day": "1.114363e-14",
+        "usdc_per_liquidity_day": "3.167567e-15"
+       },
+       {
+        "date": "2026-12-05",
+        "nock_per_liquidity_day": "5.599086e-13",
+        "seconds": 45511.878,
+        "usd_per_liquidity_day": "5.622799e-15",
+        "usdc_per_liquidity_day": "0.000000e0"
+       },
+       {
+        "date": "2026-12-07",
+        "nock_per_liquidity_day": "1.245727e-14",
+        "seconds": 85972.188,
+        "usd_per_liquidity_day": "1.126646e-15",
+        "usdc_per_liquidity_day": "1.001546e-15"
+       },
+       {
+        "date": "2026-12-08",
+        "nock_per_liquidity_day": "8.586253e-14",
+        "seconds": 85787.849,
+        "usd_per_liquidity_day": "1.259304e-15",
+        "usdc_per_liquidity_day": "3.970424e-16"
+       },
+       {
+        "date": "2026-12-09",
+        "nock_per_liquidity_day": "4.880458e-14",
+        "seconds": 87455.468,
+        "usd_per_liquidity_day": "1.799370e-15",
+        "usdc_per_liquidity_day": "1.309257e-15"
+       },
+       {
+        "date": "2026-12-10",
+        "nock_per_liquidity_day": "1.800310e-13",
+        "seconds": 65543.048,
+        "usd_per_liquidity_day": "1.807935e-15",
+        "usdc_per_liquidity_day": "0.000000e0"
+       },
+       {
+        "date": "2026-12-11",
+        "nock_per_liquidity_day": "4.980039e-14",
+        "seconds": 38852.73,
+        "usd_per_liquidity_day": "7.423872e-15",
+        "usdc_per_liquidity_day": "6.923759e-15"
+       },
+       {
+        "date": "2026-12-12",
+        "nock_per_liquidity_day": "1.111279e-13",
+        "seconds": 86123.708,
+        "usd_per_liquidity_day": "1.934304e-15",
+        "usdc_per_liquidity_day": "8.183189e-16"
+       },
+       {
+        "date": "2026-12-13",
+        "nock_per_liquidity_day": "2.770981e-13",
+        "seconds": 11585.08,
+        "usd_per_liquidity_day": "2.782717e-15",
+        "usdc_per_liquidity_day": "0.000000e0"
+       },
+       {
+        "date": "2026-12-15",
+        "nock_per_liquidity_day": "1.795777e-13",
+        "seconds": 74655.619,
+        "usd_per_liquidity_day": "1.803383e-15",
+        "usdc_per_liquidity_day": "0.000000e0"
+       },
+       {
+        "date": "2026-12-16",
+        "nock_per_liquidity_day": "1.680470e-13",
+        "seconds": 77769.57,
+        "usd_per_liquidity_day": "2.662197e-15",
+        "usdc_per_liquidity_day": "9.746097e-16"
+       },
+       {
+        "date": "2026-12-19",
+        "nock_per_liquidity_day": "3.957607e-14",
+        "seconds": 82267.614,
+        "usd_per_liquidity_day": "2.346207e-15",
+        "usdc_per_liquidity_day": "1.948770e-15"
+       },
+       {
+        "date": "2026-12-20",
+        "nock_per_liquidity_day": "2.954396e-14",
+        "seconds": 87326.737,
+        "usd_per_liquidity_day": "8.727826e-16",
+        "usdc_per_liquidity_day": "5.760917e-16"
+       },
+       {
+        "date": "2026-12-21",
+        "nock_per_liquidity_day": "1.954926e-13",
+        "seconds": 86634.645,
+        "usd_per_liquidity_day": "2.048483e-15",
+        "usdc_per_liquidity_day": "8.527762e-17"
+       },
+       {
+        "date": "2026-12-22",
+        "nock_per_liquidity_day": "3.859467e-14",
+        "seconds": 84768.605,
+        "usd_per_liquidity_day": "2.272826e-15",
+        "usdc_per_liquidity_day": "1.885245e-15"
+       },
+       {
+        "date": "2026-12-23",
+        "nock_per_liquidity_day": "1.327848e-13",
+        "seconds": 83466.986,
+        "usd_per_liquidity_day": "1.333472e-15",
+        "usdc_per_liquidity_day": "0.000000e0"
+       }
+      ],
+      "covered_tick_lower": 262200,
+      "covered_tick_upper": 282300,
+      "fee_tier_bps": 300,
+      "from": "2026-11-24T00:41:20Z",
+      "intervals": 2903,
+      "label": "v4 USDC/NOCK 3.00% #3163450",
+      "measured_by": "uniswap-v4:base:3163450",
+      "measured_seconds": 1735797.302,
+      "nock_per_liquidity_day": "1.230851e-13",
+      "pool_id": "0x064a5df2ecfcb7c05779b147aa38e4b0e91c966267fbdbc8cf16addd83636b13",
+      "pool_price_usd": "0.01004235",
+      "reason": null,
+      "rows": 4271,
+      "skipped": {
+       "fees_fell": 6,
+       "gap": 1,
+       "liquidity_changed": 13,
+       "out_of_range": 0,
+       "pool_inactive": 0,
+       "staked": 0,
+       "unreadable": 0,
+       "zero_liquidity": 1347
+      },
+      "skipped_seconds": {
+       "fees_fell": 3172.786,
+       "gap": 68524.53,
+       "liquidity_changed": 5391.571,
+       "out_of_range": 0.0,
+       "pool_inactive": 0.0,
+       "staked": 0.0,
+       "unreadable": 0.0,
+       "zero_liquidity": 777131.368
+      },
+      "spans": [
+       {
+        "bin_hi": 271200,
+        "bin_lo": 271200,
+        "nock_per_liquidity": "1.852884e-16",
+        "seconds": 1200.075,
+        "usdc_per_liquidity": "0.000000e0"
+       },
+       {
+        "bin_hi": 271500,
+        "bin_lo": 271200,
+        "nock_per_liquidity": "5.870752e-15",
+        "seconds": 299.49,
+        "usdc_per_liquidity": "0.000000e0"
+       },
+       {
+        "bin_hi": 271500,
+        "bin_lo": 271500,
+        "nock_per_liquidity": "5.682443e-15",
+        "seconds": 7800.956,
+        "usdc_per_liquidity": "0.000000e0"
+       },
+       {
+        "bin_hi": 271800,
+        "bin_lo": 271500,
+        "nock_per_liquidity": "5.781022e-14",
+        "seconds": 299.707,
+        "usdc_per_liquidity": "0.000000e0"
+       },
+       {
+        "bin_hi": 272100,
+        "bin_lo": 271800,
+        "nock_per_liquidity": "1.613499e-14",
+        "seconds": 300.058,
+        "usdc_per_liquidity": "0.000000e0"
+       },
+       {
+        "bin_hi": 272100,
+        "bin_lo": 272100,
+        "nock_per_liquidity": "1.113703e-14",
+        "seconds": 41099.79,
+        "usdc_per_liquidity": "0.000000e0"
+       },
+       {
+        "bin_hi": 272400,
+        "bin_lo": 272100,
+        "nock_per_liquidity": "5.840342e-14",
+        "seconds": 899.463,
+        "usdc_per_liquidity": "4.491216e-17"
+       },
+       {
+        "bin_hi": 272400,
+        "bin_lo": 272400,
+        "nock_per_liquidity": "8.651925e-15",
+        "seconds": 233999.014,
+        "usdc_per_liquidity": "8.059751e-16"
+       },
+       {
+        "bin_hi": 272700,
+        "bin_lo": 272400,
+        "nock_per_liquidity": "1.287741e-13",
+        "seconds": 1798.742,
+        "usdc_per_liquidity": "2.108703e-16"
+       },
+       {
+        "bin_hi": 273000,
+        "bin_lo": 272400,
+        "nock_per_liquidity": "0.000000e0",
+        "seconds": 300.346,
+        "usdc_per_liquidity": "1.203303e-15"
+       },
+       {
+        "bin_hi": 272700,
+        "bin_lo": 272700,
+        "nock_per_liquidity": "6.360440e-14",
+        "seconds": 264601.652,
+        "usdc_per_liquidity": "8.967403e-16"
+       },
+       {
+        "bin_hi": 273000,
+        "bin_lo": 272700,
+        "nock_per_liquidity": "7.923890e-14",
+        "seconds": 1200.995,
+        "usdc_per_liquidity": "6.509133e-16"
+       },
+       {
+        "bin_hi": 273000,
+        "bin_lo": 273000,
+        "nock_per_liquidity": "6.286895e-14",
+        "seconds": 45177.437,
+        "usdc_per_liquidity": "2.856384e-16"
+       },
+       {
+        "bin_hi": 273300,
+        "bin_lo": 273000,
+        "nock_per_liquidity": "6.268885e-14",
+        "seconds": 1500.525,
+        "usdc_per_liquidity": "1.749018e-16"
+       },
+       {
+        "bin_hi": 273300,
+        "bin_lo": 273300,
+        "nock_per_liquidity": "7.466582e-14",
+        "seconds": 69427.919,
+        "usdc_per_liquidity": "7.757725e-16"
+       },
+       {
+        "bin_hi": 273600,
+        "bin_lo": 273300,
+        "nock_per_liquidity": "1.078296e-13",
+        "seconds": 8401.54,
+        "usdc_per_liquidity": "2.023880e-15"
+       },
+       {
+        "bin_hi": 273900,
+        "bin_lo": 273300,
+        "nock_per_liquidity": "5.122094e-14",
+        "seconds": 300.283,
+        "usdc_per_liquidity": "0.000000e0"
+       },
+       {
+        "bin_hi": 273600,
+        "bin_lo": 273600,
+        "nock_per_liquidity": "4.553033e-14",
+        "seconds": 69788.867,
+        "usdc_per_liquidity": "4.142573e-17"
+       },
+       {
+        "bin_hi": 273900,
+        "bin_lo": 273600,
+        "nock_per_liquidity": "1.451371e-13",
+        "seconds": 6600.746,
+        "usdc_per_liquidity": "9.167551e-16"
+       },
+       {
+        "bin_hi": 274200,
+        "bin_lo": 273600,
+        "nock_per_liquidity": "0.000000e0",
+        "seconds": 3597.705,
+        "usdc_per_liquidity": "2.265935e-15"
+       },
+       {
+        "bin_hi": 273900,
+        "bin_lo": 273900,
+        "nock_per_liquidity": "4.602918e-14",
+        "seconds": 115775.422,
+        "usdc_per_liquidity": "5.909483e-17"
+       },
+       {
+        "bin_hi": 274200,
+        "bin_lo": 273900,
+        "nock_per_liquidity": "2.503564e-14",
+        "seconds": 5699.22,
+        "usdc_per_liquidity": "4.627428e-16"
+       },
+       {
+        "bin_hi": 274200,
+        "bin_lo": 274200,
+        "nock_per_liquidity": "6.806314e-14",
+        "seconds": 172724.159,
+        "usdc_per_liquidity": "1.870402e-16"
+       },
+       {
+        "bin_hi": 274500,
+        "bin_lo": 274200,
+        "nock_per_liquidity": "4.326866e-14",
+        "seconds": 9000.248,
+        "usdc_per_liquidity": "1.028505e-15"
+       },
+       {
+        "bin_hi": 274800,
+        "bin_lo": 274200,
+        "nock_per_liquidity": "1.974485e-13",
+        "seconds": 2099.838,
+        "usdc_per_liquidity": "0.000000e0"
+       },
+       {
+        "bin_hi": 274500,
+        "bin_lo": 274500,
+        "nock_per_liquidity": "6.587936e-16",
+        "seconds": 34688.144,
+        "usdc_per_liquidity": "1.183151e-16"
+       },
+       {
+        "bin_hi": 274800,
+        "bin_lo": 274500,
+        "nock_per_liquidity": "8.650001e-14",
+        "seconds": 7198.541,
+        "usdc_per_liquidity": "8.353442e-16"
+       },
+       {
+        "bin_hi": 274800,
+        "bin_lo": 274800,
+        "nock_per_liquidity": "1.011126e-14",
+        "seconds": 74846.421,
+        "usdc_per_liquidity": "7.439890e-17"
+       },
+       {
+        "bin_hi": 275100,
+        "bin_lo": 274800,
+        "nock_per_liquidity": "9.657591e-14",
+        "seconds": 7940.768,
+        "usdc_per_liquidity": "3.438672e-16"
+       },
+       {
+        "bin_hi": 275400,
+        "bin_lo": 274800,
+        "nock_per_liquidity": "0.000000e0",
+        "seconds": 1243.103,
+        "usdc_per_liquidity": "6.352689e-16"
+       },
+       {
+        "bin_hi": 275100,
+        "bin_lo": 275100,
+        "nock_per_liquidity": "9.224412e-14",
+        "seconds": 96770.386,
+        "usdc_per_liquidity": "3.308124e-16"
+       },
+       {
+        "bin_hi": 275400,
+        "bin_lo": 275100,
+        "nock_per_liquidity": "6.969267e-14",
+        "seconds": 9292.25,
+        "usdc_per_liquidity": "2.672725e-16"
+       },
+       {
+        "bin_hi": 275700,
+        "bin_lo": 275100,
+        "nock_per_liquidity": "7.340799e-14",
+        "seconds": 3600.319,
+        "usdc_per_liquidity": "8.168109e-16"
+       },
+       {
+        "bin_hi": 275400,
+        "bin_lo": 275400,
+        "nock_per_liquidity": "7.914616e-14",
+        "seconds": 132137.125,
+        "usdc_per_liquidity": "1.478666e-16"
+       },
+       {
+        "bin_hi": 275700,
+        "bin_lo": 275400,
+        "nock_per_liquidity": "5.414053e-14",
+        "seconds": 5396.251,
+        "usdc_per_liquidity": "5.343951e-16"
+       },
+       {
+        "bin_hi": 276000,
+        "bin_lo": 275400,
+        "nock_per_liquidity": "7.325416e-14",
+        "seconds": 1799.372,
+        "usdc_per_liquidity": "0.000000e0"
+       },
+       {
+        "bin_hi": 275700,
+        "bin_lo": 275700,
+        "nock_per_liquidity": "2.411338e-14",
+        "seconds": 50518.182,
+        "usdc_per_liquidity": "2.651655e-16"
+       },
+       {
+        "bin_hi": 276000,
+        "bin_lo": 275700,
+        "nock_per_liquidity": "7.783188e-14",
+        "seconds": 10802.929,
+        "usdc_per_liquidity": "1.261934e-15"
+       },
+       {
+        "bin_hi": 276000,
+        "bin_lo": 276000,
+        "nock_per_liquidity": "5.067417e-14",
+        "seconds": 191114.518,
+        "usdc_per_liquidity": "4.278411e-16"
+       },
+       {
+        "bin_hi": 276300,
+        "bin_lo": 276000,
+        "nock_per_liquidity": "1.342725e-13",
+        "seconds": 8998.892,
+        "usdc_per_liquidity": "2.957312e-16"
+       },
+       {
+        "bin_hi": 276300,
+        "bin_lo": 276300,
+        "nock_per_liquidity": "6.944700e-15",
+        "seconds": 33457.306,
+        "usdc_per_liquidity": "2.155817e-16"
+       },
+       {
+        "bin_hi": 277200,
+        "bin_lo": 276300,
+        "nock_per_liquidity": "1.779608e-13",
+        "seconds": 1798.954,
+        "usdc_per_liquidity": "0.000000e0"
+       },
+       {
+        "bin_hi": 277200,
+        "bin_lo": 277200,
+        "nock_per_liquidity": "0.000000e0",
+        "seconds": 299.641,
+        "usdc_per_liquidity": "0.000000e0"
+       }
+      ],
+      "spans_reason": null,
+      "status": "measured",
+      "tick_spacing": 300,
+      "to": "2026-12-24T00:08:17Z",
+      "usd_per_1e15_liquidity_day": "2.1621",
+      "usd_per_liquidity_day": "2.162136e-15",
+      "usdc_per_liquidity_day": "9.260718e-16",
+      "zero_fee_gap_intervals": 0
+     }
+    ],
+    "reason": null,
+    "refresh_seconds": 3600,
+    "statement": "Measured from stored snapshots of our own tracked ranges: swap fees per unit of liquidity while in range. A past measurement, not a forecast. The stored market volume of another pool is never used.",
+    "status": "measured",
+    "window_days": 30
+   },
+   "floor_breach": {
+    "assumption": "Each pool is moved by the same multiple from its own current price. WETH/NOCK ranges hold ETH/USD constant (a NOCK/USD multiple is the same NOCK/ETH multiple). Full-range pools follow x*y=k on the wallet's share and never sell out. Uncollected NOCK fees count as held. Gas-side ranges with no NOCK leg hold no NOCK.",
+    "crossing": {
+     "level_nock": "100000",
+     "multiple": null,
+     "pct_above_spot": null,
+     "price_usd": null,
+     "status": "never"
+    },
+    "fees_nock": "0",
+    "first_to_sell_out": null,
+    "floor_nock": "100000",
+    "largest_seller": null,
+    "nock_if_all_sold": "230413",
+    "nock_now": "230413",
+    "positions": [
+     {
+      "full_range": false,
+      "label": "v4 USDC/NOCK 3.00% #3163450",
+      "nock_at_crossing": null,
+      "nock_now": "0",
+      "note": "empty",
+      "position_id": "uniswap-v4:base:3163450",
+      "sold_out_at_multiple": null,
+      "sold_out_at_price_usd": null
+     },
+     {
+      "full_range": true,
+      "label": "Aero USDC/NOCK 0.30% (full range)",
+      "nock_at_crossing": null,
+      "nock_now": "0",
+      "note": "full range: sells gradually as price rises and never empties",
+      "position_id": "aerodrome:base:0x770fe8fc9248c6382950a86e39a9391b41d59e0a",
+      "sold_out_at_multiple": null,
+      "sold_out_at_price_usd": null
+     },
+     {
+      "full_range": false,
+      "label": "v3 WETH/NOCK 1.00% #6991992",
+      "nock_at_crossing": null,
+      "nock_now": "0",
+      "note": "empty",
+      "position_id": "uniswap-v3:base:6991992",
+      "sold_out_at_multiple": null,
+      "sold_out_at_price_usd": null
+     }
+    ],
+    "reason": null,
+    "spot_price_usd": "0.010042",
+    "status": "never",
+    "tolerated": {
+     "level_nock": "90000",
+     "multiple": null,
+     "pct_above_spot": null,
+     "price_usd": null,
+     "status": "never"
+    },
+    "wallet_nock": "230413"
+   },
+   "global_status": {
+    "aero_note": null,
+    "aero_price_usd": "0.379519",
+    "cash_reserve_usdc": "950.00",
+    "closed_positions_count": 3,
+    "closed_positions_note": "3 configured positions are closed and are not counted in any total: Aero CL #3449558 (aero-cl-weth-usdc) (NFT #3449558 no longer exists: withdrawn and burned, or a mistyped nft_id); Aero CL #8301529 (tracked-bet-8301529) (NFT #8301529 no longer exists: withdrawn and burned, or a mistyped nft_id); Aero CL #8777750 (tracked-bet-8777750) (NFT #8777750 no longer exists: withdrawn and burned, or a mistyped nft_id). The entry of Aero CL #3449558 (aero-cl-weth-usdc) can be removed from config.yaml. Aero CL #8301529 (tracked-bet-8301529) was tracked from the chain, not from config.yaml: UNTRACK removes it from this list. Aero CL #8777750 (tracked-bet-8777750) was tracked from the chain, not from config.yaml: UNTRACK removes it from this list.",
+    "collectible_rewards_note": null,
+    "collectible_rewards_usd": "0.00",
+    "dry_powder_usdc": "12.00",
+    "eth_price_usd": "1530.23",
+    "gas_to_fee_delta_usd": "-0.01",
+    "high_water_mark_date": "2026-11-23T14:26:20.401515+00:00",
+    "high_water_mark_usd": "4179.36",
+    "ladder_bottom_usd": "0.01000000",
+    "ladder_rungs": [
+     {
+      "high": "band",
+      "low_usd": null,
+      "rung": "cap",
+      "share": null
+     },
+     {
+      "high": "spot",
+      "low_usd": "0.01100000",
+      "rung": "near",
+      "share": "0.15"
+     },
+     {
+      "high": "0.01100000",
+      "low_usd": "0.01000000",
+      "rung": "deep",
+      "share": "0.85"
+     }
+    ],
+    "lp_floor_tolerance_bps": 1000,
+    "lp_nock_budget": "140412.5741",
+    "nock_floor_delta": "130413",
+    "nock_floor_target": "100000",
+    "regime": "normal",
+    "reserve_headroom_usdc": "12.00",
+    "reserve_stable_usdc": "962.00",
+    "rsi_14": "1.8",
+    "rsi_14_1d": "40.1",
+    "shot_advice_action": "REBUILD LP TRANCHES (No Net Cash Change)",
+    "shot_advice_details": "NOCK LP holds $0.00 against a $668.64 target (20% of portfolio), $668.64 short. Re-establishing ranges from NOCK and USDC already held is a reposition, not a purchase: the stable total is unchanged, only its location moves. Suggested: add 113.52 USDC + 21987 NOCK ($334.32) to v4 USDC/NOCK 3.00% #3163450 (sells all its NOCK by a 4.09x rise); add 165.45 USDC + 16815 NOCK ($334.32) to Aero USDC/NOCK 0.30% (full range). If every range sold out, 191611 NOCK would remain. Meanwhile: HOLD & ACCRETE (NOCK LP Empty) — Total NOCK held is 230413 (+130413 above the 100000 floor). 2 NOCK LP positions tracked: 1 ranged (0 in range, 1 empty), 1 full range. +1 ETH/USDC range, measured only (0 in range). +1 WETH/NOCK bet, measured only (0 in range, 1 cashed out). $0.00 of LP fees uncollected. Liquid dry powder: $12.00 (wallet USDC $962.00 less the larger of the $167.16 cash target and the $16.84 virtual tax reserve, and no more than the $12.00 the stable balance holds above the reserve). The $950.00 protected cash reserve is measured on wallet USDC plus the $0.00 of USDC in NOCK LP: $962.00, $12.00 above it.",
+    "total_collectible_usd": "0.00",
+    "total_eth_amount": "0.040565",
+    "total_eth_usd": "62.07",
+    "total_fees_accrued_usd": "0.00",
+    "total_fees_claimable_usd": "0.00",
+    "total_native_usd": "2313.88",
+    "total_nock_amount": "230413",
+    "total_portfolio_usd": "3343.19",
+    "total_stable_usd": "962.00",
+    "total_usdc_amount": "962.00",
+    "unclaimed_aero_amount": "0.000000",
+    "unclaimed_aero_usd": "0.00",
+    "wallet_aero_amount": "13.782950",
+    "wallet_aero_usd": "5.23",
+    "wallet_gas_eth": "0.040565",
+    "wallet_gas_usd": "62.07"
+   },
+   "ladder_shape": {
+    "cap": "none",
+    "cap_reason": null,
+    "combined": null,
+    "computed_at": "2026-12-24T00:38:17Z",
+    "dust": {
+     "liquidity_tolerance": 1e-06,
+     "note": "display constants, not settings",
+     "usdc": 1.0
+    },
+    "fit": {
+     "allowed_rule": "the shared reserve gate's most at $0.01000000: the wallet's USDC plus the USDC every range holds there, less the $950.00 reserve, and never more than the wallet holds",
+     "allowed_usdc": "12.00",
+     "factor": null,
+     "minimum_usdc": "1.00",
+     "needed_usdc": "0.00",
+     "rule": "once a near or deep rung is deposited the cap takes only what the reserve leaves beside the near and deep rungs still to deposit; when they alone need more than the reserve allows, each deposit left is cut pro rata (by the same fraction), so the shape keeps its proportions, and the shortfall is stated",
+     "shortfall_usdc": null,
+     "status": "nothing_left"
+    },
+    "floor_breach_effect": null,
+    "gate": {
+     "cash_reserve_usdc": null,
+     "margin_usdc": null,
+     "max_usdc_total": "12.00",
+     "price_usd": "0.01000000",
+     "rule": "your ladder bottom (operator_profile.ladder_bottom_usd $0.01000000), below the deepest rung's bottom",
+     "stable_at_gate_usdc": null,
+     "status": null
+    },
+    "grid": null,
+    "headroom_rule": "the shared reserve gate's most at $0.01000000: the wallet's USDC plus the USDC every range holds there, less the $950.00 reserve, and never more than the wallet holds",
+    "headroom_usdc": "12.00",
+    "nock_budget": {
+     "lp_nock_budget": null,
+     "nock_needed": null,
+     "nock_needed_by_rung": null,
+     "status": null
+    },
+    "pool": {
+     "label": "v4 USDC/NOCK 3.00% #3163450",
+     "pool_price_usd": "0.01004235",
+     "pool_tick": 276281,
+     "position_id": "uniswap-v4:base:3163450",
+     "tick_spacing": 300
+    },
+    "reason": "the price is at or below every rung's bottom, so a USDC-only deposit is possible in none of them",
+    "reoffer": null,
+    "rest_rule": "what the reserve gate allows now, less the cap's USDC: no near or deep rung is deposited yet, so this follows the gate until one is",
+    "rest_usdc": "12.00",
+    "rungs": [
+     {
+      "amount0_raw": null,
+      "amount1_raw": null,
+      "avg_buy_price_usd": null,
+      "cap": null,
+      "counterparts": [],
+      "deployed_nock": "0.0000",
+      "deployed_usdc": "0.000000",
+      "fee_estimate": null,
+      "fit_factor": null,
+      "found": [],
+      "high_pct": null,
+      "high_rule": null,
+      "high_usd": null,
+      "if_pulled_at_fill": null,
+      "in_range_now": null,
+      "index": 1,
+      "liquidity_human": null,
+      "liquidity_raw": null,
+      "low_pct": null,
+      "low_usd": null,
+      "mint_note": null,
+      "nock": null,
+      "nock_bought_at_bottom": null,
+      "nock_held_at_bottom": null,
+      "nock_per_usdc_at_high": null,
+      "nock_per_usdc_at_low": null,
+      "nock_raw": null,
+      "note": null,
+      "out_of_range_above_now": null,
+      "over_by_usdc": null,
+      "reason": "every rung below the cap is passed (the price is at or below the ladder's bottom), so no cap is drawn",
+      "remaining_liquidity": "0",
+      "remaining_nock": "0.0000",
+      "remaining_note": null,
+      "remaining_usdc": "0.000000",
+      "remaining_usdc_at_top": null,
+      "round_trip": null,
+      "rung": "cap",
+      "share": null,
+      "status": "passed",
+      "target_liquidity": null,
+      "target_nock": "0.0000",
+      "target_usdc": "0.000000",
+      "tick_lower": null,
+      "tick_upper": null,
+      "tracked_liquidity": "0",
+      "usdc": null,
+      "usdc_raw": null
+     },
+     {
+      "amount0_raw": null,
+      "amount1_raw": null,
+      "avg_buy_price_usd": null,
+      "cap": null,
+      "counterparts": [],
+      "deployed_nock": null,
+      "deployed_usdc": "0.000000",
+      "fee_estimate": null,
+      "fit_factor": null,
+      "found": [],
+      "high_pct": null,
+      "high_rule": null,
+      "high_usd": null,
+      "if_pulled_at_fill": null,
+      "in_range_now": null,
+      "index": 2,
+      "liquidity_human": null,
+      "liquidity_raw": null,
+      "low_pct": null,
+      "low_usd": null,
+      "mint_note": null,
+      "nock": null,
+      "nock_bought_at_bottom": null,
+      "nock_held_at_bottom": null,
+      "nock_per_usdc_at_high": null,
+      "nock_per_usdc_at_low": null,
+      "nock_raw": null,
+      "note": null,
+      "out_of_range_above_now": null,
+      "over_by_usdc": null,
+      "reason": "the price $0.01004235 is at or below this rung's bottom $0.01096801: a USDC-only deposit there is not possible",
+      "remaining_liquidity": "0",
+      "remaining_nock": "0.0000",
+      "remaining_note": null,
+      "remaining_usdc": "0.000000",
+      "remaining_usdc_at_top": "0.000000",
+      "round_trip": null,
+      "rung": "near",
+      "share": "0.15",
+      "status": "passed",
+      "target_liquidity": null,
+      "target_nock": null,
+      "target_usdc": "1.800000",
+      "tick_lower": null,
+      "tick_upper": null,
+      "tracked_liquidity": "0",
+      "usdc": null,
+      "usdc_raw": null
+     },
+     {
+      "amount0_raw": null,
+      "amount1_raw": null,
+      "avg_buy_price_usd": null,
+      "cap": null,
+      "counterparts": [],
+      "deployed_nock": null,
+      "deployed_usdc": "0.000000",
+      "fee_estimate": null,
+      "fit_factor": null,
+      "found": [],
+      "high_pct": null,
+      "high_rule": null,
+      "high_usd": null,
+      "if_pulled_at_fill": null,
+      "in_range_now": null,
+      "index": 3,
+      "liquidity_human": null,
+      "liquidity_raw": null,
+      "low_pct": null,
+      "low_usd": null,
+      "mint_note": null,
+      "nock": null,
+      "nock_bought_at_bottom": null,
+      "nock_held_at_bottom": null,
+      "nock_per_usdc_at_high": null,
+      "nock_per_usdc_at_low": null,
+      "nock_raw": null,
+      "note": null,
+      "out_of_range_above_now": null,
+      "over_by_usdc": null,
+      "reason": "the price $0.01004235 is less than one tick spacing above this rung's bottom $0.01002405: the cap's band, the one containing the price, covers all that is left of it, so it has no range of its own",
+      "remaining_liquidity": "0",
+      "remaining_nock": "0.0000",
+      "remaining_note": null,
+      "remaining_usdc": "0.000000",
+      "remaining_usdc_at_top": "0.000000",
+      "round_trip": null,
+      "rung": "deep",
+      "share": "0.85",
+      "status": "passed",
+      "target_liquidity": null,
+      "target_nock": null,
+      "target_usdc": "10.200000",
+      "tick_lower": null,
+      "tick_upper": null,
+      "tracked_liquidity": "0",
+      "usdc": null,
+      "usdc_raw": null
+     }
+    ],
+    "source": "operator_profile.ladder_rungs",
+    "statement": "The operator's own ladder shape (operator_profile.ladder_rungs), planned from this snapshot against the ladder rungs already tracked and sized to the shared reserve gate's most. A measurement for a card with no inputs: NockNock does not choose the shape, and nothing is signed or sent.",
+    "status": "price_at_or_below_bottom",
+    "total_rule": "the near and deep rungs' USDC at their tops plus the cap's USDC now",
+    "total_usdc": "12.00",
+    "tracked_note": "Each configured rung's target is a liquidity on its own ticks; a liquidity does not change with the price, so a deployed rung stays deployed when the price moves, in range or out of it. Tracked ladder rungs in this pool (role: ladder) are matched to configured rungs by role, then by ticks (exact ticks first, otherwise the configured rung of that role in order); a position found on-chain and not yet tracked counts for the rung whose pool and ticks it matches exactly. A near or deep rung is measured by what it holds as all USDC at its top (liquidity times the USDC one unit holds there). The plan is frozen by the first near or deep rung deposited: the shares divide what that rung's USDC at its top implies (the largest, when several are deposited), never the total again. Until then the shares divide what the reserve gate allows now, less the cap. A tracked cap is the cap: its liquidity is its target. What is left to deposit is drawn on a matched rung's own ticks.",
+    "tracked_usdc": "0.00",
+    "unmatched": []
+   },
+   "ladder_suggestion": {
+    "after_deposit": null,
+    "assumptions": [
+     "The amounts are your own shape (operator_profile.ladder_rungs): until a near or deep rung is deposited it is sized to what the standing reserve allows at the gate price; from then on that rung fixes the plan. When the reserve allows less than what is left, every deposit is cut in proportion and the shortfall is stated. Fees and gas are not counted in them.",
+     "A cap is in range now and holds NOCK; every other rung holds only USDC now and earns no fees until NOCK falls to its top.",
+     "Each rung is measured by its liquidity, which does not change with the price: a deposited rung stays deposited when the price moves, and only what is left is listed. A remainder under $1.00 is not offered.",
+     "The ladder's USDC is outside the NOCK LP target and the rebuild: the two are separate figures.",
+     "Each fee line is a past measurement on our own tracked range scaled to the rung's liquidity: an estimate, not a forecast."
+    ],
+    "candidates": null,
+    "excluded": [],
+    "fit": null,
+    "found_note": null,
+    "freshness_rule": "Shown only while the snapshot is fresh: the dashboard's sync status is not stale, or the worker's health is ok.",
+    "gates": null,
+    "headline": "Ladder: NOCK is at or below the bottom of your ladder shape, so no deposit is measured above it.",
+    "id": "ladder_suggestion:NOCK",
+    "minimum_usdc": "1.00",
+    "mint_note": null,
+    "missing": [],
+    "numbers": null,
+    "outcomes": [],
+    "picture": null,
+    "reason": "NOCK at $0.01004235 is at or below the bottom of your ladder shape: every rung is passed (cap, near rung, deep rung), so no USDC-only deposit is possible in any of them.",
+    "rungs": [],
+    "sentence": null,
+    "shape": {
+     "below_minimum": 0,
+     "deployed": 0,
+     "found": 0,
+     "held": 0,
+     "left": 0,
+     "none": 0,
+     "of": 3,
+     "over": 0,
+     "passed": 3,
+     "rest_rule": "what the reserve gate allows now, less the cap's USDC: no near or deep rung is deposited yet, so this follows the gate until one is",
+     "rest_usdc": "12.00",
+     "rungs": [
+      {
+       "bounds_usd": null,
+       "counterparts": [],
+       "deployed_nock": "0.0000",
+       "deployed_usdc": "0.00",
+       "found": [],
+       "holds_now": null,
+       "in_range_now": null,
+       "index": 1,
+       "note": null,
+       "of": 3,
+       "over_by_usdc": null,
+       "reason": "every rung below the cap is passed (the price is at or below the ladder's bottom), so no cap is drawn",
+       "remaining_nock": "0.0000",
+       "remaining_usdc": "0.00",
+       "rung": "cap",
+       "status": "passed",
+       "target_liquidity": null,
+       "target_nock": "0.0000",
+       "target_usdc": "0.00",
+       "text": "Deposit 1 of 3 (cap): passed. Every rung below the cap is passed (the price is at or below the ladder's bottom), so no cap is drawn.",
+       "tick_lower": null,
+       "tick_upper": null,
+       "tracked_liquidity": "0"
+      },
+      {
+       "bounds_usd": null,
+       "counterparts": [],
+       "deployed_nock": null,
+       "deployed_usdc": "0.00",
+       "found": [],
+       "holds_now": null,
+       "in_range_now": null,
+       "index": 2,
+       "note": null,
+       "of": 3,
+       "over_by_usdc": null,
+       "reason": "the price $0.01004235 is at or below this rung's bottom $0.01096801: a USDC-only deposit there is not possible",
+       "remaining_nock": "0.0000",
+       "remaining_usdc": "0.00",
+       "rung": "near",
+       "status": "passed",
+       "target_liquidity": null,
+       "target_nock": null,
+       "target_usdc": "1.80",
+       "text": "Deposit 2 of 3 (near rung): passed. The price $0.01004235 is at or below this rung's bottom $0.01096801: a USDC-only deposit there is not possible.",
+       "tick_lower": null,
+       "tick_upper": null,
+       "tracked_liquidity": "0"
+      },
+      {
+       "bounds_usd": null,
+       "counterparts": [],
+       "deployed_nock": null,
+       "deployed_usdc": "0.00",
+       "found": [],
+       "holds_now": null,
+       "in_range_now": null,
+       "index": 3,
+       "note": null,
+       "of": 3,
+       "over_by_usdc": null,
+       "reason": "the price $0.01004235 is less than one tick spacing above this rung's bottom $0.01002405: the cap's band, the one containing the price, covers all that is left of it, so it has no range of its own",
+       "remaining_nock": "0.0000",
+       "remaining_usdc": "0.00",
+       "rung": "deep",
+       "status": "passed",
+       "target_liquidity": null,
+       "target_nock": null,
+       "target_usdc": "10.20",
+       "text": "Deposit 3 of 3 (deep rung): passed. The price $0.01004235 is less than one tick spacing above this rung's bottom $0.01002405: the cap's band, the one containing the price, covers all that is left of it, so it has no range of its own.",
+       "tick_lower": null,
+       "tick_upper": null,
+       "tracked_liquidity": "0"
+      }
+     ],
+     "source": "operator_profile.ladder_rungs",
+     "status": "price_at_or_below_bottom",
+     "total_usdc": "12.00",
+     "tracked_usdc": "0.00",
+     "unmatched": []
+    },
+    "shown": false,
+    "stated": null,
+    "statement": "A measurement from this cycle's reads of what your ladder shape would do. NockNock does not choose the shape, the bottom or the amounts, builds no transaction, and signs and sends nothing.",
+    "status": "price_at_or_below_bottom",
+    "tier": "top",
+    "token": "NOCK",
+    "tracked": [],
+    "wallet_after": null,
+    "what_changed": null
+   },
+   "lp_rebuild": {
+    "actual_usd": "0.00",
+    "excluded": [],
+    "floor_tolerance_nock": "10000",
+    "gap_usd": "668.64",
+    "status": "under_target",
+    "suggestions": [
+     {
+      "add_usd": "334.32",
+      "amount0": "113.52",
+      "amount1": "21987",
+      "current_usd": "0.00",
+      "label": "v4 USDC/NOCK 3.00% #3163450",
+      "limited_by": null,
+      "nft_id": 3163450,
+      "nock_sold_out_at_multiple": "4.09",
+      "position_id": "uniswap-v4:base:3163450",
+      "protocol": "uniswap-v4",
+      "target_usd": "334.32",
+      "token0_symbol": "USDC",
+      "token1_symbol": "NOCK",
+      "url": "https://app.uniswap.org/positions/v4/base/3163450"
+     },
+     {
+      "add_usd": "334.32",
+      "amount0": "165.45",
+      "amount1": "16815",
+      "current_usd": "0.00",
+      "label": "Aero USDC/NOCK 0.30% (full range)",
+      "limited_by": null,
+      "nft_id": 0,
+      "nock_sold_out_at_multiple": null,
+      "position_id": "aerodrome:base:0x770fe8fc9248c6382950a86e39a9391b41d59e0a",
+      "protocol": "aerodrome",
+      "target_usd": "334.32",
+      "token0_symbol": "USDC",
+      "token1_symbol": "NOCK",
+      "url": "https://app.aero.xyz/deposit/8453-0x770fe8fc9248c6382950a86e39a9391b41d59e0a"
+     }
+    ],
+    "target_usd": "668.64",
+    "target_weight_bps": 2000,
+    "worst_case_nock": "191611"
+   },
+   "portfolio_deviation_matrix": {
+    "allocations": [
+     {
+      "actual_weight_bps": 6921,
+      "bucket_name": "Sovereign Treasury",
+      "deviation_bps": -579,
+      "status": "on_target",
+      "target_weight_bps": 7500
+     },
+     {
+      "actual_weight_bps": 0,
+      "bucket_name": "NOCK LP (NOCK-pair positions)",
+      "deviation_bps": -2000,
+      "status": "under_funded",
+      "target_weight_bps": 2000
+     },
+     {
+      "actual_weight_bps": 2877,
+      "bucket_name": "Liquid USDC (Escrow/Vault)",
+      "deviation_bps": 2377,
+      "status": "over_funded",
+      "target_weight_bps": 500
+     },
+     {
+      "actual_weight_bps": 185,
+      "bucket_name": "Gas (wallet ETH+WETH)",
+      "deviation_bps": 185,
+      "status": "no_target",
+      "target_weight_bps": 0
+     },
+     {
+      "actual_weight_bps": 15,
+      "bucket_name": "AERO (wallet)",
+      "deviation_bps": 15,
+      "status": "no_target",
+      "target_weight_bps": 0
+     }
+    ]
+   },
+   "position_detection": {
+    "checked_at_block": 74411576,
+    "dismissed": {
+     "count": 0,
+     "positions": [],
+     "value_note": null,
+     "value_usd": null
+    },
+    "found_not_counted": {
+     "count": 0,
+     "positions": [],
+     "value_note": null,
+     "value_usd": null
+    },
+    "ignored": {
+     "empty": 14,
+     "in_config": 1,
+     "not_whitelisted": 37
+    },
+    "last_checked_at": "2026-12-24T00:38:11.789531758+00:00",
+    "onchain_count": {
+     "held": 52,
+     "known": 52
+    },
+    "reason": null,
+    "scan": {
+     "coverage": "complete",
+     "logs_behind_blocks": 0,
+     "logs_from_block": 0,
+     "sources": {
+      "transfer_index": "not_used",
+      "transfer_logs": "used"
+     },
+     "text": "Every Uniswap v4 position NFT sent to the wallet was read from the transfer logs, from the first block to this cycle's block."
+    },
+    "statement": "NockNock reads the wallet's Uniswap v4 position NFTs from the chain. It tracks one by itself only when the wallet minted it and its pool and ticks are exactly a rung of the ladder suggestion; anything else it finds waits for one tap and is not counted until then. It never signs or sends.",
+    "status": "ok",
+    "tracked": [
+     {
+      "choices": [
+       "untrack"
+      ],
+      "config_id": "tracked-bet-8301529",
+      "deposit_liquidity": null,
+      "deposit_tx": "0x8df87376b4d242a2b55dcaebdec980ceee4e49c5df4d1256c8696fe3492bed95",
+      "max_liquidity_seen": null,
+      "mint_block": 70925762,
+      "nft_id": 8301529,
+      "note": "NFT #8301529 no longer exists (withdrawn and burned): it is in no total. UNTRACK removes it from this list.",
+      "position_id": "aerodrome-cl:base:8301529",
+      "role": "bet",
+      "rung": null,
+      "rung_note": null,
+      "source": "detected",
+      "state": "closed",
+      "tick_lower": 71200,
+      "tick_upper": 72000,
+      "tracked_at": "2026-12-15T22:59:53.016066+00:00"
+     },
+     {
+      "choices": [
+       "untrack"
+      ],
+      "config_id": "tracked-bet-8777750",
+      "deposit_liquidity": null,
+      "deposit_tx": "0xa121d029bf7b3804322fe846c481bea455a3ee2b007e59a02457b136357621d3",
+      "max_liquidity_seen": null,
+      "mint_block": 71966480,
+      "nft_id": 8777750,
+      "note": "NFT #8777750 no longer exists (withdrawn and burned): it is in no total. UNTRACK removes it from this list.",
+      "position_id": "aerodrome-cl:base:8777750",
+      "role": "bet",
+      "rung": null,
+      "rung_note": null,
+      "source": "detected",
+      "state": "closed",
+      "tick_lower": 72000,
+      "tick_upper": 72800,
+      "tracked_at": "2026-12-18T09:15:48.254845+00:00"
+     }
+    ]
+   },
+   "sovereign_ledger": {
+    "cumulative_harvested_usd": "42.11",
+    "growth_dry_powder_usd": "25.26",
+    "harvest_count": 18,
+    "last_harvest_at": "2026-12-23T16:11:54.700571+00:00",
+    "tax_reserve_ratio": "0.40",
+    "tax_reserve_usd": "16.84",
+    "unpriced_count": 0
+   },
+   "strategy_counterfactual": {
+    "active_portfolio_series": [
+     "3329.32",
+     "3328.18",
+     "3327.57",
+     "3327.87",
+     "3327.14",
+     "3326.88",
+     "3326.93",
+     "3327.41",
+     "3328.46",
+     "3328.49",
+     "3327.86",
+     "3328.14",
+     "3328.50",
+     "3328.34",
+     "3327.98",
+     "3328.16",
+     "3327.74",
+     "3327.82",
+     "3327.88",
+     "3327.78",
+     "3328.26",
+     "3328.26",
+     "3334.62",
+     "3334.29",
+     "3334.75",
+     "3334.39",
+     "3334.32",
+     "3333.70",
+     "3333.84",
+     "3334.23",
+     "3334.78",
+     "3334.59",
+     "3335.14",
+     "3335.97",
+     "3337.17",
+     "3428.16",
+     "3428.88",
+     "3469.87",
+     "3592.69",
+     "3585.84",
+     "3540.14",
+     "3539.02",
+     "3538.43",
+     "3538.19",
+     "3538.17",
+     "3536.79",
+     "3538.24",
+     "3537.39",
+     "3537.42",
+     "3538.03",
+     "3537.86",
+     "3537.47",
+     "3537.84",
+     "3531.93",
+     "3532.17",
+     "3531.30",
+     "3530.34",
+     "3529.71",
+     "3529.70",
+     "3529.57",
+     "3529.31",
+     "3529.53",
+     "3529.41",
+     "3529.22",
+     "3529.32",
+     "3522.09",
+     "3490.17",
+     "3487.09",
+     "3486.43",
+     "3420.27",
+     "3419.64",
+     "3378.75",
+     "3372.90",
+     "3372.81",
+     "3377.50",
+     "3377.59",
+     "3377.56",
+     "3377.65",
+     "3377.81",
+     "3370.63",
+     "3370.73",
+     "3349.35",
+     "3349.35",
+     "3349.38",
+     "3349.58",
+     "3349.61",
+     "3349.60",
+     "3349.83",
+     "3349.70",
+     "3349.58",
+     "3350.40",
+     "3350.21",
+     "3350.05",
+     "3349.92",
+     "3341.95",
+     "3342.05",
+     "3342.20",
+     "3342.85",
+     "3342.84",
+     "3343.06",
+     "3343.19"
+    ],
+    "passive_baseline_series": [
+     "2275.39",
+     "2266.21",
+     "2264.70",
+     "2265.11",
+     "2266.07",
+     "2266.07",
+     "2266.88",
+     "2266.88",
+     "2273.05",
+     "2271.95",
+     "2271.65",
+     "2271.65",
+     "2277.32",
+     "2277.32",
+     "2276.49",
+     "2275.08",
+     "2275.08",
+     "2275.08",
+     "2275.08",
+     "2274.27",
+     "2274.27",
+     "2274.27",
+     "2276.04",
+     "2276.04",
+     "2276.04",
+     "2276.04",
+     "2276.04",
+     "2276.04",
+     "2276.04",
+     "2276.35",
+     "2276.35",
+     "2276.35",
+     "2276.35",
+     "2294.50",
+     "2300.06",
+     "2357.27",
+     "2358.74",
+     "2380.58",
+     "2469.40",
+     "2479.35",
+     "2447.55",
+     "2444.41",
+     "2437.55",
+     "2434.27",
+     "2433.39",
+     "2429.64",
+     "2429.36",
+     "2428.86",
+     "2430.25",
+     "2429.39",
+     "2429.39",
+     "2429.39",
+     "2429.39",
+     "2437.08",
+     "2437.08",
+     "2436.17",
+     "2437.55",
+     "2437.39",
+     "2437.39",
+     "2437.39",
+     "2437.39",
+     "2437.39",
+     "2437.39",
+     "2437.39",
+     "2437.17",
+     "2431.08",
+     "2411.68",
+     "2409.14",
+     "2409.14",
+     "2362.59",
+     "2362.02",
+     "2330.00",
+     "2324.27",
+     "2325.00",
+     "2328.89",
+     "2328.89",
+     "2329.93",
+     "2329.93",
+     "2329.93",
+     "2325.41",
+     "2325.03",
+     "2312.98",
+     "2313.08",
+     "2313.08",
+     "2313.08",
+     "2312.61",
+     "2312.61",
+     "2312.61",
+     "2312.61",
+     "2312.61",
+     "2313.66",
+     "2313.66",
+     "2314.09",
+     "2316.11",
+     "2313.64",
+     "2313.64",
+     "2313.78",
+     "2313.88",
+     "2313.88",
+     "2313.88",
+     "2313.88"
+    ],
+    "time_points": [
+     "2026-12-22T04:58:27.279946+00:00",
+     "2026-12-22T05:28:28.342983+00:00",
+     "2026-12-22T05:58:28.730095+00:00",
+     "2026-12-22T06:28:29.809850+00:00",
+     "2026-12-22T06:58:27.724520+00:00",
+     "2026-12-22T07:28:32.403617+00:00",
+     "2026-12-22T07:58:29.744948+00:00",
+     "2026-12-22T08:28:34.283963+00:00",
+     "2026-12-22T08:58:29.329912+00:00",
+     "2026-12-22T09:28:31.123937+00:00",
+     "2026-12-22T09:58:31.473578+00:00",
+     "2026-12-22T10:28:31.605470+00:00",
+     "2026-12-22T10:58:32.476820+00:00",
+     "2026-12-22T11:28:32.529898+00:00",
+     "2026-12-22T11:58:32.891849+00:00",
+     "2026-12-22T12:28:32.735989+00:00",
+     "2026-12-22T12:55:52.552670+00:00",
+     "2026-12-22T12:57:28.369097+00:00",
+     "2026-12-22T13:27:31.599018+00:00",
+     "2026-12-22T13:57:28.590585+00:00",
+     "2026-12-22T14:27:31.875737+00:00",
+     "2026-12-22T14:57:29.737407+00:00",
+     "2026-12-22T15:01:09.378458+00:00",
+     "2026-12-22T15:31:10.660018+00:00",
+     "2026-12-22T16:01:12.840480+00:00",
+     "2026-12-22T16:31:10.838355+00:00",
+     "2026-12-22T17:01:13.155033+00:00",
+     "2026-12-22T17:31:11.126230+00:00",
+     "2026-12-22T18:01:13.180802+00:00",
+     "2026-12-22T18:31:13.450947+00:00",
+     "2026-12-22T19:01:13.145485+00:00",
+     "2026-12-22T19:31:13.529686+00:00",
+     "2026-12-22T20:01:15.903584+00:00",
+     "2026-12-22T20:31:12.348895+00:00",
+     "2026-12-22T21:01:14.628890+00:00",
+     "2026-12-22T21:31:14.051408+00:00",
+     "2026-12-22T22:01:15.573720+00:00",
+     "2026-12-22T22:31:15.695149+00:00",
+     "2026-12-22T23:01:14.621799+00:00",
+     "2026-12-22T23:31:16.468371+00:00",
+     "2026-12-23T00:01:16.904172+00:00",
+     "2026-12-23T00:31:17.249579+00:00",
+     "2026-12-23T01:01:17.541378+00:00",
+     "2026-12-23T01:31:18.781671+00:00",
+     "2026-12-23T02:01:18.501558+00:00",
+     "2026-12-23T02:31:20.634838+00:00",
+     "2026-12-23T03:01:19.604613+00:00",
+     "2026-12-23T03:31:17.947368+00:00",
+     "2026-12-23T04:01:19.108262+00:00",
+     "2026-12-23T04:31:19.711198+00:00",
+     "2026-12-23T05:01:22.285111+00:00",
+     "2026-12-23T05:31:19.223612+00:00",
+     "2026-12-23T06:01:22.826590+00:00",
+     "2026-12-23T06:31:22.897784+00:00",
+     "2026-12-23T07:01:23.251781+00:00",
+     "2026-12-23T07:31:21.238107+00:00",
+     "2026-12-23T08:01:21.842133+00:00",
+     "2026-12-23T08:31:24.230201+00:00",
+     "2026-12-23T09:01:23.737524+00:00",
+     "2026-12-23T09:31:22.555896+00:00",
+     "2026-12-23T10:01:25.977978+00:00",
+     "2026-12-23T10:31:25.130331+00:00",
+     "2026-12-23T11:01:24.094483+00:00",
+     "2026-12-23T11:31:26.923535+00:00",
+     "2026-12-23T12:01:27.013891+00:00",
+     "2026-12-23T12:31:23.972481+00:00",
+     "2026-12-23T13:01:26.016974+00:00",
+     "2026-12-23T13:31:25.689300+00:00",
+     "2026-12-23T14:01:27.405367+00:00",
+     "2026-12-23T14:31:25.063111+00:00",
+     "2026-12-23T15:01:29.162095+00:00",
+     "2026-12-23T15:31:27.338009+00:00",
+     "2026-12-23T16:01:26.965827+00:00",
+     "2026-12-23T16:10:18.635585+00:00",
+     "2026-12-23T16:15:17.989967+00:00",
+     "2026-12-23T16:20:18.821594+00:00",
+     "2026-12-23T16:25:20.084004+00:00",
+     "2026-12-23T16:35:17.537060+00:00",
+     "2026-12-23T16:40:19.202936+00:00",
+     "2026-12-23T17:10:20.231882+00:00",
+     "2026-12-23T17:29:47.281044+00:00",
+     "2026-12-23T17:59:45.384705+00:00",
+     "2026-12-23T18:29:47.262661+00:00",
+     "2026-12-23T18:34:45.939917+00:00",
+     "2026-12-23T19:09:47.560682+00:00",
+     "2026-12-23T19:39:48.870329+00:00",
+     "2026-12-23T20:09:49.016016+00:00",
+     "2026-12-23T20:39:46.917198+00:00",
+     "2026-12-23T21:09:50.852490+00:00",
+     "2026-12-23T21:45:37.548639+00:00",
+     "2026-12-23T22:15:39.770246+00:00",
+     "2026-12-23T22:20:52.151044+00:00",
+     "2026-12-23T22:34:11.817317+00:00",
+     "2026-12-23T22:40:39.342460+00:00",
+     "2026-12-23T23:10:41.661561+00:00",
+     "2026-12-23T23:15:41.210806+00:00",
+     "2026-12-23T23:17:23.244379+00:00",
+     "2026-12-23T23:21:06.900051+00:00",
+     "2026-12-23T23:38:16.428504+00:00",
+     "2026-12-24T00:08:17.686784+00:00",
+     "2026-12-24T00:38:17.070098664+00:00"
+    ]
+   },
+   "structural_channels": {
+    "channels": [
+     {
+      "break_point": "2026-12-24T00:08:17.686784+00:00",
+      "center_line": [
+       {
+        "time": "2026-12-23T14:31:25.063111+00:00",
+        "value": "3519.04"
+       },
+       {
+        "time": "2026-12-23T15:01:29.162095+00:00",
+        "value": "3513.13"
+       },
+       {
+        "time": "2026-12-23T15:31:27.338009+00:00",
+        "value": "3505.19"
+       },
+       {
+        "time": "2026-12-23T16:01:26.965827+00:00",
+        "value": "3496.94"
+       },
+       {
+        "time": "2026-12-23T16:10:18.635585+00:00",
+        "value": "3488.99"
+       },
+       {
+        "time": "2026-12-23T16:15:17.989967+00:00",
+        "value": "3481.25"
+       },
+       {
+        "time": "2026-12-23T16:20:18.821594+00:00",
+        "value": "3473.57"
+       },
+       {
+        "time": "2026-12-23T16:25:20.084004+00:00",
+        "value": "3465.93"
+       },
+       {
+        "time": "2026-12-23T16:35:17.537060+00:00",
+        "value": "3458.33"
+       },
+       {
+        "time": "2026-12-23T16:40:19.202936+00:00",
+        "value": "3450.73"
+       },
+       {
+        "time": "2026-12-23T17:10:20.231882+00:00",
+        "value": "3442.78"
+       },
+       {
+        "time": "2026-12-23T17:29:47.281044+00:00",
+        "value": "3434.85"
+       },
+       {
+        "time": "2026-12-23T17:59:45.384705+00:00",
+        "value": "3425.85"
+       },
+       {
+        "time": "2026-12-23T18:29:47.262661+00:00",
+        "value": "3416.84"
+       },
+       {
+        "time": "2026-12-23T18:34:45.939917+00:00",
+        "value": "3407.85"
+       },
+       {
+        "time": "2026-12-23T19:09:47.560682+00:00",
+        "value": "3398.86"
+       },
+       {
+        "time": "2026-12-23T19:39:48.870329+00:00",
+        "value": "3390.24"
+       },
+       {
+        "time": "2026-12-23T20:09:49.016016+00:00",
+        "value": "3383.21"
+       },
+       {
+        "time": "2026-12-23T20:39:46.917198+00:00",
+        "value": "3376.35"
+       },
+       {
+        "time": "2026-12-23T21:09:50.852490+00:00",
+        "value": "3369.51"
+       },
+       {
+        "time": "2026-12-23T21:45:37.548639+00:00",
+        "value": "3365.98"
+       },
+       {
+        "time": "2026-12-23T22:15:39.770246+00:00",
+        "value": "3362.52"
+       },
+       {
+        "time": "2026-12-23T22:20:52.151044+00:00",
+        "value": "3361.09"
+       },
+       {
+        "time": "2026-12-23T22:34:11.817317+00:00",
+        "value": "3359.95"
+       },
+       {
+        "time": "2026-12-23T22:40:39.342460+00:00",
+        "value": "3358.80"
+       },
+       {
+        "time": "2026-12-23T23:10:41.661561+00:00",
+        "value": "3357.02"
+       },
+       {
+        "time": "2026-12-23T23:15:41.210806+00:00",
+        "value": "3355.25"
+       },
+       {
+        "time": "2026-12-23T23:17:23.244379+00:00",
+        "value": "3353.48"
+       },
+       {
+        "time": "2026-12-23T23:21:06.900051+00:00",
+        "value": "3351.74"
+       },
+       {
+        "time": "2026-12-23T23:38:16.428504+00:00",
+        "value": "3349.99"
+       },
+       {
+        "time": "2026-12-24T00:08:17.686784+00:00",
+        "value": "3348.61"
+       }
+      ],
+      "end_time": null,
+      "is_active": true,
+      "lower_1sd": [
+       {
+        "time": "2026-12-23T14:31:25.063111+00:00",
+        "value": "3491.45"
+       },
+       {
+        "time": "2026-12-23T15:01:29.162095+00:00",
+        "value": "3478.45"
+       },
+       {
+        "time": "2026-12-23T15:31:27.338009+00:00",
+        "value": "3460.33"
+       },
+       {
+        "time": "2026-12-23T16:01:26.965827+00:00",
+        "value": "3444.35"
+       },
+       {
+        "time": "2026-12-23T16:10:18.635585+00:00",
+        "value": "3430.57"
+       },
+       {
+        "time": "2026-12-23T16:15:17.989967+00:00",
+        "value": "3418.96"
+       },
+       {
+        "time": "2026-12-23T16:20:18.821594+00:00",
+        "value": "3408.50"
+       },
+       {
+        "time": "2026-12-23T16:25:20.084004+00:00",
+        "value": "3399.03"
+       },
+       {
+        "time": "2026-12-23T16:35:17.537060+00:00",
+        "value": "3390.48"
+       },
+       {
+        "time": "2026-12-23T16:40:19.202936+00:00",
+        "value": "3382.80"
+       },
+       {
+        "time": "2026-12-23T17:10:20.231882+00:00",
+        "value": "3375.24"
+       },
+       {
+        "time": "2026-12-23T17:29:47.281044+00:00",
+        "value": "3368.64"
+       },
+       {
+        "time": "2026-12-23T17:59:45.384705+00:00",
+        "value": "3360.88"
+       },
+       {
+        "time": "2026-12-23T18:29:47.262661+00:00",
+        "value": "3354.43"
+       },
+       {
+        "time": "2026-12-23T18:34:45.939917+00:00",
+        "value": "3349.45"
+       },
+       {
+        "time": "2026-12-23T19:09:47.560682+00:00",
+        "value": "3346.31"
+       },
+       {
+        "time": "2026-12-23T19:39:48.870329+00:00",
+        "value": "3344.96"
+       },
+       {
+        "time": "2026-12-23T20:09:49.016016+00:00",
+        "value": "3343.41"
+       },
+       {
+        "time": "2026-12-23T20:39:46.917198+00:00",
+        "value": "3343.90"
+       },
+       {
+        "time": "2026-12-23T21:09:50.852490+00:00",
+        "value": "3348.64"
+       },
+       {
+        "time": "2026-12-23T21:45:37.548639+00:00",
+        "value": "3348.25"
+       },
+       {
+        "time": "2026-12-23T22:15:39.770246+00:00",
+        "value": "3349.46"
+       },
+       {
+        "time": "2026-12-23T22:20:52.151044+00:00",
+        "value": "3348.33"
+       },
+       {
+        "time": "2026-12-23T22:34:11.817317+00:00",
+        "value": "3347.27"
+       },
+       {
+        "time": "2026-12-23T22:40:39.342460+00:00",
+        "value": "3346.31"
+       },
+       {
+        "time": "2026-12-23T23:10:41.661561+00:00",
+        "value": "3344.79"
+       },
+       {
+        "time": "2026-12-23T23:15:41.210806+00:00",
+        "value": "3343.56"
+       },
+       {
+        "time": "2026-12-23T23:17:23.244379+00:00",
+        "value": "3342.66"
+       },
+       {
+        "time": "2026-12-23T23:21:06.900051+00:00",
+        "value": "3342.22"
+       },
+       {
+        "time": "2026-12-23T23:38:16.428504+00:00",
+        "value": "3342.41"
+       },
+       {
+        "time": "2026-12-24T00:08:17.686784+00:00",
+        "value": "3342.56"
+       }
+      ],
+      "lower_2sd": [
+       {
+        "time": "2026-12-23T14:31:25.063111+00:00",
+        "value": "3463.87"
+       },
+       {
+        "time": "2026-12-23T15:01:29.162095+00:00",
+        "value": "3443.78"
+       },
+       {
+        "time": "2026-12-23T15:31:27.338009+00:00",
+        "value": "3415.47"
+       },
+       {
+        "time": "2026-12-23T16:01:26.965827+00:00",
+        "value": "3391.75"
+       },
+       {
+        "time": "2026-12-23T16:10:18.635585+00:00",
+        "value": "3372.16"
+       },
+       {
+        "time": "2026-12-23T16:15:17.989967+00:00",
+        "value": "3356.67"
+       },
+       {
+        "time": "2026-12-23T16:20:18.821594+00:00",
+        "value": "3343.44"
+       },
+       {
+        "time": "2026-12-23T16:25:20.084004+00:00",
+        "value": "3332.14"
+       },
+       {
+        "time": "2026-12-23T16:35:17.537060+00:00",
+        "value": "3322.63"
+       },
+       {
+        "time": "2026-12-23T16:40:19.202936+00:00",
+        "value": "3314.86"
+       },
+       {
+        "time": "2026-12-23T17:10:20.231882+00:00",
+        "value": "3307.70"
+       },
+       {
+        "time": "2026-12-23T17:29:47.281044+00:00",
+        "value": "3302.43"
+       },
+       {
+        "time": "2026-12-23T17:59:45.384705+00:00",
+        "value": "3295.92"
+       },
+       {
+        "time": "2026-12-23T18:29:47.262661+00:00",
+        "value": "3292.01"
+       },
+       {
+        "time": "2026-12-23T18:34:45.939917+00:00",
+        "value": "3291.04"
+       },
+       {
+        "time": "2026-12-23T19:09:47.560682+00:00",
+        "value": "3293.75"
+       },
+       {
+        "time": "2026-12-23T19:39:48.870329+00:00",
+        "value": "3299.69"
+       },
+       {
+        "time": "2026-12-23T20:09:49.016016+00:00",
+        "value": "3303.62"
+       },
+       {
+        "time": "2026-12-23T20:39:46.917198+00:00",
+        "value": "3311.45"
+       },
+       {
+        "time": "2026-12-23T21:09:50.852490+00:00",
+        "value": "3327.76"
+       },
+       {
+        "time": "2026-12-23T21:45:37.548639+00:00",
+        "value": "3330.52"
+       },
+       {
+        "time": "2026-12-23T22:15:39.770246+00:00",
+        "value": "3336.40"
+       },
+       {
+        "time": "2026-12-23T22:20:52.151044+00:00",
+        "value": "3335.56"
+       },
+       {
+        "time": "2026-12-23T22:34:11.817317+00:00",
+        "value": "3334.59"
+       },
+       {
+        "time": "2026-12-23T22:40:39.342460+00:00",
+        "value": "3333.81"
+       },
+       {
+        "time": "2026-12-23T23:10:41.661561+00:00",
+        "value": "3332.55"
+       },
+       {
+        "time": "2026-12-23T23:15:41.210806+00:00",
+        "value": "3331.87"
+       },
+       {
+        "time": "2026-12-23T23:17:23.244379+00:00",
+        "value": "3331.84"
+       },
+       {
+        "time": "2026-12-23T23:21:06.900051+00:00",
+        "value": "3332.71"
+       },
+       {
+        "time": "2026-12-23T23:38:16.428504+00:00",
+        "value": "3334.83"
+       },
+       {
+        "time": "2026-12-24T00:08:17.686784+00:00",
+        "value": "3336.51"
+       }
+      ],
+      "start_time": "2026-12-23T14:31:25.063111+00:00",
+      "upper_1sd": [
+       {
+        "time": "2026-12-23T14:31:25.063111+00:00",
+        "value": "3546.62"
+       },
+       {
+        "time": "2026-12-23T15:01:29.162095+00:00",
+        "value": "3547.80"
+       },
+       {
+        "time": "2026-12-23T15:31:27.338009+00:00",
+        "value": "3550.05"
+       },
+       {
+        "time": "2026-12-23T16:01:26.965827+00:00",
+        "value": "3549.54"
+       },
+       {
+        "time": "2026-12-23T16:10:18.635585+00:00",
+        "value": "3547.40"
+       },
+       {
+        "time": "2026-12-23T16:15:17.989967+00:00",
+        "value": "3543.55"
+       },
+       {
+        "time": "2026-12-23T16:20:18.821594+00:00",
+        "value": "3538.63"
+       },
+       {
+        "time": "2026-12-23T16:25:20.084004+00:00",
+        "value": "3532.82"
+       },
+       {
+        "time": "2026-12-23T16:35:17.537060+00:00",
+        "value": "3526.17"
+       },
+       {
+        "time": "2026-12-23T16:40:19.202936+00:00",
+        "value": "3518.66"
+       },
+       {
+        "time": "2026-12-23T17:10:20.231882+00:00",
+        "value": "3510.33"
+       },
+       {
+        "time": "2026-12-23T17:29:47.281044+00:00",
+        "value": "3501.07"
+       },
+       {
+        "time": "2026-12-23T17:59:45.384705+00:00",
+        "value": "3490.81"
+       },
+       {
+        "time": "2026-12-23T18:29:47.262661+00:00",
+        "value": "3479.26"
+       },
+       {
+        "time": "2026-12-23T18:34:45.939917+00:00",
+        "value": "3466.26"
+       },
+       {
+        "time": "2026-12-23T19:09:47.560682+00:00",
+        "value": "3451.42"
+       },
+       {
+        "time": "2026-12-23T19:39:48.870329+00:00",
+        "value": "3435.52"
+       },
+       {
+        "time": "2026-12-23T20:09:49.016016+00:00",
+        "value": "3423.01"
+       },
+       {
+        "time": "2026-12-23T20:39:46.917198+00:00",
+        "value": "3408.80"
+       },
+       {
+        "time": "2026-12-23T21:09:50.852490+00:00",
+        "value": "3390.39"
+       },
+       {
+        "time": "2026-12-23T21:45:37.548639+00:00",
+        "value": "3383.71"
+       },
+       {
+        "time": "2026-12-23T22:15:39.770246+00:00",
+        "value": "3375.57"
+       },
+       {
+        "time": "2026-12-23T22:20:52.151044+00:00",
+        "value": "3373.85"
+       },
+       {
+        "time": "2026-12-23T22:34:11.817317+00:00",
+        "value": "3372.62"
+       },
+       {
+        "time": "2026-12-23T22:40:39.342460+00:00",
+        "value": "3371.30"
+       },
+       {
+        "time": "2026-12-23T23:10:41.661561+00:00",
+        "value": "3369.26"
+       },
+       {
+        "time": "2026-12-23T23:15:41.210806+00:00",
+        "value": "3366.94"
+       },
+       {
+        "time": "2026-12-23T23:17:23.244379+00:00",
+        "value": "3364.30"
+       },
+       {
+        "time": "2026-12-23T23:21:06.900051+00:00",
+        "value": "3361.25"
+       },
+       {
+        "time": "2026-12-23T23:38:16.428504+00:00",
+        "value": "3357.57"
+       },
+       {
+        "time": "2026-12-24T00:08:17.686784+00:00",
+        "value": "3354.67"
+       }
+      ],
+      "upper_2sd": [
+       {
+        "time": "2026-12-23T14:31:25.063111+00:00",
+        "value": "3574.20"
+       },
+       {
+        "time": "2026-12-23T15:01:29.162095+00:00",
+        "value": "3582.47"
+       },
+       {
+        "time": "2026-12-23T15:31:27.338009+00:00",
+        "value": "3594.91"
+       },
+       {
+        "time": "2026-12-23T16:01:26.965827+00:00",
+        "value": "3602.13"
+       },
+       {
+        "time": "2026-12-23T16:10:18.635585+00:00",
+        "value": "3605.81"
+       },
+       {
+        "time": "2026-12-23T16:15:17.989967+00:00",
+        "value": "3605.84"
+       },
+       {
+        "time": "2026-12-23T16:20:18.821594+00:00",
+        "value": "3603.70"
+       },
+       {
+        "time": "2026-12-23T16:25:20.084004+00:00",
+        "value": "3599.72"
+       },
+       {
+        "time": "2026-12-23T16:35:17.537060+00:00",
+        "value": "3594.02"
+       },
+       {
+        "time": "2026-12-23T16:40:19.202936+00:00",
+        "value": "3586.60"
+       },
+       {
+        "time": "2026-12-23T17:10:20.231882+00:00",
+        "value": "3577.87"
+       },
+       {
+        "time": "2026-12-23T17:29:47.281044+00:00",
+        "value": "3567.28"
+       },
+       {
+        "time": "2026-12-23T17:59:45.384705+00:00",
+        "value": "3555.78"
+       },
+       {
+        "time": "2026-12-23T18:29:47.262661+00:00",
+        "value": "3541.67"
+       },
+       {
+        "time": "2026-12-23T18:34:45.939917+00:00",
+        "value": "3524.66"
+       },
+       {
+        "time": "2026-12-23T19:09:47.560682+00:00",
+        "value": "3503.98"
+       },
+       {
+        "time": "2026-12-23T19:39:48.870329+00:00",
+        "value": "3480.79"
+       },
+       {
+        "time": "2026-12-23T20:09:49.016016+00:00",
+        "value": "3462.81"
+       },
+       {
+        "time": "2026-12-23T20:39:46.917198+00:00",
+        "value": "3441.25"
+       },
+       {
+        "time": "2026-12-23T21:09:50.852490+00:00",
+        "value": "3411.27"
+       },
+       {
+        "time": "2026-12-23T21:45:37.548639+00:00",
+        "value": "3401.44"
+       },
+       {
+        "time": "2026-12-23T22:15:39.770246+00:00",
+        "value": "3388.63"
+       },
+       {
+        "time": "2026-12-23T22:20:52.151044+00:00",
+        "value": "3386.62"
+       },
+       {
+        "time": "2026-12-23T22:34:11.817317+00:00",
+        "value": "3385.30"
+       },
+       {
+        "time": "2026-12-23T22:40:39.342460+00:00",
+        "value": "3383.79"
+       },
+       {
+        "time": "2026-12-23T23:10:41.661561+00:00",
+        "value": "3381.50"
+       },
+       {
+        "time": "2026-12-23T23:15:41.210806+00:00",
+        "value": "3378.62"
+       },
+       {
+        "time": "2026-12-23T23:17:23.244379+00:00",
+        "value": "3375.12"
+       },
+       {
+        "time": "2026-12-23T23:21:06.900051+00:00",
+        "value": "3370.77"
+       },
+       {
+        "time": "2026-12-23T23:38:16.428504+00:00",
+        "value": "3365.15"
+       },
+       {
+        "time": "2026-12-24T00:08:17.686784+00:00",
+        "value": "3360.72"
+       }
+      ]
+     }
+    ]
+   },
+   "tick_bracket_hypervisor": {
+    "brackets": [
+     {
+      "distance_bps": -4522,
+      "full_range": false,
+      "in_range": true,
+      "liquidity_usd": "0.00",
+      "lower_price": "0.00550148",
+      "position_id": "uniswap-v4:base:3163450",
+      "upper_price": "0.04106"
+     },
+     {
+      "distance_bps": null,
+      "full_range": true,
+      "in_range": true,
+      "liquidity_usd": "0.00",
+      "lower_price": "0",
+      "position_id": "aerodrome:base:0x770fe8fc9248c6382950a86e39a9391b41d59e0a",
+      "upper_price": "0"
+     },
+     {
+      "distance_bps": null,
+      "full_range": false,
+      "in_range": true,
+      "liquidity_usd": "0.00",
+      "lower_price": "0.000338833",
+      "position_id": "uniswap-v3:base:6607225",
+      "upper_price": "0.000675513"
+     },
+     {
+      "distance_bps": null,
+      "full_range": false,
+      "in_range": true,
+      "liquidity_usd": "0.00",
+      "lower_price": "0.00000599371",
+      "position_id": "uniswap-v3:base:6991992",
+      "upper_price": "0.00000876435"
+     }
+    ],
+    "current_price": "0.01004"
+   },
+   "total_value_vs_baseline": {
+    "high_water_mark_series": [
+     "4179.36"
+    ],
+    "portfolio_value_series": [
+     "3343.19"
+    ],
+    "time_points": [
+     "2026-12-24T00:38:17.070098664+00:00"
+    ],
+    "token_price_series": [
+     "0.01004"
+    ]
+   },
+   "velocity_gas_sandbox": {
+    "contracts": [
+     {
+      "claimable_usd": "0.00",
+      "contract_address": "0x7c5f5a4bbd8fd63184577525326123b519429bdc",
+      "contract_name": "Uniswap V4 (USDC/NOCK 3.00%, #3163450)",
+      "efficiency_ratio": 0.0,
+      "gas_break_even_usd": "0.0034",
+      "recommended_action": "accumulate"
+     },
+     {
+      "claimable_usd": "0.00",
+      "contract_address": "0x770fe8fc9248c6382950a86e39a9391b41d59e0a",
+      "contract_name": "Aero USDC/NOCK 0.30% (full range)",
+      "efficiency_ratio": 0.0,
+      "gas_break_even_usd": "0.0034",
+      "recommended_action": "accumulate"
+     },
+     {
+      "claimable_usd": "0.00",
+      "contract_address": "0x03a520b32C04BF3bEEf7BEb72E919cf822Ed34f1",
+      "contract_name": "Uniswap V3 (WETH/USDC 0.05%, #6607225)",
+      "efficiency_ratio": 0.0,
+      "gas_break_even_usd": "0.0034",
+      "recommended_action": "accumulate"
+     },
+     {
+      "claimable_usd": "0.00",
+      "contract_address": "0x03a520b32C04BF3bEEf7BEb72E919cf822Ed34f1",
+      "contract_name": "Uniswap V3 (WETH/NOCK 1.00%, #6991992)",
+      "efficiency_ratio": 0.0,
+      "gas_break_even_usd": "0.0034",
+      "recommended_action": "accumulate"
+     }
+    ]
+   }
+  },
+  "pool_mechanics": [
+   {
+    "active_liquidity_raw": "127982947197982397",
+    "fee_accrued_usd": "0.000000",
+    "fee_tier_bps": 300,
+    "liquidity_usd": "0.00",
+    "platform": "UniswapV4",
+    "pool_id": "0x064a5df2ecfcb7c05779b147aa38e4b0e91c966267fbdbc8cf16addd83636b13",
+    "pool_type": "concentrated",
+    "sqrt_price_x96": "00000000000000000000000000000000000f3a0116d7d71c081607b47dbf8a47",
+    "tick_current": 276281,
+    "volatile_assets": [
+     {
+      "reserve_amount": "0.000000",
+      "reserve_usd": "0.00",
+      "token_address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      "token_symbol": "USDC"
+     },
+     {
+      "reserve_amount": "0.000000",
+      "reserve_usd": "0.00",
+      "token_address": "0x9B5E262cF9bb04869ab40b19AF91D2dc85761722",
+      "token_symbol": "NOCK"
+     }
+    ]
+   },
+   {
+    "active_liquidity_raw": "614494763895782",
+    "fee_accrued_usd": "0.000000",
+    "fee_tier_bps": 30,
+    "liquidity_usd": "0.00",
+    "platform": "Aerodrome",
+    "pool_id": "0x770fe8fc9248c6382950a86e39a9391b41d59e0a",
+    "pool_type": "concentrated",
+    "sqrt_price_x96": "00000000000000000000000000000000000f6204666ddba70000000000000000",
+    "tick_current": 276486,
+    "volatile_assets": [
+     {
+      "reserve_amount": "0.000000",
+      "reserve_usd": "0.00",
+      "token_address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      "token_symbol": "USDC"
+     },
+     {
+      "reserve_amount": "0.000000",
+      "reserve_usd": "0.00",
+      "token_address": "0x9B5E262cF9bb04869ab40b19AF91D2dc85761722",
+      "token_symbol": "NOCK"
+     }
+    ]
+   },
+   {
+    "active_liquidity_raw": "530636544747455797",
+    "fee_accrued_usd": "0.000000",
+    "fee_tier_bps": 5,
+    "liquidity_usd": "0.00",
+    "platform": "UniswapV3",
+    "pool_id": "0xd0b53d9277642d899df5c87a3966a349a798f224",
+    "pool_type": "concentrated",
+    "sqrt_price_x96": "00000000000000000000000000000000000000000002904b11199179a2973da8",
+    "tick_current": -202989,
+    "volatile_assets": [
+     {
+      "reserve_amount": "0.000000",
+      "reserve_usd": "0.00",
+      "token_address": "0x4200000000000000000000000000000000000006",
+      "token_symbol": "WETH"
+     },
+     {
+      "reserve_amount": "0.000000",
+      "reserve_usd": "0.00",
+      "token_address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      "token_symbol": "USDC"
+     }
+    ]
+   },
+   {
+    "active_liquidity_raw": "214240855955343483189",
+    "fee_accrued_usd": "0.000000",
+    "fee_tier_bps": 100,
+    "liquidity_usd": "0.00",
+    "platform": "UniswapV3",
+    "pool_id": "0x71a4a6f6ea5c26ce486b7ed0d8723a897ef5ad9a",
+    "pool_type": "concentrated",
+    "sqrt_price_x96": "000000000000000000000000000000000000002749b6944986e88bebcfe3213a",
+    "tick_current": 73422,
+    "volatile_assets": [
+     {
+      "reserve_amount": "0.000000",
+      "reserve_usd": "0.00",
+      "token_address": "0x4200000000000000000000000000000000000006",
+      "token_symbol": "WETH"
+     },
+     {
+      "reserve_amount": "0.000000",
+      "reserve_usd": "0.00",
+      "token_address": "0x9B5E262cF9bb04869ab40b19AF91D2dc85761722",
+      "token_symbol": "NOCK"
+     }
+    ]
+   }
+  ],
+  "positions": [
+   {
+    "amount0": "0.000000",
+    "amount1": "0.000000",
+    "amount_usd": "0.00",
+    "fee_raw": 30000,
+    "fee_tier_bps": 300,
+    "fees_usd": "0.000000",
+    "full_range": false,
+    "hooks": "0x0000000000000000000000000000000000000000",
+    "in_range": true,
+    "is_price_source": true,
+    "liquidity_amount": "0",
+    "lower_price": "0.00550148",
+    "lower_tick": 262200,
+    "network": "base",
+    "nft_id": 3163450,
+    "pool_active": true,
+    "pool_id": "0x064a5df2ecfcb7c05779b147aa38e4b0e91c966267fbdbc8cf16addd83636b13",
+    "position_id": "uniswap-v4:base:3163450",
+    "protocol": "uniswap-v4",
+    "tick_spacing": 300,
+    "token0": {
+     "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+     "decimals": 6,
+     "symbol": "USDC"
+    },
+    "token1": {
+     "address": "0x9B5E262cF9bb04869ab40b19AF91D2dc85761722",
+     "decimals": 16,
+     "symbol": "NOCK"
+    },
+    "tokens_owed_0": "0.000000",
+    "tokens_owed_1": "0.000000",
+    "upper_price": "0.04106",
+    "upper_tick": 282300,
+    "wallet": "0xeE114cC97eC5adeB34bA5645e315B497D8487a45"
+   },
+   {
+    "amount0": "0.000000",
+    "amount1": "0.000000",
+    "amount_usd": "0.00",
+    "collectible_reward": {
+     "amount": "0.000000",
+     "collect_url": "https://app.aero.xyz",
+     "collected_in": "the Aero app",
+     "gauge": "0xc82782ee66d82c4d19db0429652091a085083526",
+     "note": null,
+     "status": "read",
+     "token_address": "0x3f5bF3EdAc59d650D8fDf9657a71F2f904A3a4Ee",
+     "token_symbol": "AERO",
+     "usd": "0.00"
+    },
+    "fee_tier_bps": 30,
+    "fees_usd": "0.000000",
+    "full_range": true,
+    "in_range": true,
+    "is_price_source": false,
+    "liquidity_amount": "0",
+    "lower_price": "0",
+    "lower_tick": -887272,
+    "network": "base",
+    "nft_id": 0,
+    "pool_active": true,
+    "pool_id": "0x770fe8fc9248c6382950a86e39a9391b41d59e0a",
+    "position_id": "aerodrome:base:0x770fe8fc9248c6382950a86e39a9391b41d59e0a",
+    "protocol": "aerodrome",
+    "token0": {
+     "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+     "decimals": 6,
+     "symbol": "USDC"
+    },
+    "token1": {
+     "address": "0x9B5E262cF9bb04869ab40b19AF91D2dc85761722",
+     "decimals": 16,
+     "symbol": "NOCK"
+    },
+    "tokens_owed_0": "0.000000",
+    "tokens_owed_1": "0.000000",
+    "unclaimed_aero": "0.000000",
+    "unclaimed_aero_usd": "0.00",
+    "upper_price": "0",
+    "upper_tick": 887272,
+    "wallet": "0xeE114cC97eC5adeB34bA5645e315B497D8487a45"
+   },
+   {
+    "amount0": "0.000000",
+    "amount1": "0.000000",
+    "amount_usd": "0.00",
+    "fee_tier_bps": 5,
+    "fees_usd": "0.000000",
+    "full_range": false,
+    "in_range": true,
+    "is_price_source": false,
+    "liquidity_amount": "0",
+    "lower_price": "0.000338833",
+    "lower_tick": -203320,
+    "network": "base",
+    "nft_id": 6607225,
+    "npm_address": "0x03a520b32C04BF3bEEf7BEb72E919cf822Ed34f1",
+    "pool_active": true,
+    "pool_id": "0xd0b53d9277642d899df5c87a3966a349a798f224",
+    "position_id": "uniswap-v3:base:6607225",
+    "protocol": "uniswap-v3",
+    "token0": {
+     "address": "0x4200000000000000000000000000000000000006",
+     "decimals": 18,
+     "symbol": "WETH"
+    },
+    "token1": {
+     "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+     "decimals": 6,
+     "symbol": "USDC"
+    },
+    "tokens_owed_0": "0.000000",
+    "tokens_owed_1": "0.000000",
+    "upper_price": "0.000675513",
+    "upper_tick": -196420,
+    "wallet": "0xeE114cC97eC5adeB34bA5645e315B497D8487a45"
+   },
+   {
+    "amount0": "0.000000",
+    "amount1": "0.000000",
+    "amount_usd": "0.00",
+    "fee_tier_bps": 100,
+    "fees_usd": "0.000000",
+    "full_range": false,
+    "in_range": true,
+    "is_price_source": false,
+    "liquidity_amount": "0",
+    "lower_price": "0.00000599371",
+    "lower_tick": 70400,
+    "network": "base",
+    "nft_id": 6991992,
+    "npm_address": "0x03a520b32C04BF3bEEf7BEb72E919cf822Ed34f1",
+    "pool_active": true,
+    "pool_id": "0x71a4a6f6ea5c26ce486b7ed0d8723a897ef5ad9a",
+    "position_id": "uniswap-v3:base:6991992",
+    "protocol": "uniswap-v3",
+    "role": "bet",
+    "token0": {
+     "address": "0x4200000000000000000000000000000000000006",
+     "decimals": 18,
+     "symbol": "WETH"
+    },
+    "token1": {
+     "address": "0x9B5E262cF9bb04869ab40b19AF91D2dc85761722",
+     "decimals": 16,
+     "symbol": "NOCK"
+    },
+    "tokens_owed_0": "0.000000",
+    "tokens_owed_1": "0.000000",
+    "upper_price": "0.00000876435",
+    "upper_tick": 74200,
+    "wallet": "0xeE114cC97eC5adeB34bA5645e315B497D8487a45"
+   }
+  ],
+  "wallet_balances": [
+   {
+    "amount": "230412.5741",
+    "amount_usd": "2313.88",
+    "token_address": "0x9B5E262cF9bb04869ab40b19AF91D2dc85761722",
+    "token_symbol": "NOCK",
+    "updated_at": "2026-12-24T00:38:14.967722898+00:00",
+    "wallet_address": "0xeE114cC97eC5adeB34bA5645e315B497D8487a45"
+   },
+   {
+    "amount": "962.0041",
+    "amount_usd": "962.00",
+    "token_address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+    "token_symbol": "USDC",
+    "updated_at": "2026-12-24T00:38:14.967722898+00:00",
+    "wallet_address": "0xeE114cC97eC5adeB34bA5645e315B497D8487a45"
+   },
+   {
+    "amount": "0.039998",
+    "amount_usd": "61.21",
+    "token_address": "0x0000000000000000000000000000000000000000",
+    "token_symbol": "ETH",
+    "updated_at": "2026-12-24T00:38:14.967722898+00:00",
+    "wallet_address": "0xeE114cC97eC5adeB34bA5645e315B497D8487a45"
+   },
+   {
+    "amount": "0.000567",
+    "amount_usd": "0.87",
+    "token_address": "0x4200000000000000000000000000000000000006",
+    "token_symbol": "WETH",
+    "updated_at": "2026-12-24T00:38:14.967722898+00:00",
+    "wallet_address": "0xeE114cC97eC5adeB34bA5645e315B497D8487a45"
+   },
+   {
+    "amount": "13.782950",
+    "amount_usd": "5.23",
+    "token_address": "0x3f5bF3EdAc59d650D8fDf9657a71F2f904A3a4Ee",
+    "token_symbol": "AERO",
+    "updated_at": "2026-12-24T00:38:14.967722898+00:00",
+    "wallet_address": "0xeE114cC97eC5adeB34bA5645e315B497D8487a45"
+   }
+  ]
+ },
+ "data_provenance": {
+  "backfilled_points_count": 895,
+  "last_backfill_at": "2026-12-24T00:08:10.975955+00:00",
+  "sources": {
+   "geckoterminal": 895
+  }
+ },
+ "meta": {
+  "generated_at": "2026-12-24T00:38:17.955151271Z",
+  "snapshot_id": "9627a7bd-6deb-49d7-9fbb-8561df39efeb",
+  "state_hash": "80710a88e4a8af34633ee0defe63721cddf806e7d75a57e4d63ffc15e011a2f3",
+  "version": "2.17.0"
+ }
+}

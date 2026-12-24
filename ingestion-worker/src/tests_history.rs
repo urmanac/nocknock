@@ -20,7 +20,6 @@ use std::time::Duration;
 const WALLET: &str = "0xee114cc97ec5adeb34ba5645e315b497d8487a45";
 const FAILED: i64 = 1261;
 const FIRST_BLOCK: i64 = 63_626_575;
-const LAST_BLOCK: i64 = 63_654_115;
 /// The node's finalized block in these tests.
 const PINNED: i64 = 63_700_000;
 /// Two real unwraps: what WETH paid the wallet in nonces 1258 and 1263.

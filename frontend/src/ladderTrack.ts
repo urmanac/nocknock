@@ -9,6 +9,7 @@
  * only from its verified deposit receipt, what it bought. They never say to re-centre,
  * withdraw, add to or close one. A snapshot with no ladder renders exactly as before.
  */
+import { isEmptyRangedPosition } from './aeroCl';
 import type { LadderReading } from './types/snapshot';
 
 /** True for a position configured `role: ladder`. */
@@ -185,13 +186,15 @@ export function ladderCountClause(positions: Array<{ role?: string | null }> | n
 
 /**
  * " +1 WETH/NOCK bet, measured only (0 in range, 1 cashed out)." for the positions
- * summary, the worker's own clause (#181); "" with none. Out of range is cashed out.
+ * summary, the worker's own clause (#181); "" with none. Out of range is cashed out; a bet
+ * with no liquidity is empty, neither of the two (#216).
  */
-export function betSummaryClause(positions: Array<{ role?: string | null; in_range?: boolean; liquidity_amount?: string }> | null | undefined): string {
+export function betSummaryClause(positions: Array<{ role?: string | null; in_range?: boolean; liquidity_amount?: string; amount0?: string; amount1?: string }> | null | undefined): string {
   const bets = (positions ?? []).filter(isBet);
   if (bets.length === 0) return '';
-  const open = bets.filter((p) => p.in_range && p.liquidity_amount !== '0').length;
-  return ` +${bets.length} WETH/NOCK bet${bets.length === 1 ? '' : 's'}, measured only (${open} in range, ${bets.length - open} cashed out).`;
+  const empty = bets.filter(isEmptyRangedPosition).length;
+  const open = bets.filter((p) => p.in_range && !isEmptyRangedPosition(p)).length;
+  return ` +${bets.length} WETH/NOCK bet${bets.length === 1 ? '' : 's'}, measured only (${open} in range, ${bets.length - open - empty} cashed out${empty > 0 ? `, ${empty} empty` : ''}).`;
 }
 
 /**

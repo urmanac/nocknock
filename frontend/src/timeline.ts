@@ -194,16 +194,6 @@ export interface CompositionRow {
   eth: number | null;
 }
 
-export interface ChannelRow {
-  t: number;
-  isolated?: boolean;
-  center: number | null;
-  upper1: number | null;
-  lower1: number | null;
-  upper2: number | null;
-  lower2: number | null;
-}
-
 /** One stacked LP series. `retired` ids appear in history but not in the latest snapshot. */
 export interface PositionSeriesDef {
   key: string;
@@ -216,7 +206,6 @@ export interface ChartRows {
   assetSeries: ChartSeries<AssetRow>;
   valueVsBaseline: ChartSeries<ValueRow>;
   composition: ChartSeries<CompositionRow>;
-  channel: ChartSeries<ChannelRow>;
   positionSeriesDefs: PositionSeriesDef[];
   /** True when the real rows span more than one calendar day (local time). */
   spansMultipleDays: boolean;
@@ -378,25 +367,6 @@ export function compositionReadout(globalStatus: any): {
   return { stableUsd, nativeUsd, totalUsd, pctOfNative, ethUsd, otherUsd };
 }
 
-function channelRows(latestMetrics: any): ChannelRow[] {
-  const channel = latestMetrics?.structural_channels?.channels?.[0];
-  if (!channel || !Array.isArray(channel.center_line)) return [];
-  const rows: ChannelRow[] = [];
-  channel.center_line.forEach((p: any, i: number) => {
-    const t = timeMs(p?.time);
-    if (t === null) return;
-    rows.push({
-      t,
-      center: finiteOrNull(p?.value),
-      upper1: finiteOrNull(channel.upper_1sd?.[i]?.value),
-      lower1: finiteOrNull(channel.lower_1sd?.[i]?.value),
-      upper2: finiteOrNull(channel.upper_2sd?.[i]?.value),
-      lower2: finiteOrNull(channel.lower_2sd?.[i]?.value),
-    });
-  });
-  return rows;
-}
-
 /** True when the given times fall on more than one local calendar day. */
 export function spansMultipleDays(ts: number[]): boolean {
   const finite = ts.filter(Number.isFinite);
@@ -412,7 +382,8 @@ export function spansMultipleDays(ts: number[]): boolean {
  * With two or more stored rows, each stored row becomes one chart row (history path).
  * Otherwise the latest snapshot's own series are used (a fresh database); its composition
  * point sits at `latestGeneratedAt` (the envelope's meta.generated_at). The structural
- * channel always comes from the latest snapshot's channel points.
+ * channels are not built here since #200: they are NOCK's hourly closes on their own UTC
+ * axis (structuralChannels.ts), never rows of the portfolio timeline.
  */
 export function buildChartRows(
   history: HistoryEntry[],
@@ -477,15 +448,13 @@ export function buildChartRows(
   const assetSeries = toChartSeries(asset, syncWindowSeconds);
   const valueVsBaseline = toChartSeries(value, syncWindowSeconds);
   const compositionSeries = toChartSeries(composition, syncWindowSeconds);
-  const channel = toChartSeries(channelRows(latestMetrics), syncWindowSeconds);
 
   return {
     assetSeries,
     valueVsBaseline,
     composition: compositionSeries,
-    channel,
     positionSeriesDefs: defs,
-    spansMultipleDays: spansMultipleDays([...assetSeries.ticks, ...valueVsBaseline.ticks, ...channel.ticks]),
+    spansMultipleDays: spansMultipleDays([...assetSeries.ticks, ...valueVsBaseline.ticks]),
     fromHistory,
   };
 }

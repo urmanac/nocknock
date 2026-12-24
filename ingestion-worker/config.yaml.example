@@ -410,6 +410,27 @@ operator_profile:
   #   bottom_nock_max_above_low_pct: 10
   #   min_room_below_pct:            # no value chosen yet (unset: nothing is re-anchored)
 
+  # --- Structural channels: the break rule (#200) -------------------------------------
+  # The channel chart is drawn on NOCK's USD price at hourly closes (the last stored
+  # reading of each completed UTC hour): a 20-close moving average with 1 sigma and 2
+  # sigma bands. This rule says when a channel ends and the next one starts. Both keys
+  # are YOUR numbers: neither has a default, and the rule is off until both are set. Off,
+  # there is one channel, no close is compared with a band, and the snapshot says that no
+  # break is measured. It is drawn and published only: no event, no push, never the
+  # directive, and it changes no amount.
+  #   band_sigma      a close is outside when it is further than this many standard
+  #                   deviations from the mean of the 20 closes ending at it. A number
+  #                   above 0.
+  #   closes_outside  this many hourly closes in a row outside, on the same side and each
+  #                   one hour after the one before (an hour with no stored reading ends
+  #                   the run), end the channel at the first of them; a new channel starts
+  #                   there and is not tested until it holds 20 closes. A whole number, 1
+  #                   or more.
+  # The operator's own values of 2026-12-15, shown as an example only:
+  # structural_channels:
+  #   band_sigma: 2
+  #   closes_outside: 2
+
   # Target allocation weights in Portfolio Deviation Matrix (basis points, sum = 10000).
   # v2.0.0: Aerodrome tranche liquidated — the LP bucket is the aggregate across the
   # tracked positions. Since #151 the LP target counts NOCK-pair positions only (token0

@@ -20,6 +20,7 @@ fn profile(floor: f64) -> OperatorProfile {
         ladder_maintenance: None,
         nock_bets: None,
         below_bottom: None,
+        structural_channels: None,
     }
 }
 
@@ -136,7 +137,7 @@ const AT_DUE: &str = "2026-11-16T12:00:00Z";
 
 fn metrics(raw: &RawOnChainData, profile: &OperatorProfile, ctx: &PlanContext) -> DerivedMetrics {
     compute_derived_metrics_with_plan(
-        raw, 0.0, profile, StructuralChannels { channels: vec![] }, &[],
+        raw, 0.0, profile, StructuralChannels::default(), &[],
         &LedgerAggregate::default(), &MarketRegime::default(), ctx,
     )
 }
@@ -1261,7 +1262,7 @@ fn one_open_offer() -> FillDetection {
 
 fn metrics_with_offer(raw: &RawOnChainData, profile: &OperatorProfile, ctx: &PlanContext, d: Option<&FillDetection>) -> DerivedMetrics {
     compute_derived_metrics_with_fills(
-        raw, 0.0, profile, StructuralChannels { channels: vec![] }, &[],
+        raw, 0.0, profile, StructuralChannels::default(), &[],
         &LedgerAggregate::default(), &MarketRegime::default(), ctx, d,
     )
 }

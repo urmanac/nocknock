@@ -147,6 +147,20 @@ export interface RecordHarvestResponse {
   already_present: number;
   /** Liquidity the transaction returned, left out of the ledger (#156). */
   principal_excluded?: Array<{ token_symbol: string; token_address: string; amount_human: string }>;
+  /** Only the gauge-proven AERO of an otherwise refused transaction was recorded (#222). */
+  left_out?: {
+    code: string;
+    reason: string;
+    proven_by: string[];
+    legs: Array<{
+      direction: 'received' | 'paid';
+      token_symbol: string | null;
+      token_address: string;
+      amount_raw: string;
+      amount_human: string | null;
+    }>;
+    statement: string;
+  };
 }
 
 export interface RecordAccumulationResponse {

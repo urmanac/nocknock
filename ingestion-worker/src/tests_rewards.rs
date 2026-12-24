@@ -163,7 +163,7 @@ fn with_lp_fees(mut raw: RawOnChainData, usdc_raw: u128) -> RawOnChainData {
 }
 
 fn metrics(raw: &RawOnChainData, profile: &OperatorProfile, regime: &MarketRegime) -> DerivedMetrics {
-    compute_derived_metrics(raw, 0.0, profile, StructuralChannels { channels: vec![] }, &[], &LedgerAggregate::default(), regime)
+    compute_derived_metrics(raw, 0.0, profile, StructuralChannels::default(), &[], &LedgerAggregate::default(), regime)
 }
 
 fn full(snap: &SnapshotData) -> serde_json::Value {

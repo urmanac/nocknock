@@ -465,7 +465,7 @@ fn ladder_suggestion_event(data: &SnapshotData) -> Option<Value> {
 
 /// The bet card's events (#181): a top event while a bet is suggested (or a found bet waits
 /// for a tap), one quiet line for any other status, and one quiet line per tracked bet (in
-/// range; out of range, cashed out). Pure.
+/// range; out of range, cashed out; empty, #216). Pure.
 fn bet_events(data: &SnapshotData) -> Vec<Value> {
     let Some(b) = data.derived_metrics.bet_suggestion.as_ref() else { return Vec::new() };
     let mut out = Vec::new();
@@ -518,13 +518,17 @@ fn bet_events(data: &SnapshotData) -> Vec<Value> {
     }
     for line in b.get("bets").and_then(|v| v.as_array()).into_iter().flatten() {
         let pid = line.get("position_id").and_then(|v| v.as_str()).unwrap_or("");
-        let in_range = line.get("status").and_then(|v| v.as_str()) == Some("in_range");
+        let (title, what_changed) = match line.get("status").and_then(|v| v.as_str()) {
+            Some("in_range") => ("BET IN RANGE", "A bet is in range."),
+            Some("empty") => ("BET EMPTY", "A bet is empty: its liquidity was withdrawn and its NFT still exists."),
+            _ => ("BET CASHED OUT", "A bet is out of range: it counts as cashed out."),
+        };
         out.push(json!({
             "id": format!("bet:{pid}"),
             "kind": "bet",
             "tier": "quiet",
-            "title": if in_range { "BET IN RANGE" } else { "BET CASHED OUT" },
-            "what_changed": if in_range { "A bet is in range." } else { "A bet is out of range: it counts as cashed out." },
+            "title": title,
+            "what_changed": what_changed,
             "text": line.get("line").cloned().unwrap_or(Value::Null),
             "numbers": { "value_usd": line.get("value_usd").cloned().unwrap_or(Value::Null) },
             "links": [],

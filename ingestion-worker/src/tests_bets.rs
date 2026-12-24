@@ -477,7 +477,7 @@ fn test_a_bet_is_counted_but_is_not_nock_lp() {
     // Counted, in its own measured deviation row.
     let profile = crate::tests::operator_profile_2026_11();
     let dm = compute_derived_metrics_with_plan(
-        &raw, 0.0, &profile, compute_structural_channels_sync(&[]), &[], &LedgerAggregate::default(), &MarketRegime::default(),
+        &raw, 0.0, &profile, StructuralChannels::default(), &[], &LedgerAggregate::default(), &MarketRegime::default(),
         &PlanContext { cfg: None, fills: PlanFills::default(), ledger_unavailable: false, now: t("2026-11-21T12:00:00Z") },
     );
     let rows = &dm.portfolio_deviation_matrix.allocations;

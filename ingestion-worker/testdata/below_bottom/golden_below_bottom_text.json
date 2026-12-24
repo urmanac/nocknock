@@ -510,7 +510,28 @@
           ]
         },
         "structural_channels": {
-          "channels": []
+          "break_rule": {
+            "band_sigma": null,
+            "closes_outside": null,
+            "reason": "The break rule is off until set: operator_profile.structural_channels.band_sigma, operator_profile.structural_channels.closes_outside. There is no default. No close is compared with a band, so no break is measured.",
+            "state": "off"
+          },
+          "channels": [],
+          "closes": [],
+          "computed_at": null,
+          "note": "NOCK's USD price on hourly closes: the last stored reading of each completed UTC hour, stamped with the end of that hour. An hour with no stored reading has no close. Each line point is the mean of the channel's last 20 closes (of its closes since it started, when it holds fewer) with bands at 1 and 2 standard deviations of the same closes. No regression is fitted. Descriptive only: it changes no directive, event, push or amount, and it is not a forecast.",
+          "reason": "0 hourly closes in the 336 hours loaded; 20 are needed",
+          "series": "nock_usd_hourly_close",
+          "status": "insufficient",
+          "window": {
+            "closes_loaded": 0,
+            "closes_published": 0,
+            "from": null,
+            "loaded_hours": 336,
+            "published_hours": 168,
+            "settled": null,
+            "through": null
+          }
         },
         "tick_bracket_hypervisor": {
           "brackets": [
@@ -1303,7 +1324,28 @@
           ]
         },
         "structural_channels": {
-          "channels": []
+          "break_rule": {
+            "band_sigma": null,
+            "closes_outside": null,
+            "reason": "The break rule is off until set: operator_profile.structural_channels.band_sigma, operator_profile.structural_channels.closes_outside. There is no default. No close is compared with a band, so no break is measured.",
+            "state": "off"
+          },
+          "channels": [],
+          "closes": [],
+          "computed_at": null,
+          "note": "NOCK's USD price on hourly closes: the last stored reading of each completed UTC hour, stamped with the end of that hour. An hour with no stored reading has no close. Each line point is the mean of the channel's last 20 closes (of its closes since it started, when it holds fewer) with bands at 1 and 2 standard deviations of the same closes. No regression is fitted. Descriptive only: it changes no directive, event, push or amount, and it is not a forecast.",
+          "reason": "0 hourly closes in the 336 hours loaded; 20 are needed",
+          "series": "nock_usd_hourly_close",
+          "status": "insufficient",
+          "window": {
+            "closes_loaded": 0,
+            "closes_published": 0,
+            "from": null,
+            "loaded_hours": 336,
+            "published_hours": 168,
+            "settled": null,
+            "through": null
+          }
         },
         "tick_bracket_hypervisor": {
           "brackets": [
