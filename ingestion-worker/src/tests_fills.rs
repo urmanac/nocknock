@@ -1281,6 +1281,7 @@ async fn test_fill_detection_sql_against_a_scratch_database() {
         cycle_gate: CycleGate::default(),
         quote_refresh_at: std::sync::Mutex::new(None),
         exit: ExitState::default(),
+        history: HistoryState::default(),
         presence: Presence::default(),
         })
     };

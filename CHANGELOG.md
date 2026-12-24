@@ -9,6 +9,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **The wallet's transactions, stored with a statement of what is missing (#56, for #186).**
+  A signed-in viewer's `POST /v1/history/backfill` stores every transaction the wallet took
+  part in on Base, 2026 first and then back to the chain's first block: every token, NFT and
+  ETH movement in and out, the calls that moved nothing, and the failed ones, which cost gas
+  too. The two GETs, `/v1/history/status` and `/v1/history/transactions`, read the database
+  only.
+  - What the wallet sent is proved by its nonces: the status names each one missing. A
+    missing nonce is looked for by bisecting the account's transaction count.
+  - Its ETH is checked against its balance at each year's edges, to the wei.
+  - Tokens that others sent have no such proof, and the status says so. They are kept and
+    marked as not sent by the wallet, never hidden or judged.
+  - Fees are gas used × effective gas price + Base's L1 fee, as each receipt states them.
+  - A read is bounded, resumable, stops on HTTP 429 and never runs in a cycle. It ends by
+    saying in words what it left open, and says nothing only when nothing is left.
+  - A proof covers the blocks the account was read for and no others: the status names the
+    blocks not checked. A nonce that no transaction used is accepted only on an EIP-7702
+    authorization the wallet signed.
+  - A closed year is listed whole a second time, a day or more after it ended, because the
+    index can be behind the chain.
+  - A hash the index named once is stored or named with the reason, also when the listing it
+    came in was cut short or the index no longer lists it. It is let go only when two reads
+    found no receipt for it and its block without it. The status names it then too, and
+    later reads still ask for its receipt. Neither such a hash, nor a page, nonce or balance
+    the node gives no answer for, nor a row the database refuses holds up the others.
+
+  One migration, `20261224000015_wallet_transactions`, forward-only. No snapshot field,
+  dashboard card or class is added, and nothing here computes tax.
+
 - **The accumulation plan can have a NOCK target, and buy more on a dip (#228, worker, MCP
   and dashboard; snapshot spec 2.18.0).** Two optional settings on `accumulation_plan`,
   with no default for any number:
