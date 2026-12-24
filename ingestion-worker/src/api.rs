@@ -502,6 +502,11 @@ pub(crate) fn api_router(state: Arc<AppState>) -> axum::Router {
             "/v1/exit/quotes/refresh",
             axum::routing::post(refresh_exit_quotes_handler),
         )
+        // The transaction inventory (history_read.rs): the POST reads the chain for a
+        // signed-in viewer; the GETs read the database only.
+        .route("/v1/history/backfill", axum::routing::post(history_backfill_handler))
+        .route("/v1/history/status", axum::routing::get(history_status_handler))
+        .route("/v1/history/transactions", axum::routing::get(history_transactions_handler))
         .route(
             "/v1/accumulation/quotes/latest",
             axum::routing::get(latest_route_quotes_handler),

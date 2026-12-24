@@ -245,7 +245,22 @@ public certificate authority can vouch for the name, see
    left out of `config.yaml` this way is a rung the older card offers again: do not
    deposit from an older build's card until every row is copied.
 
-2. **Deduplication Safeguard**:
+2. **The wallet's transactions (v0.13.0, #56).** Migration
+   `20261224000015_wallet_transactions` adds the tables. They fill only when a signed-in
+   viewer sends `POST /v1/history/backfill`, never from a cycle:
+
+   - Each tap reads for at most 240 seconds. Tap again, a minute or more apart, until the
+     answer's `read.stopped` is null.
+   - `GET /v1/history/status` says, per UTC year, which blocks were read, which of the
+     wallet's nonces are missing, and how much of its ETH the stored transactions do not
+     explain. `not_proved` names what no check covers.
+   - `GET /v1/history/transactions` lists them. Neither GET asks the node for anything.
+   - Receipts are stored whole. The size of a full history has not been measured.
+   - After a database loss, the same taps bring everything back.
+
+   `wallet_history.first_year` in `config.yaml` sets the year read first (2026 when unset).
+
+3. **Deduplication Safeguard**:
    The ingestion worker includes built-in deduplication. If on-chain balances and pool reserves do not change between intervals, `store_snapshot` refreshes the `generated_at` timestamp on the active record rather than inserting redundant rows. Storage footprint remains under 50 MB/year.
 
 ---

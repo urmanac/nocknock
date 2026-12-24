@@ -35,6 +35,8 @@ tags:
     description: Liveness and ingestion status
   - name: Execution
     description: Golden Path claim-fees payload engine (zero-custody; clients dispatch unsigned txs to the paired wallet for signing)
+  - name: History
+    description: The wallet's stored transactions and how complete they are (#56)
   - name: Notifications
     description: Channel readiness and a labelled test send (v0.6.0)
 
@@ -466,6 +468,103 @@ paths:
             no wait is started, in either case.
         '503':
           description: NO_SNAPSHOT. No snapshot yet, so it is not known how much NOCK the wallet holds. Nothing was read.
+
+  /history/backfill:
+    post:
+      tags: [History]
+      summary: Read more of the wallet's transactions from the chain, for a signed-in viewer
+      operationId: backfillHistory
+      description: |
+        Starts one bounded read of every transaction the first tracked wallet took part in
+        on Base (#56). Takes no body and no parameter. It is never part of an ingestion
+        cycle and never called by an MCP tool.
+
+        One read is pinned to the node's finalized block. It goes through UTC years in
+        order: `wallet_history.first_year` (2026 when unset) and those after it, then
+        earlier ones back to the chain's first block. In a year it asks the node's transfer
+        index (`alchemy_getAssetTransfers`, zero values included, no token filter) ten
+        questions, one per direction (`to`, `from`) and category (`external`, `internal`,
+        `erc20`, `erc721`, `erc1155`), each with its own cursor, and stores the receipt and
+        the transaction of every hash listed, oldest first. A cursor never passes a hash
+        that was not stored. When a year is swept it reads the wallet's transaction count
+        and balance at the year's edges, and looks for each nonce nobody holds by bisecting
+        the count; failed transactions are found this way when the index does not list them.
+
+        The answer comes within 20 seconds. The read runs in its own task for up to 240
+        seconds, 2,000 transactions, 10 pages a query and 150 nonces, and a client that goes
+        away does not stop it. Reads start at least 60 seconds apart. HTTP 429 from the node
+        ends the read; what was stored is kept and the next tap goes on from the cursors.
+      responses:
+        '200':
+          description: |
+            The status body with `read`: `finished` (with `stored`, and `stopped` in words
+            when something is left to read), or `cooldown` with `retry_after_seconds`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HistoryStatus' }
+        '202':
+          description: The status body with `read.state` `running`. This read, or the one already under way, runs on.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HistoryStatus' }
+        '401': { description: SIGN_IN_REQUIRED. No valid session; nothing was read. }
+        '403': { description: CROSS_SITE_REFUSED (see the cross-site note above) }
+        '409': { description: NO_TRACKED_WALLET }
+        '503': { description: NO_RPC_KEY (nothing was read) or DATABASE_UNREADABLE }
+
+  /history/status:
+    get:
+      tags: [History]
+      summary: How complete the stored transactions are, per year
+      operationId: getHistoryStatus
+      description: |
+        From the database; it asks the node for nothing. No session is needed: everything
+        in it is public on the chain, and the snapshot already names the wallet on the same
+        LAN.
+
+        There is no single "complete" flag, because its parts are proved differently. What
+        the wallet sent is proved by its nonces. Its ETH is checked against its balance.
+        Tokens and NFTs that others sent have no proof: `not_proved` says so.
+      responses:
+        '200':
+          description: The status
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HistoryStatus' }
+        '409': { description: NO_TRACKED_WALLET }
+        '503': { description: DATABASE_UNREADABLE. Never answered as an empty history. }
+
+  /history/transactions:
+    get:
+      tags: [History]
+      summary: The stored transactions in chain order, a page at a time
+      operationId: listHistoryTransactions
+      description: |
+        From the database; it asks the node for nothing, and needs no session (as
+        /history/status). It lists what is stored, which is not a statement of what exists.
+        Unsolicited tokens are listed like any other and carry a `mark`.
+      parameters:
+        - { name: year, in: query, schema: { type: integer }, description: 'A UTC year, by block time' }
+        - { name: after, in: query, schema: { type: string }, description: 'The `next` of the page before' }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 500, default: 100 }, description: 'At most 50 with include=receipts, which is then the default' }
+        - { name: include, in: query, schema: { type: string, enum: [receipts] }, description: 'Adds the stored receipt and transaction' }
+      responses:
+        '200':
+          description: One page; `next` is null on the last
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [wallet, network, transactions, next, note]
+                properties:
+                  wallet: { type: string }
+                  network: { type: string }
+                  transactions: { type: array, items: { $ref: '#/components/schemas/HistoryTransaction' } }
+                  next: { type: string, nullable: true }
+                  note: { type: string }
+        '400': { description: INVALID_PARAMETER. An unknown parameter is refused, not ignored. }
+        '409': { description: NO_TRACKED_WALLET }
+        '503': { description: DATABASE_UNREADABLE }
 
   /positions/found:
     get:
@@ -1371,6 +1470,84 @@ components:
           nullable: true
           description: Cursor for next page (opaque)
 
+    HistoryStatus:
+      type: object
+      description: What is stored of the wallet's transactions, and what is missing (#56). Wei are decimal strings.
+      required: [network, wallet, status, first_year, transactions, years, not_proved, reading]
+      properties:
+        network: { type: string }
+        wallet: { type: string }
+        status: { type: string, enum: [not_read, read] }
+        reading: { type: boolean }
+        read: { type: object, description: 'Only in the answer to a backfill: state (running, finished, cooldown), stored, stopped, retry_after_seconds' }
+        first_year: { type: integer }
+        transactions: { type: integer }
+        pinned_block: { type: integer, format: int64, nullable: true, description: 'The finalized block of the last read' }
+        last_read_at: { type: string, format: date-time, nullable: true }
+        last_stored: { type: integer, nullable: true }
+        last_error: { type: string, nullable: true, description: 'Why the last read ended before it was done, in words' }
+        reaches_the_first_block: { type: boolean, description: 'The year the chain began in is among the years below' }
+        earliest_transaction: { type: object, nullable: true }
+        known_hashes_the_index_missed: { type: array, items: { type: string }, description: 'Other tables held these and no query listed them' }
+        years_are: { type: string }
+        not_proved: { type: array, items: { type: string } }
+        years:
+          type: array
+          description: In the order they are read
+          items:
+            type: object
+            properties:
+              year: { type: integer }
+              first_block: { type: integer, format: int64 }
+              last_block: { type: integer, format: int64, nullable: true, description: 'Null while the year is open' }
+              open: { type: boolean }
+              transactions: { type: integer }
+              sent_by_the_wallet: { type: integer }
+              failed: { type: integer, description: 'Sent by the wallet, failed, and paid for' }
+              not_sent_by_the_wallet: { type: integer }
+              not_listed_by_the_index: { type: integer }
+              covered: { type: object, nullable: true, description: 'from_block to to_block: the blocks every one of the ten queries has read' }
+              swept: { type: boolean, description: 'All ten have reached the end, and nothing listed is unstored' }
+              cursors: { type: array, items: { type: object }, description: 'direction, category, through_block, finished, listed_late, last_error' }
+              checked_to_block: { type: integer, format: int64, nullable: true }
+              nonces:
+                type: object
+                description: 'read, from, to, expected, held, missing_count, missing (ranges), used_by_no_transaction, outside, none_missing (null when not read), text'
+              eth:
+                type: object
+                description: 'read, balance_start_wei, balance_end_wei, unexplained_wei (null when not computed, "0" when every movement is accounted for), text'
+              backlog: { type: integer, description: 'Hashes listed and not stored' }
+              not_stored: { type: array, items: { type: object }, description: 'At most 50: tx_hash, block, reason' }
+              last_error: { type: string, nullable: true, description: 'Why the nonce or balance check could not be made or finished' }
+    HistoryTransaction:
+      type: object
+      properties:
+        tx_hash: { type: string }
+        block: { type: integer, format: int64 }
+        tx_index: { type: integer }
+        at: { type: string, format: date-time }
+        time_source: { type: string, enum: [receipt_logs, transaction, header] }
+        status: { type: string, enum: [succeeded, failed] }
+        from: { type: string }
+        to: { type: string, nullable: true }
+        nonce: { type: integer, format: int64, description: 'The sender''s' }
+        sent_by_the_wallet: { type: boolean }
+        mark:
+          type: string
+          nullable: true
+          enum: [incoming_not_sent_by_the_wallet, outgoing_not_sent_by_the_wallet, not_sent_by_the_wallet, null]
+          description: Who sent it, never what it is worth
+        value_wei: { type: string }
+        fee:
+          type: object
+          description: |
+            gas_used, effective_gas_price_wei, l1_fee_wei, total_wei, paid_by_the_wallet and
+            note. total_wei is gas_used × effective_gas_price_wei + l1_fee_wei, and null with
+            the reason in `note` when the receipt states no L1 fee or states an operator fee.
+        index_transfers: { type: array, items: { type: object }, description: 'The index''s entries (direction in, out or self). The only record of ETH paid inside a contract call.' }
+        found_by: { type: string, enum: [index, nonce_walk, known_hash] }
+        receipt: { type: object, description: 'With include=receipts' }
+        transaction: { type: object, description: 'With include=receipts' }
     ExitQuotes:
       type: object
       description: |

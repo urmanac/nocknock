@@ -133,6 +133,10 @@ mod reserve_path;
 mod records;
 #[allow(dead_code)] // staged (#188), as above
 mod records_range;
+mod history;
+mod history_store;
+mod history_read;
+use history_read::*;
 
 // ============================================================
 // Configuration
@@ -648,6 +652,9 @@ struct AppConfig {
     /// `cost_basis:` key with everything under it commented out still loads.
     #[serde(default)]
     cost_basis: Option<CostBasisConfig>,
+    /// Where the transaction inventory starts (#56). An Option, as above.
+    #[serde(default)]
+    wallet_history: Option<WalletHistoryConfig>,
     #[serde(default)]
     notifications: NotificationConfig,
     #[serde(default)]
@@ -2573,6 +2580,8 @@ struct AppState {
     /// The exit quotes a signed-in viewer last read and that read's own cooldown slot
     /// (exit_quotes.rs). Memory only: never stored, hashed or put in a snapshot.
     exit: ExitState,
+    /// Whether the transaction inventory is being read, and its cooldown (history_read.rs).
+    history: HistoryState,
     /// Signed-in viewers, their heartbeat and when the last cycle started (presence.rs).
     presence: Presence,
 }
@@ -2682,6 +2691,7 @@ async fn main() -> Result<()> {
         cycle_gate: CycleGate::default(),
         quote_refresh_at: std::sync::Mutex::new(None),
         exit: ExitState::default(),
+        history: HistoryState::default(),
         presence: Presence::default(),
     });
     // Sessions stored before the restart: nobody is signed out by it.
@@ -3056,3 +3066,5 @@ mod tests_untrack_many;
 mod tests_ladder_reoffer;
 #[cfg(test)]
 mod tests_records_range;
+#[cfg(test)]
+mod tests_history;

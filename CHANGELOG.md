@@ -9,6 +9,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **The wallet's transactions, stored with a statement of what is missing (#56, for #186).**
+  A signed-in viewer's `POST /v1/history/backfill` stores every transaction the wallet took
+  part in on Base, 2026 first and then back to the chain's first block: every token, NFT and
+  ETH movement in and out, the calls that moved nothing, and the failed ones, which cost gas
+  too. The two GETs, `/v1/history/status` and `/v1/history/transactions`, read the database
+  only.
+  - What the wallet sent is proved by its nonces: the status names each one missing. A
+    missing nonce is looked for by bisecting the account's transaction count.
+  - Its ETH is checked against its balance at each year's edges, to the wei.
+  - Tokens that others sent have no such proof, and the status says so. They are kept and
+    marked as not sent by the wallet, never hidden or judged.
+  - Fees are gas used × effective gas price + Base's L1 fee, as each receipt states them.
+  - A read is bounded, resumable, stops on HTTP 429 and never runs in a cycle.
+
+  One migration, `20261224000015_wallet_transactions`, forward-only. No snapshot field,
+  dashboard card or class is added, and nothing here computes tax.
+
 - **Range records from receipts, the pure part (#188).** `records.rs` and `records_range.rs`
   read what a withdrawn Uniswap v4 USDC/NOCK range spent and bought from the wallet's own
   receipts, with fees and principal only. The first four rungs turned 664.327728 USDC into

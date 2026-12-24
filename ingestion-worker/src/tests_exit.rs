@@ -1690,6 +1690,7 @@ fn exit_state(snapshot: Option<SnapshotEnvelope>) -> Arc<AppState> {
         cycle_gate: CycleGate::default(),
         quote_refresh_at: std::sync::Mutex::new(None),
         exit: ExitState::default(),
+        history: HistoryState::default(),
         presence: Presence::default(),
     })
 }
