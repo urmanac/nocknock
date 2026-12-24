@@ -129,6 +129,10 @@ mod below_bottom;
 use below_bottom::*;
 mod below_bottom_text;
 mod reserve_path;
+#[allow(dead_code)] // staged (#188): pure and tested; the records read calls it later in v0.13.0
+mod records;
+#[allow(dead_code)] // staged (#188), as above
+mod records_range;
 
 // ============================================================
 // Configuration
@@ -3050,3 +3054,5 @@ mod tests_reserve_path;
 mod tests_untrack_many;
 #[cfg(test)]
 mod tests_ladder_reoffer;
+#[cfg(test)]
+mod tests_records_range;

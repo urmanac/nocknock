@@ -17,6 +17,9 @@ Real chain data for the position records. Nothing here is edited or invented.
   `eth_getLogs` for that pool's `Swap` logs over the 45,000 blocks that end at a two-sided
   withdrawal, recorded on 2026-12-23. The public node refuses logs older than about 31 days,
   so these cannot be recorded there again.
+- `golden_range_records.json`: written by `tests_records_range.rs`, not read from the chain.
+  #3372643 and #3163450 read as open in it because their withdrawals are not among these
+  receipts (#3372643 was withdrawn in block 71,454,846, `0xdb652beb…`).
 
 The mint of NFT #3163450 is not here: its receipt is in
 `../position_detect/chain_fixture.json`.

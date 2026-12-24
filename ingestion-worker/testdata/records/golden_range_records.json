@@ -1,0 +1,713 @@
+{
+  "counts": {
+    "position": 90,
+    "sale": 0,
+    "plan_buy": 0,
+    "other": {},
+    "no_record": 7
+  },
+  "conflicts": [],
+  "ranges": [
+    {
+      "position_id": "uniswap-v4:base:3163450",
+      "nft_id": 3163450,
+      "pool_id": "0x064a5df2ecfcb7c05779b147aa38e4b0e91c966267fbdbc8cf16addd83636b13",
+      "tick_lower": 262200,
+      "tick_upper": 282300,
+      "receipts": [
+        {
+          "tx_hash": "0x6cdabada1ff062b6d3b4ba87bfe04158dd8b14a91e93cabe11dc3e35b587e89e",
+          "block": 53008241,
+          "at": "2026-10-24T01:37:09+00:00",
+          "action": "deposit",
+          "liquidity_delta": "48295502692597",
+          "received": {
+            "usdc": "-33.60371",
+            "nock": "-976.1140965812807148"
+          }
+        },
+        {
+          "tx_hash": "0xbb9db4289125d130342146e389d69f73986b7800d201abf73fe88e413bd31db6",
+          "block": 60481581,
+          "at": "2026-11-21T18:44:51+00:00",
+          "action": "claim",
+          "liquidity_delta": "0",
+          "received": {
+            "usdc": "0.446924",
+            "nock": "113.770072409926492"
+          }
+        },
+        {
+          "tx_hash": "0xfabebe9cdc01baef3af816a8ebb32704da6959c05367fc162cd0ab7253fceef3",
+          "block": 62215393,
+          "at": "2026-11-25T19:04:14+00:00",
+          "action": "deposit",
+          "liquidity_delta": "27463143319629",
+          "received": {
+            "usdc": "-12.368536",
+            "nock": "-890.9476395502289538"
+          }
+        },
+        {
+          "tx_hash": "0xfb5b07932e5b22b4f79407f5ea914e985c72b9cb37efba639ef6eec37f65e06f",
+          "block": 62568378,
+          "at": "2026-11-26T14:40:51+00:00",
+          "action": "deposit",
+          "liquidity_delta": "34234695073595",
+          "received": {
+            "usdc": "-16.015604",
+            "nock": "-1133.5551938040498707"
+          }
+        },
+        {
+          "tx_hash": "0xd090063d1a1b19d887815c20794ef8d634d3b3447bfaad35b0a960fe2ad43e24",
+          "block": 64488045,
+          "at": "2026-12-01T01:19:44+00:00",
+          "action": "deposit",
+          "liquidity_delta": "311414734762943",
+          "received": {
+            "usdc": "-127.081061",
+            "nock": "-11714.9999762246680971"
+          }
+        },
+        {
+          "tx_hash": "0xf1128bc0621738f78f50f1f86814625a9f7d6d1011a8c41a35eef25a27340d4f",
+          "block": 66292081,
+          "at": "2026-12-05T05:33:11+00:00",
+          "action": "deposit",
+          "liquidity_delta": "429004784718034",
+          "received": {
+            "usdc": "-128.22",
+            "nock": "-20053.979148097469873"
+          }
+        },
+        {
+          "tx_hash": "0xdf77cc1f5f089fc064e93b9d5afb45f9b0e53d95a6ed1f5e4424c7d03a1d87a7",
+          "block": 67061513,
+          "at": "2026-12-07T00:17:58+00:00",
+          "action": "deposit",
+          "liquidity_delta": "430046700321108",
+          "received": {
+            "usdc": "-146.832382",
+            "nock": "-18478.999912653398275"
+          }
+        },
+        {
+          "tx_hash": "0x32425b9c218e310afd69cc595335e4d4b89ee79412dafa49d03c4edfbca603f4",
+          "block": 70577120,
+          "at": "2026-12-15T03:36:39+00:00",
+          "action": "deposit",
+          "liquidity_delta": "431667277656080",
+          "received": {
+            "usdc": "-153.815785",
+            "nock": "-18007.9998966526063375"
+          }
+        },
+        {
+          "tx_hash": "0x219215f795a2266100b871ca41da71f3b5ca7e1f4b7d1649d5be7b134720e113",
+          "block": 72253833,
+          "at": "2026-12-19T00:45:42+00:00",
+          "action": "deposit",
+          "liquidity_delta": "433789503276816",
+          "received": {
+            "usdc": "-116.26",
+            "nock": "-21552.0080146210407855"
+          }
+        }
+      ],
+      "closed": false,
+      "complete": true,
+      "liquidity_left": "2145916341820802",
+      "paid_in": {
+        "usdc": "734.197078",
+        "nock": "92808.6038781847429074"
+      },
+      "withdrawn": {
+        "usdc": "0",
+        "nock": "0"
+      },
+      "claimed": {
+        "usdc": "0.446924",
+        "nock": "113.770072409926492"
+      },
+      "with_fees": {
+        "net": null,
+        "avg_usd": null,
+        "counted": false,
+        "reason": "the receipts on record leave 2145916341820802 liquidity in the range"
+      },
+      "principal_only": {
+        "net": null,
+        "avg_usd": null,
+        "counted": false,
+        "reason": "the receipts on record leave 2145916341820802 liquidity in the range"
+      },
+      "not_counted": [
+        "the receipts on record leave 2145916341820802 liquidity in the range",
+        "its first receipt (2026-10-24T01:37:09+00:00) is not after the opening basis (2026-11-21T02:30:00+00:00)"
+      ]
+    },
+    {
+      "position_id": "uniswap-v4:base:3244699",
+      "nft_id": 3244699,
+      "pool_id": "0x064a5df2ecfcb7c05779b147aa38e4b0e91c966267fbdbc8cf16addd83636b13",
+      "tick_lower": 273300,
+      "tick_upper": 273600,
+      "receipts": [
+        {
+          "tx_hash": "0xd959cc8388c2ff395215683ced32dccb67f79e857490bd63316901999d1a48c9",
+          "block": 60422895,
+          "at": "2026-11-21T15:29:14+00:00",
+          "action": "deposit",
+          "liquidity_delta": "1595712642669859",
+          "received": {
+            "usdc": "-26.46",
+            "nock": "-86.7730512114472961"
+          }
+        },
+        {
+          "tx_hash": "0x77fbba67cf53ac18902c36799044620dfd2fef283d8a5de4bd76f05168f8e726",
+          "block": 63626575,
+          "at": "2026-11-29T01:28:10+00:00",
+          "action": "withdrawal",
+          "liquidity_delta": "-1595712642669859",
+          "received": {
+            "usdc": "7.405067",
+            "nock": "1595.0083751036117612"
+          }
+        }
+      ],
+      "closed": true,
+      "complete": true,
+      "liquidity_left": "0",
+      "paid_in": {
+        "usdc": "26.46",
+        "nock": "86.7730512114472961"
+      },
+      "withdrawn": {
+        "usdc": "7.405067",
+        "nock": "1595.0083751036117612"
+      },
+      "claimed": {
+        "usdc": "0",
+        "nock": "0"
+      },
+      "with_fees": {
+        "net": {
+          "usdc": "19.054933",
+          "nock": "1508.2353238921644651"
+        },
+        "avg_usd": "0.01263393",
+        "counted": true,
+        "reason": null
+      },
+      "principal_only": {
+        "net": {
+          "usdc": "19.312286",
+          "nock": "1444.1184629629341249"
+        },
+        "avg_usd": "0.01337306",
+        "counted": true,
+        "reason": null
+      },
+      "not_counted": []
+    },
+    {
+      "position_id": "uniswap-v4:base:3244700",
+      "nft_id": 3244700,
+      "pool_id": "0x064a5df2ecfcb7c05779b147aa38e4b0e91c966267fbdbc8cf16addd83636b13",
+      "tick_lower": 273600,
+      "tick_upper": 275400,
+      "receipts": [
+        {
+          "tx_hash": "0x16d46ed19bc0e47a375b88793264f1fbbb6e6e36356a88cbc10d5687a52478c4",
+          "block": 60423156,
+          "at": "2026-11-21T15:30:06+00:00",
+          "action": "deposit",
+          "liquidity_delta": "1126422639810375",
+          "received": {
+            "usdc": "-111.09",
+            "nock": "0"
+          }
+        },
+        {
+          "tx_hash": "0xf0841e90781ca39faaf1e5f2c7c42f914d9a78d54195f560cf4e08a97803fca2",
+          "block": 61464843,
+          "at": "2026-11-24T01:22:24+00:00",
+          "action": "withdrawal",
+          "liquidity_delta": "-1126422639810375",
+          "received": {
+            "usdc": "111.089999",
+            "nock": "0"
+          }
+        }
+      ],
+      "closed": true,
+      "complete": true,
+      "liquidity_left": "0",
+      "paid_in": {
+        "usdc": "111.09",
+        "nock": "0"
+      },
+      "withdrawn": {
+        "usdc": "111.089999",
+        "nock": "0"
+      },
+      "claimed": {
+        "usdc": "0",
+        "nock": "0"
+      },
+      "with_fees": {
+        "net": {
+          "usdc": "0.000001",
+          "nock": "0"
+        },
+        "avg_usd": null,
+        "counted": false,
+        "reason": "it did not spend USDC to buy NOCK"
+      },
+      "principal_only": {
+        "net": {
+          "usdc": "0.000001",
+          "nock": "0"
+        },
+        "avg_usd": null,
+        "counted": false,
+        "reason": "it did not spend USDC to buy NOCK"
+      },
+      "not_counted": []
+    },
+    {
+      "position_id": "uniswap-v4:base:3244701",
+      "nft_id": 3244701,
+      "pool_id": "0x064a5df2ecfcb7c05779b147aa38e4b0e91c966267fbdbc8cf16addd83636b13",
+      "tick_lower": 275400,
+      "tick_upper": 276300,
+      "receipts": [
+        {
+          "tx_hash": "0xa9eb576c81bc362071f78ee2e8dbe4d62dd6fbdaf3f52a7c220e5c5cb73a1b96",
+          "block": 60423311,
+          "at": "2026-11-21T15:30:37+00:00",
+          "action": "deposit",
+          "liquidity_delta": "13661212735329633",
+          "received": {
+            "usdc": "-629.52",
+            "nock": "0"
+          }
+        },
+        {
+          "tx_hash": "0x3e392c317c2f9884f90414f037ff9b38566639241234869a0aec1a5a92e824da",
+          "block": 66162013,
+          "at": "2026-12-04T22:19:38+00:00",
+          "action": "withdrawal",
+          "liquidity_delta": "-13661212735329633",
+          "received": {
+            "usdc": "29.681791",
+            "nock": "58946.1404616853634541"
+          }
+        }
+      ],
+      "closed": true,
+      "complete": true,
+      "liquidity_left": "0",
+      "paid_in": {
+        "usdc": "629.52",
+        "nock": "0"
+      },
+      "withdrawn": {
+        "usdc": "29.681791",
+        "nock": "58946.1404616853634541"
+      },
+      "claimed": {
+        "usdc": "0",
+        "nock": "0"
+      },
+      "with_fees": {
+        "net": {
+          "usdc": "599.838209",
+          "nock": "58946.1404616853634541"
+        },
+        "avg_usd": "0.01017604",
+        "counted": true,
+        "reason": null
+      },
+      "principal_only": {
+        "net": {
+          "usdc": "600.336964",
+          "nock": "57132.5711385678033828"
+        },
+        "avg_usd": "0.01050779",
+        "counted": true,
+        "reason": null
+      },
+      "not_counted": []
+    },
+    {
+      "position_id": "uniswap-v4:base:3249844",
+      "nft_id": 3249844,
+      "pool_id": "0x064a5df2ecfcb7c05779b147aa38e4b0e91c966267fbdbc8cf16addd83636b13",
+      "tick_lower": 271800,
+      "tick_upper": 273600,
+      "receipts": [
+        {
+          "tx_hash": "0xd7ca4ee3412a06337b64c4e8b24b7f916ab8c99b762d10f5c24ae5055bcbc543",
+          "block": 61465169,
+          "at": "2026-11-24T01:23:29+00:00",
+          "action": "deposit",
+          "liquidity_delta": "1029477410647347",
+          "received": {
+            "usdc": "-111.09",
+            "nock": "0"
+          }
+        },
+        {
+          "tx_hash": "0x1125481eb9b2397d248f526c2bd2400643b4d7cb2fa7a93bd6ee684f2bc06368",
+          "block": 61780622,
+          "at": "2026-11-24T18:55:00+00:00",
+          "action": "claim",
+          "liquidity_delta": "0",
+          "received": {
+            "usdc": "0.118258",
+            "nock": "118.7080521493929729"
+          }
+        },
+        {
+          "tx_hash": "0xb073b138bdb091db60e0293c258678f50cd2d4f18821e6ff9332fee46dd03c4b",
+          "block": 62213986,
+          "at": "2026-11-25T18:59:32+00:00",
+          "action": "claim",
+          "liquidity_delta": "0",
+          "received": {
+            "usdc": "1.58805",
+            "nock": "98.1706629185680075"
+          }
+        },
+        {
+          "tx_hash": "0xf3a561a72f674645b204d98b228a89cdaf1dc5b56b616d490271c5bc8f9992e4",
+          "block": 62214452,
+          "at": "2026-11-25T19:01:06+00:00",
+          "action": "withdrawal",
+          "liquidity_delta": "-1029477410647347",
+          "received": {
+            "usdc": "63.949106",
+            "nock": "3112.3584157257894777"
+          }
+        }
+      ],
+      "closed": true,
+      "complete": true,
+      "liquidity_left": "0",
+      "paid_in": {
+        "usdc": "111.09",
+        "nock": "0"
+      },
+      "withdrawn": {
+        "usdc": "63.949106",
+        "nock": "3112.3584157257894777"
+      },
+      "claimed": {
+        "usdc": "1.706308",
+        "nock": "216.8787150679609804"
+      },
+      "with_fees": {
+        "net": {
+          "usdc": "45.434586",
+          "nock": "3329.2371307937504581"
+        },
+        "avg_usd": "0.01364715",
+        "counted": true,
+        "reason": null
+      },
+      "principal_only": {
+        "net": {
+          "usdc": "47.140894",
+          "nock": "3112.3584157257894777"
+        },
+        "avg_usd": "0.01514636",
+        "counted": true,
+        "reason": null
+      },
+      "not_counted": []
+    },
+    {
+      "position_id": "uniswap-v4:base:3356084",
+      "nft_id": 3356084,
+      "pool_id": "0x064a5df2ecfcb7c05779b147aa38e4b0e91c966267fbdbc8cf16addd83636b13",
+      "tick_lower": 274200,
+      "tick_upper": 274500,
+      "receipts": [
+        {
+          "tx_hash": "0xaf6d32469afcc2cbf0f67f9796904aac0eb28ac2bf4cdf4a1e4b27d7a52eac8d",
+          "block": 70585041,
+          "at": "2026-12-15T04:03:03+00:00",
+          "action": "deposit",
+          "liquidity_delta": "14165053823099434",
+          "received": {
+            "usdc": "-36.33",
+            "nock": "-16229.6919901966184311"
+          }
+        },
+        {
+          "tx_hash": "0x3aa1bdbd64cbcb7674f68c5fed96e6f839b250157d66a394e87a3516d7fe20e2",
+          "block": 70923091,
+          "at": "2026-12-15T22:49:53+00:00",
+          "action": "withdrawal",
+          "liquidity_delta": "-14165053823099434",
+          "received": {
+            "usdc": "0",
+            "nock": "19343.3117513283506647"
+          }
+        }
+      ],
+      "closed": true,
+      "complete": true,
+      "liquidity_left": "0",
+      "paid_in": {
+        "usdc": "36.33",
+        "nock": "16229.6919901966184311"
+      },
+      "withdrawn": {
+        "usdc": "0",
+        "nock": "19343.3117513283506647"
+      },
+      "claimed": {
+        "usdc": "0",
+        "nock": "0"
+      },
+      "with_fees": {
+        "net": {
+          "usdc": "36.33",
+          "nock": "3113.6197611317322336"
+        },
+        "avg_usd": "0.01166809",
+        "counted": true,
+        "reason": null
+      },
+      "principal_only": {
+        "net": {
+          "usdc": "36.33",
+          "nock": "3020.2111682977802666"
+        },
+        "avg_usd": "0.01202896",
+        "counted": true,
+        "reason": null
+      },
+      "not_counted": []
+    },
+    {
+      "position_id": "uniswap-v4:base:3356093",
+      "nft_id": 3356093,
+      "pool_id": "0x064a5df2ecfcb7c05779b147aa38e4b0e91c966267fbdbc8cf16addd83636b13",
+      "tick_lower": 274500,
+      "tick_upper": 275400,
+      "receipts": [
+        {
+          "tx_hash": "0x0964d6b24bc9dc49253a00e3d3d771aab4172844bfc48f59ed5112804aa1e0b5",
+          "block": 70585196,
+          "at": "2026-12-15T04:03:34+00:00",
+          "action": "deposit",
+          "liquidity_delta": "753707514599668",
+          "received": {
+            "usdc": "-36.33",
+            "nock": "0"
+          }
+        },
+        {
+          "tx_hash": "0xbe63b082c88af0fe671594bc02ef43b5e401112842c4564e0ed3c653f899fdfc",
+          "block": 70924259,
+          "at": "2026-12-15T22:53:47+00:00",
+          "action": "withdrawal",
+          "liquidity_delta": "-753707514599668",
+          "received": {
+            "usdc": "0",
+            "nock": "3264.5508443103066612"
+          }
+        }
+      ],
+      "closed": true,
+      "complete": true,
+      "liquidity_left": "0",
+      "paid_in": {
+        "usdc": "36.33",
+        "nock": "0"
+      },
+      "withdrawn": {
+        "usdc": "0",
+        "nock": "3264.5508443103066612"
+      },
+      "claimed": {
+        "usdc": "0",
+        "nock": "0"
+      },
+      "with_fees": {
+        "net": {
+          "usdc": "36.33",
+          "nock": "3264.5508443103066612"
+        },
+        "avg_usd": "0.01112864",
+        "counted": true,
+        "reason": null
+      },
+      "principal_only": {
+        "net": {
+          "usdc": "36.33",
+          "nock": "3166.6143189809974614"
+        },
+        "avg_usd": "0.01147282",
+        "counted": true,
+        "reason": null
+      },
+      "not_counted": []
+    },
+    {
+      "position_id": "uniswap-v4:base:3356096",
+      "nft_id": 3356096,
+      "pool_id": "0x064a5df2ecfcb7c05779b147aa38e4b0e91c966267fbdbc8cf16addd83636b13",
+      "tick_lower": 275400,
+      "tick_upper": 276300,
+      "receipts": [
+        {
+          "tx_hash": "0x8bf9203df0dd4bdc18119bc695fbf93b17d40d41bb1c9955e9b07bcd296256b5",
+          "block": 70585323,
+          "at": "2026-12-15T04:04:00+00:00",
+          "action": "deposit",
+          "liquidity_delta": "4468669663329327",
+          "received": {
+            "usdc": "-205.92",
+            "nock": "0"
+          }
+        },
+        {
+          "tx_hash": "0xa6b3330258174d6eaf364e9503d56283b18dc11af84e1b52042ff8b0876a6f7b",
+          "block": 71265811,
+          "at": "2026-12-16T17:52:17+00:00",
+          "action": "withdrawal",
+          "liquidity_delta": "-4468669663329327",
+          "received": {
+            "usdc": "0",
+            "nock": "20246.0878916496990727"
+          }
+        }
+      ],
+      "closed": true,
+      "complete": true,
+      "liquidity_left": "0",
+      "paid_in": {
+        "usdc": "205.92",
+        "nock": "0"
+      },
+      "withdrawn": {
+        "usdc": "0",
+        "nock": "20246.0878916496990727"
+      },
+      "claimed": {
+        "usdc": "0",
+        "nock": "0"
+      },
+      "with_fees": {
+        "net": {
+          "usdc": "205.92",
+          "nock": "20246.0878916496990727"
+        },
+        "avg_usd": "0.01017085",
+        "counted": true,
+        "reason": null
+      },
+      "principal_only": {
+        "net": {
+          "usdc": "205.92",
+          "nock": "19638.7052549002081005"
+        },
+        "avg_usd": "0.01048542",
+        "counted": true,
+        "reason": null
+      },
+      "not_counted": []
+    },
+    {
+      "position_id": "uniswap-v4:base:3372643",
+      "nft_id": 3372643,
+      "pool_id": "0x064a5df2ecfcb7c05779b147aa38e4b0e91c966267fbdbc8cf16addd83636b13",
+      "tick_lower": 275700,
+      "tick_upper": 276000,
+      "receipts": [
+        {
+          "tx_hash": "0x61cbeac874a7fb67852aadc4605fe90e54a7da45615e5185fbb3d01fbb7e1d28",
+          "block": 71340711,
+          "at": "2026-12-16T22:01:57+00:00",
+          "action": "deposit",
+          "liquidity_delta": "221050528370459",
+          "received": {
+            "usdc": "-0.517832",
+            "nock": "-273.779662715885609"
+          }
+        }
+      ],
+      "closed": false,
+      "complete": true,
+      "liquidity_left": "221050528370459",
+      "paid_in": {
+        "usdc": "0.517832",
+        "nock": "273.779662715885609"
+      },
+      "withdrawn": {
+        "usdc": "0",
+        "nock": "0"
+      },
+      "claimed": {
+        "usdc": "0",
+        "nock": "0"
+      },
+      "with_fees": {
+        "net": null,
+        "avg_usd": null,
+        "counted": false,
+        "reason": "the receipts on record leave 221050528370459 liquidity in the range"
+      },
+      "principal_only": {
+        "net": null,
+        "avg_usd": null,
+        "counted": false,
+        "reason": "the receipts on record leave 221050528370459 liquidity in the range"
+      },
+      "not_counted": [
+        "the receipts on record leave 221050528370459 liquidity in the range"
+      ]
+    }
+  ],
+  "range_totals": {
+    "with_fees": {
+      "net": {
+        "usdc": "942.907728",
+        "nock": "90407.8714134630163448"
+      },
+      "avg_usd": "0.01042949",
+      "counted": [
+        3244699,
+        3244701,
+        3249844,
+        3356084,
+        3356093,
+        3356096
+      ],
+      "blank_reason": null
+    },
+    "principal_only": {
+      "net": {
+        "usdc": "945.370144",
+        "nock": "87514.5787594355128139"
+      },
+      "avg_usd": "0.01080243",
+      "counted": [
+        3244699,
+        3244701,
+        3249844,
+        3356084,
+        3356093,
+        3356096
+      ],
+      "blank_reason": null
+    }
+  },
+  "not_read": []
+}
