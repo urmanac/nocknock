@@ -106,12 +106,12 @@ fn modify_log(r: &mut serde_json::Value) -> &mut serde_json::Value {
 #[test]
 fn test_the_record_fixtures_are_the_receipts_their_names_say() {
     let files = all_files();
-    assert_eq!(files.len(), 96);
+    assert_eq!(files.len(), 97);
     for (name, r) in &files {
         assert_eq!(name, &format!("receipt_{}.json", &r.tx_hash[..12]));
         assert!(logs_of(&r.receipt).iter().all(|l| l["transactionHash"] == r.tx_hash.as_str()), "{name}");
     }
-    assert_eq!(files.iter().filter(|(_, r)| r.receipt["from"] == WALLET).count(), 89);
+    assert_eq!(files.iter().filter(|(_, r)| r.receipt["from"] == WALLET).count(), 90);
     let places: Vec<_> = swaps().iter().map(|l| (hex_field(l, "blockNumber").unwrap(), hex_field(l, "logIndex").unwrap())).collect();
     assert_eq!(places, [(61459096, 30), (62213722, 16), (63601273, 76), (66152726, 16), (70885401, 35), (71260970, 89)]);
 }
@@ -169,6 +169,25 @@ fn test_the_seven_rungs_to_the_raw_unit() {
         assert!(!got.counted && got.avg_usd.is_none());
         assert_eq!(got.reason.as_deref(), Some("it did not spend USDC to buy NOCK"));
     }
+}
+
+#[test]
+fn test_a_withdrawn_range_that_sold_is_closed_and_not_counted() {
+    // #3372643 went in with USDC and NOCK and came back as USDC alone in block 71,454,846.
+    let r = records();
+    let x = of(&r, 3372643);
+    assert!(x.closed && x.complete && x.not_counted.is_empty(), "{:?}", x.not_counted);
+    assert_eq!((x.paid_in, x.withdrawn, x.claimed), (legs(517_832, 2_737_796_627_158_856_090), legs(3_484_131, 0), legs(0, 0)));
+    // One-sided, so the principal needs no price: 3.395142 of the 3.484131 USDC.
+    for (got, usdc) in [(&x.with_fees, -2_966_299), (&x.principal_only, -2_877_310)] {
+        assert_eq!(got.net, Some(legs(usdc, -2_737_796_627_158_856_090)));
+        assert!(!got.counted && got.avg_usd.is_none());
+        assert_eq!(got.reason.as_deref(), Some("it did not spend USDC to buy NOCK"));
+    }
+    // It enters no total: they are the same without its receipts.
+    let own: HashSet<&str> = x.receipts.iter().map(|y| y.tx_hash.as_str()).collect();
+    let without: Vec<RecordReceipt> = all().into_iter().filter(|y| !own.contains(y.tx_hash.as_str())).collect();
+    assert_eq!((own.len(), &build_with(&without, &evidence(), &HashSet::new()).range_totals), (2, &r.range_totals));
 }
 
 #[test]
@@ -327,6 +346,38 @@ fn test_a_receipt_that_is_not_the_ranges_alone_is_not_separable() {
 }
 
 #[test]
+fn test_a_receipt_that_pays_another_address_is_not_separable() {
+    // Assembled: real receipts of the deep rung #3244701 and of #3249844, with one transfer
+    // between the PoolManager and the wallet given another address on the wallet's side. What
+    // is left is not all the range paid or cost, in either reading.
+    let (wallet, other) = (format!("0x{}", addr_word(WALLET)), format!("0x{}", addr_word(&format!("0x{}", "11".repeat(20)))));
+    let cases = [
+        (3244701, TWO_SIDED[2].1, USDC_BASE_LC, 2),
+        (3244701, TWO_SIDED[2].1, NOCK_BASE_LC, 2),
+        (3249844, CLAIM, NOCK_BASE_LC, 2),
+        (3249844, "0xd7ca4ee3", USDC_BASE_LC, 1),
+    ];
+    for (id, tx, token, side) in cases {
+        let (mut set, mut changed) = (all(), 0);
+        let r = set.iter_mut().find(|r| r.tx_hash.starts_with(tx)).unwrap();
+        for l in r.receipt["logs"].as_array_mut().unwrap() {
+            if log_address(l) == token && l["topics"][0] == TRANSFER_EVENT_TOPIC && l["topics"][side] == wallet.as_str() {
+                l["topics"][side] = json!(other);
+                changed += 1;
+            }
+        }
+        assert_eq!(changed, 1, "{tx}");
+        let built = build_with(&set, &evidence(), &HashSet::new());
+        let x = of(&built, id);
+        assert!(x.closed && x.complete, "the liquidity is still read from the event");
+        assert!(x.with_fees.net.is_none() && x.principal_only.net.is_none(), "{tx} {token}: {:?}", x.with_fees);
+        assert!(!x.with_fees.counted && !x.principal_only.counted);
+        assert!(x.not_counted.iter().any(|w| w.starts_with(&format!("not_separable: {tx}")) && w.contains("an address other than the wallet")), "{:?}", x.not_counted);
+        assert!(!built.range_totals.with_fees.counted.contains(&id));
+    }
+}
+
+#[test]
 fn test_a_receipt_belongs_to_the_nft_its_salt_names() {
     // Assembled: the cap's withdrawal with the salt of an NFT that does not exist here.
     let mut other = receipt("0x77fbba67cf");
@@ -439,7 +490,7 @@ fn test_a_ledger_buy_and_a_range_never_share_a_transaction() {
 #[test]
 fn test_every_receipt_gets_one_class() {
     let r = records();
-    assert_eq!((r.counts.position, r.counts.sale, r.counts.plan_buy, r.counts.no_record), (89, 0, 0, 7));
+    assert_eq!((r.counts.position, r.counts.sale, r.counts.plan_buy, r.counts.no_record), (90, 0, 0, 7));
     assert!(r.counts.other.is_empty() && r.conflicts.is_empty() && r.not_read.is_empty(), "{:?}", r.not_read);
 
     // Real swaps of NOCK by other addresses, each read as its own sender's.
@@ -502,8 +553,9 @@ fn test_an_average_is_rounded_from_the_raw_integers() {
     assert_eq!(avg_usd(legs(-517_832, -1)), None);
 }
 
-/// Every range record the fixtures prove, as the records will serve them. #3372643 and
-/// #3163450 read as open because Appendix A of the plan leaves their withdrawals out.
+/// Every range record the fixtures prove, as the records will serve them. #3163450 reads as
+/// open because its withdrawals are not among the fixtures; it is never counted, being older
+/// than the opening basis.
 /// Regenerate only for an intended change:
 ///   NOCKNOCK_BLESS_GOLDEN=1 cargo test test_golden_range_records
 #[test]

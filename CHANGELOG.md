@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   read what a withdrawn Uniswap v4 USDC/NOCK range spent and bought from the wallet's own
   receipts, with fees and principal only. The first four rungs turned 664.327728 USDC into
   63,783.6129 NOCK with fees, or 666.790144 into 61,689.0480 principal only. Nothing in the
-  worker calls this yet: no route, table or snapshot field changes. 96 real receipts and the
+  worker calls this yet: no route, table or snapshot field changes. 97 real receipts and the
   pool's `Swap` logs are in `ingestion-worker/testdata/records/`.
 
 - **A Uniswap v3 WETH/NOCK range can be a bet, and the bet field counts it (#211).** On

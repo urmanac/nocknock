@@ -210,6 +210,20 @@ fn mints(receipt: &serde_json::Value, wallet: &str, id: u64) -> bool {
     })
 }
 
+/// USDC or NOCK moved between the PoolManager and an address other than the wallet, so the
+/// wallet's transfers with it are not all the position paid or received.
+fn pool_pays_another(receipt: &serde_json::Value, wallet: &str) -> bool {
+    let (pool, wallet) = (addr_word(V4_POOL_MANAGER_BASE), addr_word(wallet));
+    logs_of(receipt).iter().filter(|l| [USDC_BASE_LC, NOCK_BASE_LC].contains(&log_address(l).as_str())).any(|l| {
+        let t = topics_of(l);
+        if t.len() != 3 || t[0] != TRANSFER_EVENT_TOPIC {
+            return false;
+        }
+        let (from, to) = (t[1].trim_start_matches("0x"), t[2].trim_start_matches("0x"));
+        (from == pool && to != wallet) || (to == pool && from != wallet)
+    })
+}
+
 /// (block, log index) of a log: its place in the chain.
 fn log_place(log: &serde_json::Value) -> Option<(i64, i64)> {
     Some((hex_field(log, "blockNumber")?, hex_field(log, "logIndex")?))
@@ -314,6 +328,9 @@ pub(crate) fn range_records(receipts: &[&RecordReceipt], inputs: &RecordInputs) 
             }
             if has_swap(&r.receipt) {
                 return Err("the transaction also swaps, so its transfers are not the position's alone".to_string());
+            }
+            if pool_pays_another(&r.receipt, inputs.wallet) {
+                return Err("USDC or NOCK moved between the pool and an address other than the wallet, so the wallet's transfers are not all of the position's".to_string());
             }
             let net = |token: &str| net_transferred(&r.receipt, token, V4_POOL_MANAGER_BASE, inputs.wallet);
             match (net(USDC_BASE_LC), net(NOCK_BASE_LC)) {

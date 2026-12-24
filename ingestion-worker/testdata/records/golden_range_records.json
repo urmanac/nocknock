@@ -1,6 +1,6 @@
 {
   "counts": {
-    "position": 90,
+    "position": 91,
     "sale": 0,
     "plan_buy": 0,
     "other": {},
@@ -641,17 +641,28 @@
             "usdc": "-0.517832",
             "nock": "-273.779662715885609"
           }
+        },
+        {
+          "tx_hash": "0xdb652beb1058e36cbea255790803c6feeeea409776d0cfffcffc41ac99ec6ed2",
+          "block": 71454846,
+          "at": "2026-12-17T04:22:24+00:00",
+          "action": "withdrawal",
+          "liquidity_delta": "-221050528370459",
+          "received": {
+            "usdc": "3.484131",
+            "nock": "0"
+          }
         }
       ],
-      "closed": false,
+      "closed": true,
       "complete": true,
-      "liquidity_left": "221050528370459",
+      "liquidity_left": "0",
       "paid_in": {
         "usdc": "0.517832",
         "nock": "273.779662715885609"
       },
       "withdrawn": {
-        "usdc": "0",
+        "usdc": "3.484131",
         "nock": "0"
       },
       "claimed": {
@@ -659,20 +670,24 @@
         "nock": "0"
       },
       "with_fees": {
-        "net": null,
+        "net": {
+          "usdc": "-2.966299",
+          "nock": "-273.779662715885609"
+        },
         "avg_usd": null,
         "counted": false,
-        "reason": "the receipts on record leave 221050528370459 liquidity in the range"
+        "reason": "it did not spend USDC to buy NOCK"
       },
       "principal_only": {
-        "net": null,
+        "net": {
+          "usdc": "-2.87731",
+          "nock": "-273.779662715885609"
+        },
         "avg_usd": null,
         "counted": false,
-        "reason": "the receipts on record leave 221050528370459 liquidity in the range"
+        "reason": "it did not spend USDC to buy NOCK"
       },
-      "not_counted": [
-        "the receipts on record leave 221050528370459 liquidity in the range"
-      ]
+      "not_counted": []
     }
   ],
   "range_totals": {
