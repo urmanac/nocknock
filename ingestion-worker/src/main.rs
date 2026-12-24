@@ -3174,4 +3174,5 @@ mod tests_untrack_many;
 mod tests_ladder_reoffer;
 #[cfg(test)]
 mod tests_gauge_reward;
+#[cfg(test)]
 mod tests_structural_channels;
