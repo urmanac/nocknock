@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-23
+
+A minor release: snapshot spec 2.17.0 draws the structural channels on NOCK's hourly closes
+with the operator's break rule (off until set), counts a Uniswap v3 WETH/NOCK range as a
+bet, and says beside the reserve alert what happens below the ladder bottom. An emptied bet
+no longer holds back the next one. The harvest ledger was reconciled with the chain and
+books AERO paid inside a withdrawal. No database migration.
+
 ### Added
 
 - **A Uniswap v3 WETH/NOCK range can be a bet, and the bet field counts it (#211).** On
@@ -163,6 +171,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The tracked-positions scratch test runs again (#213, test only).** It required its own
+  migration to be the newest, so since v0.10.0 it stopped before any `tracked.rs` SQL ran
+  against PostgreSQL. All eight scratch-database tests pass on `postgres:16`.
 - **AERO claimed inside a withdrawal or a top-up is booked (#222, first half; worker).**
   The Aero app claims a staked position's AERO in the transaction that withdraws it or adds
   to it. `record-harvest` refused those transactions whole, so 7.119379 AERO in eight of them
