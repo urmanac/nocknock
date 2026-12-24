@@ -3776,3 +3776,25 @@ eth_price_pool: "0xd0b53d9277642d899df5c87a3966a349a798f224"
             "snapshot bytes changed; compare {path} with a fresh NOCKNOCK_BLESS_GOLDEN=1 run and `git diff` it"
         );
     }
+
+/// A test module without `#[cfg(test)]` is compiled into the shipped program. Every check in
+/// CI still passes, because `testdata/` is on disk there; the container image has only
+/// `src/`, so its build is the first thing to fail.
+#[test]
+fn test_every_test_module_is_left_out_of_the_shipped_program() {
+    for (name, source) in [("main.rs", include_str!("main.rs")), ("bin/mcp.rs", include_str!("bin/mcp.rs"))] {
+        let lines: Vec<&str> = source.lines().map(str::trim).collect();
+        let mut seen = 0;
+        for (i, line) in lines.iter().enumerate() {
+            let is_test_mod = line.strip_prefix("mod ").is_some_and(|m| m.split([';', ' ']).next().is_some_and(|m| m == "tests" || m.starts_with("tests_") || m.starts_with("mcp_bin_tests")));
+            if !is_test_mod {
+                continue;
+            }
+            seen += 1;
+            // The attributes and comments directly above the module.
+            let marked = lines[..i].iter().rev().take_while(|l| l.starts_with("#[") || l.starts_with("//")).any(|l| *l == "#[cfg(test)]");
+            assert!(marked, "{name}:{}: `{line}` has no #[cfg(test)], so it would ship", i + 1);
+        }
+        assert!(seen > 0, "{name}: no test module found, so this check reads nothing");
+    }
+}
