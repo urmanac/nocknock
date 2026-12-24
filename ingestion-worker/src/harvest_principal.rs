@@ -114,7 +114,7 @@ impl PrincipalRefusal {
     }
 }
 
-fn data_words(log: &serde_json::Value) -> Vec<String> {
+pub(crate) fn data_words(log: &serde_json::Value) -> Vec<String> {
     let data = log.get("data").and_then(|d| d.as_str()).unwrap_or("").trim_start_matches("0x");
     if data.len() % 64 != 0 {
         return Vec::new();
@@ -123,7 +123,7 @@ fn data_words(log: &serde_json::Value) -> Vec<String> {
 }
 
 /// A uint256 word that must fit a u128 (every token amount NockNock books does).
-fn word_u128(word: &str) -> Option<u128> {
+pub(crate) fn word_u128(word: &str) -> Option<u128> {
     let w = word.trim_start_matches("0x");
     if w.len() != 64 || !w[..32].chars().all(|c| c == '0') {
         return None;
