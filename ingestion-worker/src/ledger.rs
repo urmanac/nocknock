@@ -881,16 +881,16 @@ pub(crate) async fn record_harvest_from(state: &AppState, alchemy_url: &str, wal
             }
         }
     }
+    // `principal_excluded`: liquidity returned in the transaction, not booked (#156).
+    let principal = principal_json(&principal_excluded, principal_evidence.as_ref());
     if recorded.is_empty() && priced.is_empty() {
         return (
             StatusCode::CONFLICT,
-            Json(already_recorded_answer(skipped, left_out.as_ref())),
+            Json(already_recorded_answer(skipped, principal, left_out.as_ref())),
         )
             .into_response();
     }
     // `priced`: rows that were already in the ledger without a USD value and now have one.
-    // `principal_excluded`: liquidity returned in the transaction, not booked (#156).
-    let principal = principal_json(&principal_excluded, principal_evidence.as_ref());
     Json(recorded_answer(recorded, skipped, priced, principal, left_out.as_ref())).into_response()
 }
 
@@ -915,10 +915,16 @@ pub(crate) fn recorded_answer(
     answer
 }
 
-/// The 409 answer. With legs left out it must not claim that every transfer of the
-/// transaction is in the ledger (#222). Pure.
-pub(crate) fn already_recorded_answer(skipped: usize, left_out: Option<&LeftOut>) -> serde_json::Value {
+/// The 409 answer. With legs or principal left out it must not claim that every transfer of
+/// the transaction is in the ledger (#222). `principal_excluded` is `principal_json`'s. Pure.
+pub(crate) fn already_recorded_answer(skipped: usize, principal_excluded: serde_json::Value, left_out: Option<&LeftOut>) -> serde_json::Value {
     match left_out {
+        None if principal_excluded.as_array().is_some_and(|p| !p.is_empty()) => json!({
+            "error": "ALREADY_RECORDED",
+            "detail": "The fees of this transaction are already in the ledger; nothing changed. The principal it returned is not in the ledger.",
+            "skipped": skipped,
+            "principal_excluded": principal_excluded,
+        }),
         None => json!({ "error": "ALREADY_RECORDED", "detail": "All transfers from this transaction are already in the ledger", "skipped": skipped }),
         Some(l) => json!({
             "error": "ALREADY_RECORDED",

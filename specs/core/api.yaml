@@ -1011,7 +1011,9 @@ paths:
         Only a claim is recorded (#157). A fee or reward claim only pays the wallet: a
         transaction in which the wallet pays out an ERC-20 (a 3-topic Transfer from the
         wallet), or which sends ETH, is a swap, deposit or purchase, and is refused with
-        422 NOT_A_CLAIM. A position NFT leaving the wallet (an ERC-721 Transfer, burned
+        422 NOT_A_CLAIM. That includes adding liquidity to an open Uniswap v4 range: the pool
+        takes the fees the range had earned off the payment, and no route records them (#229).
+        A position NFT leaving the wallet (an ERC-721 Transfer, burned
         on withdrawal or staked) does not count. A NOCK buy is recorded with
         /execute/record-accumulation.
         Principal is not income (#156). A transaction that removes liquidity and
@@ -1193,7 +1195,9 @@ paths:
           description: >
             Transfers already recorded and nothing to fill in (idempotent retry). When only
             the gauge-proven AERO of the transaction is in the ledger the detail says so and
-            `left_out` is included (#222).
+            `left_out` is included (#222). When the transaction also returned principal, which
+            is never booked, the detail says so and `principal_excluded` is included, in the
+            shape of the 200 answer.
         '422':
           description: >
             Invalid platform/hash, reverted transaction, or no tracked transfers; or

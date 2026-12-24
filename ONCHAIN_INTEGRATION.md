@@ -1484,6 +1484,13 @@ that `Swap`, and `liquidity × (getFeeGrowthInside − the position's last value
 received less principal in both tokens, to the raw unit. The public node still served logs back
 to block 61,419,844 that day, and state at every one of those blocks.
 
+**A Uniswap v4 deposit into an open range pays its fees too, as a discount (#229).** The wallet
+pays what the added liquidity costs, rounded up, less the fees the range had earned; no token is
+sent to it. Read for the two such deposits after block 61,068,415, both into #3163450 (blocks
+62,215,393 and 62,568,378): cost less payment equals `liquidity before × fee growth / 2^128` in
+both tokens, to the raw unit. `record-harvest` refuses them as `NOT_A_CLAIM`, so these fees are in
+no ledger row; `docs/kb/reconciliation-2026-12-23-harvest-ledger.md` lists them.
+
 **Not read:**
 - **An Aero basic liquidity removal, or a Uniswap v4 one other than the kind above.** These
   are refused, not split.

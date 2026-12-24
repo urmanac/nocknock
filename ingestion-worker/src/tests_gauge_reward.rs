@@ -326,7 +326,7 @@ async fn test_a_plain_claim_is_recorded_as_before() {
             r#"{"already_present":0,"priced":[],"principal_excluded":[],"recorded":[]}"#
         );
         assert_eq!(
-            already_recorded_answer(1, None).to_string(),
+            already_recorded_answer(1, json!([]), None).to_string(),
             r#"{"detail":"All transfers from this transaction are already in the ledger","error":"ALREADY_RECORDED","skipped":1}"#
         );
     }
@@ -391,7 +391,7 @@ fn test_a_repeat_does_not_claim_that_every_transfer_is_in_the_ledger() {
     let proven = prove_aero_reward(&c["receipt"], WALLET, &gauges()).unwrap().unwrap();
     let refusal = scan_liquidity_decreases(&c["receipt"]).unwrap_err();
     let left = left_out_of(&c["receipt"], WALLET, 0, &refusal, &proven).unwrap();
-    let answer = already_recorded_answer(1, Some(&left));
+    let answer = already_recorded_answer(1, json!([]), Some(&left));
     assert_eq!(answer["error"], "ALREADY_RECORDED");
     assert!(!answer["detail"].as_str().unwrap().contains("All transfers"));
     assert_eq!(answer["left_out"]["code"], "PRINCIPAL_NOT_SEPARABLE");

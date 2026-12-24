@@ -127,8 +127,10 @@ version deployed.
 Fifteen withdrawals. Twelve carry fees as well as principal, about 2.56 USDC and 3,057 NOCK
 in all (exact figures per transaction: the addendum at the end). That figure is an estimate made outside the worker for #222 (principal computed from
 the liquidity, the ticks and the pool's last swap before each withdrawal); it is not in the
-ledger. The worker still refuses these with `PRINCIPAL_NOT_SEPARABLE`: the event of a v4
-withdrawal states no amounts. This is the second half of #222.
+ledger. On the day of the reconciliation the worker refused all fifteen with
+`PRINCIPAL_NOT_SEPARABLE`, because the event of a v4 withdrawal states no amounts. The change
+described in the addendum computes the split and ends that refusal for them. This is the second
+half of #222.
 
 | Block time (UTC) | Transaction |
 |---|---|
@@ -150,6 +152,12 @@ withdrawal states no amounts. This is the second half of #222.
 
 ## What this reconciliation does not cover
 
+- **Fees netted into a deposit.** When liquidity is added to an open Uniswap v4 range, the pool
+  takes the fees the range had earned off what the wallet pays. Nothing is sent to the wallet, so
+  the method above, which reads transfers into it, cannot see them, and `record-harvest` refuses
+  the transaction (`NOT_A_CLAIM`). Two such deposits in the period netted 0.507962 USDC and
+  29.4971011263748511 NOCK, and there were earlier ones. None of it is in the ledger. The second
+  addendum lists them; #229 tracks them.
 - **Claims before about 2026-11-23 that paid no NOCK.** The public node does not serve logs
   that old, and the worker's own list holds NOCK transfers only.
 - **Anything before NockNock started on 2026-11-13**, the rest of 2026 included (#56, #186).
@@ -169,7 +177,8 @@ their blocks' times read from the chain and are equal. Such a claim is now refus
 
 ## Addendum, 2026-12-23: the fees inside the Uniswap v4 withdrawals, computed
 
-This replaces the estimate in "Fees paid out inside a Uniswap v4 withdrawal" above. The change
+This replaces the estimate in "Fees paid out inside a Uniswap v4 withdrawal" above, and the
+refusal described there. The change
 that carries this addendum (#222, second half) lets the worker compute the principal of a v4
 USDC/NOCK withdrawal, so `record-harvest` can book the fees alone. **None of these fees had been
 recorded when this was written:** that needs the version with this change deployed, and each
@@ -217,3 +226,51 @@ prices each token at the withdrawal's block when it is recorded.
 The receipts, the logs and the pool's stored state are kept in
 `ingestion-worker/testdata/harvest/v4_withdrawals_2026-12.json`, because the public node drops
 logs older than about 31 days.
+
+## Addendum, 2026-12-23: fees netted into deposits, not in the ledger
+
+Found while the change above was reviewed. Adding liquidity to an open Uniswap v4 range settles
+the fees it has earned: the pool takes them off the payment, and the wallet pays less than the
+added liquidity costs. No token reaches the wallet. `record-harvest` refuses such a transaction
+with `NOT_A_CLAIM`, because the wallet pays out USDC and NOCK in it. **None of these fees are in
+the ledger, and no route records them.** They are in no total of this document. Issue #229 tracks
+them; whether and how they are reported is for the operator and their CPA.
+
+All of them are on one position, #3163450. For the two below the amounts are exact. Two
+computations agree to the last raw unit in both tokens: the liquidity before the deposit times the
+growth of the pool's fees inside its ticks, and what the added liquidity cost at the pool's price,
+rounded up as the pool rounds it, less what the wallet paid.
+
+| Block time (UTC) | Block | Transaction | Cost of the liquidity | Paid by the wallet | Fees netted |
+|---|---|---|---|---|---|
+| 2026-11-25 19:04:14 | 62215393 | `0xfabebe9cdc01baef3af816a8ebb32704da6959c05367fc162cd0ab7253fceef3` | 12.806146 USDC<br>917.9999956467636088 NOCK | 12.368536 USDC<br>890.9476395502289538 NOCK | 0.43761 USDC<br>27.052356096534655 NOCK |
+| 2026-11-26 14:40:51 | 62568378 | `0xfb5b07932e5b22b4f79407f5ea914e985c72b9cb37efba639ef6eec37f65e06f` | 16.085956 USDC<br>1135.9999388338900668 NOCK | 16.015604 USDC<br>1133.5551938040498707 NOCK | 0.070352 USDC<br>2.4447450298401961 NOCK |
+
+Together 0.507962 USDC and 29.4971011263748511 NOCK.
+
+These two are the only ones in blocks 61,068,415 to 74,440,907. Every liquidity change made
+through the position manager in the two USDC/NOCK pools NockNock knows was read there, and every
+USDC, NOCK and WETH transfer from the wallet to the PoolManager. All other deposits went into an
+empty or a new range and paid exactly what the liquidity cost.
+
+Before those blocks the public node serves neither logs nor state. The worker's own stored
+readings of the position show three more additions. In each the liquidity rose between two
+readings and the uncollected fees were zero afterwards. The figures are what the reading before
+showed, to six places. The transactions are not identified, so these are readings and not
+receipts:
+
+| Reading before (UTC) | Reading after (UTC) | Liquidity before | Liquidity after | Uncollected before: USDC | Uncollected before: NOCK |
+|---|---|---|---|---|---|
+| 2026-11-17 12:24 | 2026-11-17 12:30 | 213911876218292 | 249864729574523 | 0.458312 | 28.059075 |
+| 2026-11-17 23:16 | 2026-11-17 23:21 | 249864729574523 | 271959566532698 | 0.000000 | 0.000000 |
+| 2026-11-18 20:36 | 2026-11-18 20:41 | 271959566532698 | 283687495614364 | 0.515197 | 17.357512 |
+
+The second followed the claim of 2026-11-17 23:14:58, which is in the ledger.
+
+At least one more addition came earlier. The mint, in block 53,008,241, put in 48295502692597, and
+the first stored liquidity reading, 2026-11-14 15:23 UTC, shows 213911876218292. When it was made
+and what it netted are not known.
+
+The pool's state for the two exact cases is in
+`ingestion-worker/testdata/harvest/v4_topups_2026-12.json`, and the stored readings are in
+`ingestion-worker/testdata/fee_yield/history_v4_3163450.json`.

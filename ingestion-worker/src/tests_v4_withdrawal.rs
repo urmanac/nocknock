@@ -6,7 +6,7 @@
 //! computed separately, in Python integers, from the same receipts and logs. An answer or a
 //! receipt a test changes is made by `altered(...)`.
 use super::*;
-use crate::mint_math::{amounts_for_burn, Big};
+use crate::mint_math::{amounts_for_burn, amounts_for_liquidity, Big};
 use crate::records::*;
 use crate::records_range::*;
 use serde_json::{json, Value};
@@ -196,31 +196,37 @@ async fn test_the_fifteen_real_withdrawals_book_exactly_their_fees() {
     assert_eq!((usdc, nock, with_fees), (2_555_798, 30_572_772_305_530_460_147, 12));
 }
 
+/// The 32-byte words of one recorded StateView answer.
+fn state_words(c: &Value, call: &str) -> Vec<Big> {
+    let data = c["state_before"][call].as_str().unwrap().trim_start_matches("0x");
+    (0..data.len() / 64).map(|i| Big::from_hex(&data[i * 64..(i + 1) * 64]).unwrap()).collect()
+}
+
 /// The pool's own bookkeeping, which uses neither the Swap log nor the burn amounts:
 /// liquidity × (fee growth inside the ticks now − at the position's last change) / 2^128,
 /// from the StateView at the block before.
+fn fees_by_growth(c: &Value) -> (i128, i128) {
+    let two256 = Big::from_u128(1).shl(256);
+    let (position, inside) = (state_words(c, "getPositionInfo"), state_words(c, "getFeeGrowthInside"));
+    let earned = |i: usize| {
+        let grown = inside[i].add(&two256).sub(&position[i + 1]).divmod(&two256).1;
+        position[0].mul(&grown).shr(128).to_u128().unwrap() as i128
+    };
+    (earned(0), earned(1))
+}
+
 #[test]
 fn test_the_pools_own_fee_growth_gives_the_same_fees() {
-    let two256 = Big::from_u128(1).shl(256);
     for (hash, _, _, fees) in WITHDRAWALS {
         let c = case(hash);
-        let words = |call: &str| -> Vec<Big> {
-            let data = c["state_before"][call].as_str().unwrap().trim_start_matches("0x");
-            (0..data.len() / 64).map(|i| Big::from_hex(&data[i * 64..(i + 1) * 64]).unwrap()).collect()
-        };
         let w = read_v4_withdrawal(&c["receipt"], WALLET).unwrap().unwrap();
         assert_eq!(hex_of(&c["state_before"]["block"]), w.block - 1);
-        let (position, inside) = (words("getPositionInfo"), words("getFeeGrowthInside"));
-        assert_eq!(position[0], Big::from_u128(w.modify.delta.unsigned_abs()), "{hash} withdraws all of it");
-        let earned = |i: usize| {
-            let grown = inside[i].add(&two256).sub(&position[i + 1]).divmod(&two256).1;
-            position[0].mul(&grown).shr(128).to_u128().unwrap() as i128
-        };
-        assert_eq!((earned(0), earned(1)), fees, "{hash}");
+        assert_eq!(state_words(&c, "getPositionInfo")[0], Big::from_u128(w.modify.delta.unsigned_abs()), "{hash} withdraws all of it");
+        assert_eq!(fees_by_growth(&c), fees, "{hash}");
         // And its price is the one the last Swap log states.
         let swap = &c["pool_logs"]["answer"]["result"][swap_index(&c)];
         let (_, sqrt_price) = evidence_price(swap, &w.modify.pool, (w.block, w.modify.log_index)).unwrap();
-        assert_eq!(words("getSlot0")[0], sqrt_price, "{hash}");
+        assert_eq!(state_words(&c, "getSlot0")[0], sqrt_price, "{hash}");
     }
 }
 
@@ -249,6 +255,111 @@ async fn test_no_price_is_read_when_one_token_came_out_as_zero() {
     }
     let one_sided = WITHDRAWALS.iter().filter(|(_, _, p, _)| p.0 == 0 || p.1 == 0).count();
     assert_eq!(one_sided, 5);
+}
+
+#[tokio::test]
+async fn test_a_token_paid_while_the_price_is_outside_the_range_is_all_fees() {
+    // ALTERED: the other token is paid too, a few raw units of it. The price is still outside
+    // the range, so the principal is in one token and those units are fees.
+    let also_paid = |hash: &str, there: &str, token: &str, raw: u128| {
+        altered(hash, |c| {
+            let mut t = transfer_mut(c, there).clone();
+            t["address"] = json!(token);
+            t["data"] = json!(format!("0x{raw:064x}"));
+            logs_mut(c).push(t);
+        })
+    };
+    let cases = [
+        // Above the range: all NOCK. Below it: all USDC.
+        (also_paid(WITHDRAWALS[8].0, NOCK_BASE_LC, USDC_BASE_LC, 5), (5, 934_085_928_339_519_670), WITHDRAWALS[8].2),
+        (also_paid(ONLY_USDC, USDC_BASE_LC, NOCK_BASE_LC, 7), (88_989, 7), WITHDRAWALS[12].2),
+    ];
+    for (c, fees, principal) in cases {
+        let (v, asked) = verify_with(c, nothing_older()).await;
+        let v = v.unwrap();
+        assert_eq!((raw_of(&v.transfers, "USDC"), raw_of(&v.transfers, "NOCK")), fees);
+        assert_eq!((raw_of(&v.principal_excluded, "USDC"), raw_of(&v.principal_excluded, "NOCK")), principal);
+        assert_eq!(v.principal_excluded.len(), 1);
+        // Both tokens came out, so the price was read, and it says which side.
+        assert_eq!(asked.len(), 1);
+        assert!(v.principal_evidence.unwrap().swap.is_some());
+    }
+}
+
+// ---------------------------------------------------------------- fees netted into a deposit
+
+/// (hash, block, principal, fees) of the deposits into the open range #3163450, raw units.
+type TopUp = (&'static str, i64, (i128, i128), (i128, i128));
+const TOPUPS: [TopUp; 2] = [
+    ("0xfabebe9cdc01baef3af816a8ebb32704da6959c05367fc162cd0ab7253fceef3", 62_215_393, (12_806_146, 9_179_999_956_467_636_088), (437_610, 270_523_560_965_346_550)),
+    ("0xfb5b07932e5b22b4f79407f5ea914e985c72b9cb37efba639ef6eec37f65e06f", 62_568_378, (16_085_956, 11_359_999_388_338_900_668), (70_352, 24_447_450_298_401_961)),
+];
+const RECORD: &str = include_str!("../../docs/kb/reconciliation-2026-12-23-harvest-ledger.md");
+
+fn topups() -> Vec<Value> {
+    let fixture: Value = serde_json::from_str(include_str!("../testdata/harvest/v4_topups_2026-12.json")).unwrap();
+    let with_receipt = |c: &Value| {
+        let mut c = c.clone();
+        let text = std::fs::read_to_string(format!("{}/testdata/{}", env!("CARGO_MANIFEST_DIR"), c["receipt_file"].as_str().unwrap())).unwrap();
+        c["receipt"] = serde_json::from_str(&text).unwrap();
+        c
+    };
+    fixture["cases"].as_array().unwrap().iter().map(with_receipt).collect()
+}
+
+/// A deposit into a range that has earned fees costs the wallet less by those fees. The
+/// ledger does not book them: the refusal is pinned here, and the amounts, two ways.
+#[tokio::test]
+async fn test_a_deposit_into_an_open_range_nets_its_fees_and_is_refused() {
+    let cases = topups();
+    assert_eq!(cases.len(), TOPUPS.len());
+    for (c, (hash, block, principal, fees)) in cases.into_iter().zip(TOPUPS) {
+        assert_eq!((&c["tx_hash"], &c["receipt"]["transactionHash"]), (&json!(hash), &json!(hash)));
+        assert_eq!((hex_of(&c["receipt"]["blockNumber"]), hex_of(&c["state_before"]["block"])), (block, block - 1));
+        // One way: the pool's fee growth on the liquidity that was already there.
+        assert_eq!(fees_by_growth(&c), fees, "{hash}");
+        // The other: what the added liquidity cost, rounded up, less what the wallet paid.
+        let m = logs_of(&c["receipt"]).iter().find(|l| is_modify(l)).and_then(read_modify).unwrap().unwrap();
+        assert!(m.nft_id == 3163450 && m.delta > 0 && !state_words(&c, "getPositionInfo")[0].is_zero());
+        let sqrt_price = state_words(&c, "getSlot0")[0].clone();
+        let tick = parse_hex_word_i32(&c["state_before"]["getSlot0"].as_str().unwrap()[2 + 64..2 + 128]).unwrap();
+        let (a0, a1) = amounts_for_liquidity(tick, &sqrt_price, m.lower, m.upper, &Big::from_u128(m.delta.unsigned_abs())).unwrap();
+        assert_eq!((a0.to_u128().unwrap() as i128, a1.to_u128().unwrap() as i128), principal, "{hash}");
+        let paid = position_transfers(&c["receipt"], WALLET).unwrap();
+        assert_eq!((principal.0 + paid.usdc, principal.1 + paid.nock), fees, "{hash}");
+        let (status, error, detail) = refused(c).await;
+        assert_eq!((status, error.as_str()), (422, "NOT_A_CLAIM"));
+        assert!(detail.contains("the wallet pays out token"), "{detail}");
+    }
+}
+
+/// The record for the CPA names every deposit that netted fees, with the amounts pinned above
+/// and the ones the stored snapshots show from before the node's logs begin.
+#[test]
+fn test_the_reconciliation_record_states_the_fees_netted_into_deposits() {
+    let row = |cells: &[String]| {
+        assert!(RECORD.lines().any(|l| l.starts_with('|') && cells.iter().all(|c| l.contains(c.as_str()))), "no row of the record states {cells:?}");
+    };
+    let (mut usdc, mut nock) = (0, 0);
+    for (hash, block, _, fees) in TOPUPS {
+        row(&[hash.to_string(), block.to_string(), format_units(fees.0 as u128, 6), format_units(fees.1 as u128, 16)]);
+        usdc += fees.0;
+        nock += fees.1;
+    }
+    let total = format!("{} USDC and {} NOCK", format_units(usdc as u128, 6), format_units(nock as u128, 16));
+    assert_eq!(total, "0.507962 USDC and 29.4971011263748511 NOCK");
+    assert!(RECORD.contains(&total));
+
+    // Stored readings of the range: [generated_at, liquidity, uncollected USDC, uncollected NOCK, ..].
+    let history: Value = serde_json::from_str(include_str!("../testdata/fee_yield/history_v4_3163450.json")).unwrap();
+    let rows = history["rows"].as_array().unwrap();
+    let text = |r: &Value, i: usize| r[i].as_str().unwrap().to_string();
+    let added: Vec<_> = rows.windows(2).filter(|w| w[0][1] != "0" && w[0][1] != w[1][1]).collect();
+    assert_eq!(added.len(), 3);
+    for w in added {
+        assert!(text(&w[1], 1).parse::<u128>().unwrap() > text(&w[0], 1).parse::<u128>().unwrap());
+        row(&[text(&w[0], 0)[..16].replace('T', " "), text(&w[1], 0)[..16].replace('T', " "), text(&w[0], 2), text(&w[0], 3)]);
+    }
 }
 
 // ---------------------------------------------------------------- what the answer states
@@ -292,6 +403,22 @@ async fn test_the_answer_states_the_principal_and_its_evidence() {
     let (_, body) = verify(case(NO_FEES)).await.unwrap_err();
     let swap = &body["principal_excluded"][1]["evidence"]["swap"];
     assert_eq!((swap["block_number"].as_i64(), swap["log_index"].as_i64()), (Some(62_213_722), Some(16)));
+}
+
+#[tokio::test]
+async fn test_a_repeat_does_not_say_that_the_principal_is_in_the_ledger() {
+    let v = verify(case(DEEP)).await.unwrap();
+    let principal = principal_json(&v.principal_excluded, v.principal_evidence.as_ref());
+    let answer = already_recorded_answer(2, principal.clone(), v.left_out.as_ref());
+    assert_eq!(
+        answer,
+        json!({
+            "error": "ALREADY_RECORDED",
+            "detail": "The fees of this transaction are already in the ledger; nothing changed. The principal it returned is not in the ledger.",
+            "skipped": 2,
+            "principal_excluded": principal,
+        })
+    );
 }
 
 // ---------------------------------------------------------------- the price: refusals
@@ -555,9 +682,10 @@ async fn test_a_v4_withdrawal_against_a_scratch_database() {
     let expected = vec![("USDC".to_string(), "498755".to_string(), 66162013, at), ("NOCK".to_string(), "18135693231175600713".to_string(), 66162013, at)];
     assert_eq!(rows().await, expected);
 
-    // Again: nothing changes.
+    // Again: nothing changes, and the answer does not say that the principal is in the ledger.
     let (status, body) = post(case(DEEP)).await;
     assert_eq!((status, body["error"].as_str()), (409, Some("ALREADY_RECORDED")));
+    assert!(body["detail"].as_str().unwrap().contains("principal") && body["principal_excluded"][0]["amount_human"] == "29.183036", "{body}");
     assert_eq!(rows().await, expected);
     clean().await.unwrap();
 }

@@ -38,6 +38,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     3057.2772305530460147 NOCK in fees, twelve of them any. The pool's own fee bookkeeping gives
     the same amounts to the last raw unit. They are not in the ledger until they are recorded;
     the addendum of `docs/kb/reconciliation-2026-12-23-harvest-ledger.md` lists each.
+  - A repeat of a recorded withdrawal, v3 or v4, no longer answers that all transfers are in the
+    ledger: the 409 says the principal is not, and carries `principal_excluded`.
+  - Still in no ledger row: fees the pool nets into a deposit to an open v4 range. Two deposits
+    in November netted 0.507962 USDC and 29.4971011263748511 NOCK, and there were earlier ones.
+    The same record lists them, and #229 tracks them.
 
 ## [0.12.0] - 2026-12-23
 
