@@ -12,9 +12,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Range records from receipts, the pure part (#188).** `records.rs` and `records_range.rs`
   read what a withdrawn Uniswap v4 USDC/NOCK range spent and bought from the wallet's own
   receipts, with fees and principal only. The first four rungs turned 664.327728 USDC into
-  63,783.6129 NOCK with fees, or 666.790144 into 61,689.0480 principal only. Nothing in the
-  worker calls this yet: no route, table or snapshot field changes. 97 real receipts and the
-  pool's `Swap` logs are in `ingestion-worker/testdata/records/`.
+  63,783.6129 NOCK with fees, or 666.790144 into 61,689.0480 principal only. No
+  route, table or snapshot field changes; the harvest ledger uses its split of one withdrawal
+  (below). 97 real receipts and the pool's `Swap` logs are in
+  `ingestion-worker/testdata/records/`.
+
+### Fixed
+
+- **The fees inside a Uniswap v4 withdrawal are booked (#222, second half; worker).** A v4
+  withdrawal pays principal and fees in one transfer per token, and its event states no
+  amounts, so `record-harvest` refused it whole. For a USDC/NOCK withdrawal the wallet sent,
+  with one liquidity change, no swap and no other transfer, the principal is now computed: what
+  the pool returns for that liquidity on those ticks at the price its last swap before the
+  withdrawal left it at, rounded down as the pool rounds it. The fees are what was received
+  less that. When one token came out as exactly zero no price is needed.
+  - The swap is read with `eth_getLogs` in at most four windows of 45,000 blocks. The answer has
+    to hold the withdrawal's own event, or the node is taken to be behind. A node that refuses
+    is 503 `POOL_PRICE_UNREADABLE`; no swap in the windows, more principal than was received, or
+    a transaction that is not the withdrawal alone is 422 `PRINCIPAL_NOT_SEPARABLE`. Nothing is
+    recorded, and the detail says why.
+  - `principal_excluded` gains `evidence` on these withdrawals: the position, the liquidity, and
+    the swap's hash, block and price. A withdrawal without fees answers `PRINCIPAL_ONLY` with
+    the same evidence.
+  - The wallet's fifteen v4 withdrawals since 2026-11-24 paid 2.555798 USDC and
+    3057.2772305530460147 NOCK in fees, twelve of them any. The pool's own fee bookkeeping gives
+    the same amounts to the last raw unit. They are not in the ledger until they are recorded;
+    the addendum of `docs/kb/reconciliation-2026-12-23-harvest-ledger.md` lists each.
+  - A repeat of a recorded withdrawal, v3 or v4, no longer answers that all transfers are in the
+    ledger: the 409 says the principal is not, and carries `principal_excluded`.
+  - Still in no ledger row: fees the pool nets into a deposit to an open v4 range. Two deposits
+    in November netted 0.507962 USDC and 29.4971011263748511 NOCK, and there were earlier ones.
+    The same record lists them, and #229 tracks them.
 
 ## [0.12.0] - 2026-12-23
 

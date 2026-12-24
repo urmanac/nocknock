@@ -16,6 +16,8 @@
 //! What cannot, and is refused with nothing recorded:
 //! - A Uniswap v4 `ModifyLiquidity` with a negative `liquidityDelta`: the event carries
 //!   no token amounts. (A v4 fee claim is a zero-delta decrease, which is not refused.)
+//!   The handler asks `v4_withdrawal` first, which computes the principal of a USDC/NOCK
+//!   withdrawal that is nothing else (#222); this refusal is for the rest.
 //! - An Aero basic (or v2-style) pool `Burn`: full-range liquidity returned.
 //! - A concentrated-liquidity pool `Burn` that releases tokens to an owner that is not a
 //!   known position manager: there is no `DecreaseLiquidity` to read it from.

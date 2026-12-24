@@ -131,12 +131,14 @@ mod below_bottom;
 use below_bottom::*;
 mod below_bottom_text;
 mod reserve_path;
-#[allow(dead_code)] // staged (#188): pure and tested; the records read calls it later in v0.13.0
-mod records;
-#[allow(dead_code)] // staged (#188), as above
-mod records_range;
 mod structural_channels;
 use structural_channels::*;
+#[allow(dead_code)] // staged (#188): v4_withdrawal uses its receipt helpers; the records read calls the rest later in v0.13.0
+mod records;
+#[allow(dead_code)] // staged (#188), as above; v4_withdrawal uses the split of one withdrawal
+mod records_range;
+mod v4_withdrawal;
+use v4_withdrawal::*;
 
 // ============================================================
 // Configuration
@@ -3177,8 +3179,10 @@ mod tests_untrack_many;
 #[cfg(test)]
 mod tests_ladder_reoffer;
 #[cfg(test)]
+mod tests_records_range;
+#[cfg(test)]
 mod tests_gauge_reward;
 #[cfg(test)]
 mod tests_structural_channels;
 #[cfg(test)]
-mod tests_records_range;
+mod tests_v4_withdrawal;

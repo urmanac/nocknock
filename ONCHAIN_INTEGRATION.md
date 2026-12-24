@@ -1453,7 +1453,7 @@ transaction before booking it (`ingestion-worker/src/harvest_principal.rs`).
 | `Collect(uint256 indexed,address,uint256,uint256)` | `0x40d0efd1…8f01` | both managers |
 | pool `Burn(address indexed,int24 indexed,int24 indexed,uint128,uint256,uint256)` | `0x0c396cd9…982c` | v3 and Slipstream pools |
 | Aero basic pool `Burn(address indexed,address indexed,uint256,uint256)` | `0x5d624aa9…6fa2` | refused, not split |
-| v4 `ModifyLiquidity(bytes32 indexed,address indexed,int24,int24,int256,bytes32)` | `0xf208f491…d5ec` | refused when `liquidityDelta` < 0 |
+| v4 `ModifyLiquidity(bytes32 indexed,address indexed,int24,int24,int256,bytes32)` | `0xf208f491…d5ec` | `liquidityDelta` < 0: split for a USDC/NOCK withdrawal that is nothing else (below, #222), refused otherwise |
 
 **The operator's withdrawal of v3 WETH/NOCK #6336662.** Tx `0x06515a23413aff3f56dab78c4989229352e80fc48d70f503f94158a70e78b778`,
 block 58831000, sent by the wallet to the NPM. `positions(6336662)` at block 58830999
@@ -1475,8 +1475,25 @@ the fixtures in `ingestion-worker/testdata/harvest/`.
 position manager and its pool, and burns the NFT in the same transaction. That is why a
 decreased position's tokens are read at the block before the transaction.
 
+**Uniswap v4 USDC/NOCK withdrawals (#222).** Read on 2026-12-23 for the wallet's fifteen
+withdrawals in the 3% pool (`ingestion-worker/src/v4_withdrawal.rs`). The PoolManager pays
+principal and fees in one transfer per token. The principal is the pool's own burn formula at
+the price of its last `Swap` before the `ModifyLiquidity`, rounded down. Two checks on all
+fifteen, from the StateView at the block before each: `getSlot0` holds the same sqrt price as
+that `Swap`, and `liquidity × (getFeeGrowthInside − the position's last value) / 2^128` equals
+received less principal in both tokens, to the raw unit. The public node still served logs back
+to block 61,419,844 that day, and state at every one of those blocks.
+
+**A Uniswap v4 deposit into an open range pays its fees too, as a discount (#229).** The wallet
+pays what the added liquidity costs, rounded up, less the fees the range had earned; no token is
+sent to it. Read for the two such deposits after block 61,068,415, both into #3163450 (blocks
+62,215,393 and 62,568,378): cost less payment equals `liquidity before × fee growth / 2^128` in
+both tokens, to the raw unit. `record-harvest` refuses them as `NOT_A_CLAIM`, so these fees are in
+no ledger row; `docs/kb/reconciliation-2026-12-23-harvest-ledger.md` lists them.
+
 **Not read:**
-- **A Uniswap v4 or Aero basic liquidity removal.** These are refused, not split.
+- **An Aero basic liquidity removal, or a Uniswap v4 one other than the kind above.** These
+  are refused, not split.
 - **The legacy Aero CL position manager `0x82792268…5b72`.** It is not listed, so a Burn
   it owns is refused.
 - **A partial decrease collected in a later transaction.** If the position still holds

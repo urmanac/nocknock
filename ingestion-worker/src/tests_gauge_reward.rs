@@ -142,7 +142,9 @@ async fn test_a_bet_top_up_names_the_eth_and_nock_it_paid() {
 
 #[tokio::test]
 async fn test_real_transactions_without_a_gauge_reward_are_refused_as_before() {
-    for (kind, code) in [("aero_sale", "NOT_A_CLAIM"), ("bet_mint", "NOT_A_CLAIM"), ("v4_withdrawal", "PRINCIPAL_NOT_SEPARABLE")] {
+    // The v4 withdrawal in this fixture is split since the second half of #222:
+    // tests_v4_withdrawal.rs.
+    for (kind, code) in [("aero_sale", "NOT_A_CLAIM"), ("bet_mint", "NOT_A_CLAIM")] {
         for c in of_kind(kind) {
             // The refusal is word for word the one the checks gave before #222.
             let value = u128::from_str_radix(c["value"].as_str().unwrap().trim_start_matches("0x"), 16).unwrap();
@@ -320,11 +322,11 @@ async fn test_a_plain_claim_is_recorded_as_before() {
         assert_eq!(v.left_out, None);
         // The answers keep their bytes: no new key.
         assert_eq!(
-            recorded_answer(vec![], 0, vec![], &v.principal_excluded, v.left_out.as_ref()).to_string(),
+            recorded_answer(vec![], 0, vec![], principal_json(&v.principal_excluded, v.principal_evidence.as_ref()), v.left_out.as_ref()).to_string(),
             r#"{"already_present":0,"priced":[],"principal_excluded":[],"recorded":[]}"#
         );
         assert_eq!(
-            already_recorded_answer(1, None).to_string(),
+            already_recorded_answer(1, json!([]), None).to_string(),
             r#"{"detail":"All transfers from this transaction are already in the ledger","error":"ALREADY_RECORDED","skipped":1}"#
         );
     }
@@ -389,7 +391,7 @@ fn test_a_repeat_does_not_claim_that_every_transfer_is_in_the_ledger() {
     let proven = prove_aero_reward(&c["receipt"], WALLET, &gauges()).unwrap().unwrap();
     let refusal = scan_liquidity_decreases(&c["receipt"]).unwrap_err();
     let left = left_out_of(&c["receipt"], WALLET, 0, &refusal, &proven).unwrap();
-    let answer = already_recorded_answer(1, Some(&left));
+    let answer = already_recorded_answer(1, json!([]), Some(&left));
     assert_eq!(answer["error"], "ALREADY_RECORDED");
     assert!(!answer["detail"].as_str().unwrap().contains("All transfers"));
     assert_eq!(answer["left_out"]["code"], "PRINCIPAL_NOT_SEPARABLE");
@@ -402,18 +404,15 @@ fn spellings(hash: &str) -> Vec<String> {
     vec![digits.to_string(), digits.to_uppercase(), format!("0x{}", digits.to_uppercase()), format!("0x0x{digits}")]
 }
 
-// The whole route against a real table: `NOCKNOCK_SCRATCH_DATABASE_URL=postgres://…_scratch
-// cargo test scratch_database -- --ignored --test-threads=1`.
-#[tokio::test]
-#[ignore = "needs NOCKNOCK_SCRATCH_DATABASE_URL (a scratch PostgreSQL; the migrations are applied to it)"]
-async fn test_harvest_recording_against_a_scratch_database() {
+/// The worker's state over the scratch database, with every migration applied and no snapshot.
+pub(super) async fn scratch_state() -> AppState {
     let url = std::env::var("NOCKNOCK_SCRATCH_DATABASE_URL").expect("NOCKNOCK_SCRATCH_DATABASE_URL is set");
     let db = PgPool::connect(&url).await.expect("scratch database reachable");
     let name: String = sqlx::query("SELECT current_database() AS n").fetch_one(&db).await.unwrap().get("n");
     assert!(name.ends_with("_scratch"), "refusing to run against database {name:?}: its name must end in _scratch");
     sqlx::migrate!("./migrations").run(&db).await.expect("every migration applies");
-    let state = AppState {
-        db: db.clone(),
+    AppState {
+        db,
         http_client: Client::new(),
         config: Arc::new(serde_yaml::from_str("alchemy_api_keys: [\"YOUR_ALCHEMY_API_KEY\"]\n").unwrap()),
         latest_snapshot: Mutex::new(None),
@@ -423,7 +422,16 @@ async fn test_harvest_recording_against_a_scratch_database() {
         quote_refresh_at: std::sync::Mutex::new(None),
         exit: ExitState::default(),
         presence: Presence::default(),
-    };
+    }
+}
+
+// The whole route against a real table: `NOCKNOCK_SCRATCH_DATABASE_URL=postgres://…_scratch
+// cargo test scratch_database -- --ignored --test-threads=1`.
+#[tokio::test]
+#[ignore = "needs NOCKNOCK_SCRATCH_DATABASE_URL (a scratch PostgreSQL; the migrations are applied to it)"]
+async fn test_harvest_recording_against_a_scratch_database() {
+    let state = scratch_state().await;
+    let db = state.db.clone();
     let hash = PROVEN[0].0;
     let clean = || sqlx::query("DELETE FROM harvest_events WHERE tx_hash = $1").bind(hash).execute(&db);
     clean().await.unwrap();
@@ -486,7 +494,7 @@ async fn test_harvest_recording_against_a_scratch_database() {
     assert_eq!((rows().await.len(), all_rows().await), (1, count));
     let first = rows().await;
 
-    // No route records the other legs yet (#222, second half). Inserted by the ledger's own
+    // No route records the other legs. Inserted by the ledger's own
     // statement, they are added and the AERO row stays.
     let all = merge_harvest_transfers(parse_harvest_transfers(&case(hash)["receipt"], WALLET)).unwrap();
     let mut added = Vec::new();
