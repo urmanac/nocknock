@@ -296,6 +296,7 @@ pub(crate) fn slim_historical_payload(data: &mut SnapshotData) {
     // Channels are recomputed by the worker each cycle from history; historical rows
     // never need to carry them
     dm.structural_channels.channels.clear();
+    dm.structural_channels.closes.clear();
     // The cost-basis statements (#98) are fixed prose repeated in every row; history
     // keeps the figures and drops the prose. `/snapshot/latest` still carries it.
     if let Some(cb) = dm.cost_basis.as_mut() {

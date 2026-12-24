@@ -158,7 +158,7 @@ fn operator_profile(below: Option<BelowBottomConfig>) -> OperatorProfile {
 fn metrics(raw: &RawOnChainData, p: &OperatorProfile) -> DerivedMetrics {
     // The stored ledger: $30.40 harvested, so a $12.16 virtual tax reserve.
     let ledger = LedgerAggregate { total_usd: 30.40, harvest_count: 13, last_at: None, unpriced_count: 0 };
-    compute_derived_metrics_with_plan(raw, 0.0, p, StructuralChannels { channels: vec![] }, &[], &ledger, &MarketRegime::default(), &PlanContext::none())
+    compute_derived_metrics_with_plan(raw, 0.0, p, StructuralChannels::default(), &[], &ledger, &MarketRegime::default(), &PlanContext::none())
 }
 
 fn num(s: &str) -> f64 {

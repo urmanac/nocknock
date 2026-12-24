@@ -437,8 +437,9 @@ fn compute_derived_metrics(raw: &RawOnChainData) -> DerivedMetrics {
     // - Total value vs baseline (dual axis)
     // - Tick bracket hypervisor (current price vs range bounds)
     // - Portfolio deviation matrix (target vs actual weights)
-    // - Structural channels (a 20-row moving average with 1 sigma and 2 sigma bands;
-    //   no regression is fitted and no breakout is detected, #200)
+    // - Structural channels (on NOCK's hourly closes: a 20-close moving average with
+    //   1 sigma and 2 sigma bands and the operator's break rule, #200; no regression
+    //   is fitted)
     // - Strategy counterfactual (active vs passive)
     // - Velocity gas sandbox (claimable vs gas breakeven)
     DerivedMetrics::default()

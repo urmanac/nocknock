@@ -156,27 +156,15 @@ pub(crate) async fn run_ingestion_cycle(state: &Arc<AppState>) -> Result<()> {
     };
     let prev_hwm: f64 = prev_peak.map(|(v, _)| v).unwrap_or(0.0);
 
-    // Compute structural channels from historical data — most recent 50 snapshots,
-    // oldest first, with their real snapshot timestamps. One channel or none: a moving
-    // average with bands, no breakout detection (#200).
-    let historical_rows = sqlx::query(
-        r#"SELECT generated_at, (data->'derived_metrics'->'global_status'->>'total_portfolio_usd')::float8 as portfolio_usd FROM snapshots ORDER BY generated_at DESC LIMIT 50"#
-    )
-    .fetch_all(&state.db)
-    .await
-    .unwrap_or_default();
-
-    let historical_prices: Vec<(DateTime<Utc>, f64)> = historical_rows
-        .iter()
-        .rev()
-        .filter_map(|r| {
-            let ts: DateTime<Utc> = r.try_get("generated_at").ok()?;
-            let v: f64 = r.try_get("portfolio_usd").ok()?;
-            Some((ts, v))
-        })
-        .collect();
-
-    let structural_channels = compute_structural_channels_sync(&historical_prices);
+    // The stored price history, read at most once per UTC hour and carried forward: one
+    // bounded query serves the structural channels (#200) and the below-bottom signals
+    // (#198). It never fails the cycle; a reader says when it could not be read.
+    let profile = state.config.profile();
+    let price_history = price_history_for_cycle(&state.db, Utc::now(), price_history_hours(&profile)).await;
+    // The structural channels on NOCK's hourly closes (#200), with the operator's break
+    // rule when both its settings are set. Left out of the state hash; a measurement that
+    // changes no directive, event or push.
+    let structural_channels = channels_for_cycle(price_history.as_ref(), &profile);
 
     // Sovereign ledger aggregate: receipt-verified harvests feed the virtual 60/40 sub-ledger
     let ledger_agg = match sqlx::query(
@@ -231,7 +219,6 @@ pub(crate) async fn run_ingestion_cycle(state: &Arc<AppState>) -> Result<()> {
     }
 
     // Compute derived metrics
-    let profile = state.config.profile();
     // Market regime — two RSI(14) series per industry convention (the period is
     // 14 bars of the underlying timeframe, not 14 days):
     //   • Micro: RSI(14) over the 5-minute snapshot series (short-term momentum pulse).
@@ -379,9 +366,10 @@ pub(crate) async fn run_ingestion_cycle(state: &Arc<AppState>) -> Result<()> {
     // state hash.
     attach_exit_preview(&mut snapshot_data);
     // Below the ladder bottom (#198): the descriptive signals on hourly closes of stored
-    // snapshots (at most one query an hour, carried forward) and the buy's venue from the
-    // plan's route quotes. Left out of the state hash; they change no amount.
-    if let Some(sig) = signals_for_cycle(&state.db, &profile, Utc::now()).await {
+    // snapshots (the hourly read above, at most one query an hour, carried forward) and the
+    // buy's venue from the plan's route quotes. Left out of the state hash; they change no
+    // amount.
+    if let Some(sig) = signals_from_history(&profile, price_history.as_ref()) {
         if let Some(bb) = snapshot_data.derived_metrics.below_bottom.as_mut() {
             bb.signals = Some(sig);
         }
@@ -541,7 +529,11 @@ pub(crate) fn canonical_state_json(data: &SnapshotData) -> serde_json::Value {
 }
 
 pub(crate) fn strip_volatile_time_fields(value: &mut serde_json::Value) {
-    const VOLATILE_KEYS: [&str; 20] = [
+    const VOLATILE_KEYS: [&str; 21] = [
+        // The structural channels (#200): drawn on hourly closes of the stored history, so
+        // they move every hour while the wallet's state does not. Hashing them would store
+        // a row an hour by themselves.
+        "structural_channels",
         // The exit preview (2.16.0): worked out from the hashed balances, positions, floor
         // and cost basis; it adds nothing to the wallet's state.
         "exit_preview",
@@ -583,7 +575,7 @@ pub(crate) fn strip_volatile_time_fields(value: &mut serde_json::Value) {
         "time",
         "start_time",
         "end_time",
-        // Null in every channel published since #200; a constant, so it stays out.
+        // A close's time. It is inside structural_channels, which is left out whole.
         "break_point",
     ];
     match value {
@@ -710,6 +702,10 @@ pub(crate) fn slim_stored_data(data: &mut serde_json::Value) {
         }
     }
     slim_stored_ladder_suggestion(data);
+    // The structural channels' line points and closes (#200) are measured again every
+    // cycle from the stored history itself: a stored row keeps the rule, the window and
+    // each channel's times.
+    slim_stored_channels(data);
 }
 
 /// Why a stored ladder card is not shown (it is read back after a restart).

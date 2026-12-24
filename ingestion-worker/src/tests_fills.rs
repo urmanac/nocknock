@@ -789,7 +789,7 @@ fn funded_raw() -> RawOnChainData {
 
 fn metrics(profile: &OperatorProfile, ctx: &PlanContext, detection: Option<&FillDetection>) -> DerivedMetrics {
     compute_derived_metrics_with_fills(
-        &funded_raw(), 0.0, profile, StructuralChannels { channels: vec![] }, &[],
+        &funded_raw(), 0.0, profile, StructuralChannels::default(), &[],
         &LedgerAggregate::default(), &MarketRegime::default(), ctx, detection,
     )
 }
@@ -878,7 +878,7 @@ fn test_open_offers_are_not_progress_and_lead_the_advice_in_every_plan_branch() 
 fn test_open_offers_lead_the_advice_when_another_arm_outranks_or_follows_the_plan() {
     let run = |raw: &RawOnChainData, regime: &MarketRegime, ctx: &PlanContext, detection: &FillDetection| {
         compute_derived_metrics_with_fills(
-            raw, 0.0, &OperatorProfile::default(), StructuralChannels { channels: vec![] }, &[],
+            raw, 0.0, &OperatorProfile::default(), StructuralChannels::default(), &[],
             &LedgerAggregate::default(), regime, ctx, Some(detection),
         )
     };
@@ -1012,7 +1012,7 @@ fn test_after_buying_text_follows_the_detection_state() {
 
     // No detection result (callers that did not run it): the text is as it was.
     let plain = compute_derived_metrics_with_plan(
-        &funded_raw(), 0.0, &OperatorProfile::default(), StructuralChannels { channels: vec![] }, &[],
+        &funded_raw(), 0.0, &OperatorProfile::default(), StructuralChannels::default(), &[],
         &LedgerAggregate::default(), &MarketRegime::default(), &ctx,
     );
     assert!(plain.global_status.shot_advice_details.ends_with(legacy));

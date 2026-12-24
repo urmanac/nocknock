@@ -140,7 +140,7 @@ fn test_live_state_known_breach_multiple() {
     let c = calc(&raw, &live_profile());
     // At spot the figure is the Floor Health reading.
     assert!((c.nock_now - 109542.0205).abs() < 1e-3, "{}", c.nock_now);
-    let dm = compute_derived_metrics(&raw, 0.0, &live_profile(), StructuralChannels { channels: vec![] }, &[], &LedgerAggregate::default(), &MarketRegime::default());
+    let dm = compute_derived_metrics(&raw, 0.0, &live_profile(), StructuralChannels::default(), &[], &LedgerAggregate::default(), &MarketRegime::default());
     assert_eq!(dm.global_status.total_nock_amount, "109542");
     let m = crosses(c.hard);
     assert!(rel(m, 1.962574554930) < 1e-9, "m = {m}");
@@ -224,7 +224,7 @@ fn test_identity_at_spot_reproduces_each_amount() {
         ("live", live_raw()),
     ] {
         let profile = crate::tests::operator_profile_2026_11();
-        let dm = compute_derived_metrics(&raw, 0.0, &profile, StructuralChannels { channels: vec![] }, &[], &LedgerAggregate::default(), &MarketRegime::default());
+        let dm = compute_derived_metrics(&raw, 0.0, &profile, StructuralChannels::default(), &[], &LedgerAggregate::default(), &MarketRegime::default());
         let fb = dm.floor_breach.unwrap();
         if fb.status != "unavailable" {
             assert_eq!(fb.nock_now.as_deref(), Some(dm.global_status.total_nock_amount.as_str()), "{name}");
@@ -478,7 +478,7 @@ fn test_tolerated_margin_less_fees_is_the_rebuild_nock_budget() {
     let margin = c.wallet + c.fees - level;
     let budget = margin - c.fees;
     assert!((budget - 86.7891).abs() < 1e-6, "{budget}");
-    let dm = compute_derived_metrics(&raw, 0.0, &profile, StructuralChannels { channels: vec![] }, &[], &LedgerAggregate::default(), &MarketRegime::default());
+    let dm = compute_derived_metrics(&raw, 0.0, &profile, StructuralChannels::default(), &[], &LedgerAggregate::default(), &MarketRegime::default());
     let fb = dm.floor_breach.as_ref().unwrap();
     // The rebuild's own words name the same budget.
     let said = format!("only {:.0} NOCK may go into LP", budget);
@@ -621,7 +621,7 @@ fn test_mcp_line_for_each_status() {
 #[test]
 fn test_portfolio_state_text_carries_the_line_under_the_stack() {
     let raw = live_raw();
-    let dm = compute_derived_metrics(&raw, 0.0, &live_profile(), StructuralChannels { channels: vec![] }, &[], &LedgerAggregate::default(), &MarketRegime::default());
+    let dm = compute_derived_metrics(&raw, 0.0, &live_profile(), StructuralChannels::default(), &[], &LedgerAggregate::default(), &MarketRegime::default());
     let data = serde_json::json!({ "derived_metrics": serde_json::to_value(&dm).unwrap() });
     let text = format_portfolio_state_text(&data);
     assert!(text.contains("• Sovereign NOCK Stack: 109542 NOCK (+9542 above the 100000 NOCK floor)\n• Floor crossing: NOCK ≥ $0.025405"), "{text}");

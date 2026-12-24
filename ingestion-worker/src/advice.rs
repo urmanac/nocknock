@@ -32,69 +32,6 @@ pub(crate) fn bracket_distance_bps(spot: f64, lower: f64, upper: f64) -> i32 {
     (((nearest_edge - spot) / spot) * 10000.0).round() as i32
 }
 
-/// What the one published channel says about a breakout: nothing (#200). No value is
-/// compared with a band and no breakout is detected, so these three are constants, not
-/// measurements: the channel is always the live one, it has no end and no break point.
-pub(crate) const CHANNEL_IS_ACTIVE: bool = true;
-pub(crate) const CHANNEL_END_TIME: Option<String> = None;
-pub(crate) const CHANNEL_BREAK_POINT: Option<String> = None;
-
-/// The structural channel: a 20-row moving average of the rows given (the stored total
-/// portfolio value, oldest first) with bands at 1 and 2 standard deviations of the same
-/// 20 rows. No regression is fitted. With fewer than 20 rows there is no channel; with
-/// 20 or more there is exactly one, never a second and never an ended one. Its
-/// `is_active`, `end_time` and `break_point` are the constants above. Before #200
-/// `break_point` was the time of the last centre-line point, every cycle, which read as
-/// a breakout at the latest row.
-pub(crate) fn compute_structural_channels_sync(history: &[(DateTime<Utc>, f64)]) -> StructuralChannels {
-    let mut channels = Vec::new();
-
-    if history.len() >= 20 {
-        let window = 20;
-        let mut center_line = Vec::new();
-        let mut upper_1sd = Vec::new();
-        let mut lower_1sd = Vec::new();
-        let mut upper_2sd = Vec::new();
-        let mut lower_2sd = Vec::new();
-
-        // `i` is the exclusive end of the window; iterating through len+1 means the final
-        // window `[len-window..len]` includes the newest sample (off-by-one otherwise).
-        for i in window..=history.len() {
-            let window_slice = &history[i-window..i];
-            let sum: f64 = window_slice.iter().map(|(_, v)| v).sum();
-            let mean = sum / window as f64;
-            let variance: f64 = window_slice.iter()
-                .map(|(_, v)| (v - mean).powi(2))
-                .sum::<f64>() / window as f64;
-            let std_dev = variance.sqrt();
-
-            // Label the point with the timestamp of the newest sample inside the window
-            let ts = window_slice[window_slice.len() - 1].0;
-            center_line.push(LinePoint { time: ts.to_rfc3339(), value: format!("{:.2}", mean) });
-            upper_1sd.push(LinePoint { time: ts.to_rfc3339(), value: format!("{:.2}", mean + std_dev) });
-            lower_1sd.push(LinePoint { time: ts.to_rfc3339(), value: format!("{:.2}", mean - std_dev) });
-            upper_2sd.push(LinePoint { time: ts.to_rfc3339(), value: format!("{:.2}", mean + 2.0 * std_dev) });
-            lower_2sd.push(LinePoint { time: ts.to_rfc3339(), value: format!("{:.2}", mean - 2.0 * std_dev) });
-        }
-
-        if !center_line.is_empty() {
-            channels.push(RegressionChannel {
-                start_time: center_line.first().map(|p| p.time.clone()).unwrap_or_else(|| Utc::now().to_rfc3339()),
-                end_time: CHANNEL_END_TIME,
-                center_line,
-                upper_1sd,
-                lower_1sd,
-                upper_2sd,
-                lower_2sd,
-                is_active: CHANNEL_IS_ACTIVE,
-                break_point: CHANNEL_BREAK_POINT,
-            });
-        }
-    }
-
-    StructuralChannels { channels }
-}
-
 pub(crate) fn compute_counterfactual_sync(
     history: &[(DateTime<Utc>, f64, f64)],
     current_portfolio: f64,

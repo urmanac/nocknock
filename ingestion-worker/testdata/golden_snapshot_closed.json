@@ -292,9 +292,6 @@
             "1598.80"
           ]
         },
-        "structural_channels": {
-          "channels": []
-        },
         "tick_bracket_hypervisor": {
           "brackets": [
             {
@@ -614,7 +611,7 @@
         }
       ]
     },
-    "state_hash": "26b95e92be5b647c8643969b73f6e6f2b224edecd5f7dde7c8075e9e7a7cf42a"
+    "state_hash": "1e991c2fbe55d0d660d06af4213deb197d92563b8128181b6d4243246d2bb604"
   },
   "v4_price_source_closed_block_58646285": {
     "mcp_text": {
@@ -879,9 +876,6 @@
             "1477.62"
           ]
         },
-        "structural_channels": {
-          "channels": []
-        },
         "tick_bracket_hypervisor": {
           "brackets": [
             {
@@ -1123,6 +1117,6 @@
         }
       ]
     },
-    "state_hash": "ccbae0d5352bec30527f8cdf6ef2efcfc5ca3193a5dcd990f55bb519ae01181e"
+    "state_hash": "a845c0daf9cde5bccf25a0e853c499acf6e5400ff5f99980a72f3abb5638ab82"
   }
 }

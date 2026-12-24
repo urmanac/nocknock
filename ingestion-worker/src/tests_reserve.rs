@@ -17,7 +17,7 @@ fn with_reserve(r: Option<f64>) -> OperatorProfile {
 
 fn metrics_for(raw: &RawOnChainData, p: &OperatorProfile, plan: &PlanContext) -> DerivedMetrics {
     compute_derived_metrics_with_plan(
-        raw, 0.0, p, StructuralChannels { channels: vec![] }, &[],
+        raw, 0.0, p, StructuralChannels::default(), &[],
         &LedgerAggregate::default(), &MarketRegime::default(), plan,
     )
 }
