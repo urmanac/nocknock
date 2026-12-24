@@ -501,10 +501,20 @@ pub(crate) async fn nock_price_near(db: &PgPool, at: DateTime<Utc>) -> Option<(f
     (price.is_finite() && price > 0.0).then(|| (price, format!("market_price_history {source} at {}", ts.to_rfc3339())))
 }
 
+/// One row per (transaction, token), never changed by a later insert. So a transaction can
+/// be recorded again for legs that were left out the first time (#222): the rows already
+/// there stay as they are and only new tokens are added.
+pub(crate) const INSERT_HARVEST_SQL: &str = "INSERT INTO harvest_events \
+        (platform, tx_hash, token_address, token_symbol, from_address, recipient, amount_raw, amount_human, decimals, usd_value, block_number, confirmed_at, price_usd, price_source) \
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) \
+     ON CONFLICT (tx_hash, token_address) DO NOTHING";
+
 /// POST /v1/execute/record-harvest — receipt-verified harvest ledger entry.
 /// Clients call this after a claim transaction is confirmed by the wallet.
 /// "Receipt not found" also covers the Uniswap-app pending-broadcast quirk
 /// (approved but not yet broadcast): the client should surface that state and retry.
+/// A transaction refused as PRINCIPAL_NOT_SEPARABLE or NOT_A_CLAIM still books the AERO its
+/// gauge's own event proves, alone, and names every leg left out (#222, gauge_reward.rs).
 pub(crate) async fn record_harvest_handler(
     Extension(state): Extension<Arc<AppState>>,
     Json(req): Json<RecordHarvestRequest>,
@@ -549,147 +559,175 @@ pub(crate) async fn record_harvest_handler(
         }
     };
 
+    record_harvest_from(&state, &alchemy_url, &wallet, &req).await
+}
+
+/// What `verify_harvest` allows into the ledger for one transaction.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct VerifiedHarvest {
+    pub(crate) transfers: Vec<ParsedHarvestTransfer>,
+    pub(crate) principal_excluded: Vec<ParsedHarvestTransfer>,
+    /// Set when only the gauge-proven AERO of an otherwise refused transaction is booked (#222).
+    pub(crate) left_out: Option<LeftOut>,
+    pub(crate) block_number: i64,
+    /// The block's own time, never the wall clock (#218).
+    pub(crate) confirmed_at: DateTime<Utc>,
+}
+
+/// Why nothing is recorded: the status and body of the answer.
+pub(crate) type HarvestRefusal = (StatusCode, serde_json::Value);
+
+fn harvest_refusal(status: StatusCode, error: &str, detail: String) -> HarvestRefusal {
+    (status, json!({ "error": error, "detail": detail }))
+}
+
+/// The on-chain half of record-harvest: what the transaction's receipt allows into the
+/// ledger, or why nothing is. It reads the chain only, never the database.
+pub(crate) async fn verify_harvest(
+    http: &Client,
+    rpc_url: &str,
+    wallet: &str,
+    tx_hash: &str,
+    gauges: &[(String, GaugeKind)],
+) -> std::result::Result<VerifiedHarvest, HarvestRefusal> {
+    let hash_param = if tx_hash.starts_with("0x") { tx_hash.to_string() } else { format!("0x{tx_hash}") };
+    let unprocessable = |error: &str, detail: String| harvest_refusal(StatusCode::UNPROCESSABLE_ENTITY, error, detail);
+    let unavailable = |detail: &str| harvest_refusal(StatusCode::SERVICE_UNAVAILABLE, "RPC_UNAVAILABLE", detail.to_string());
+
     let receipt_payload = json!({
         "jsonrpc": "2.0",
         "method": "eth_getTransactionReceipt",
-        "params": [if req.tx_hash.starts_with("0x") { req.tx_hash.clone() } else { format!("0x{}", req.tx_hash) }],
+        "params": [&hash_param],
         "id": 40
     });
-    let receipt = match post_rpc_with_retry(&state.http_client, &alchemy_url, &receipt_payload, 2).await {
+    let receipt = match post_rpc_with_retry(http, rpc_url, &receipt_payload, 2).await {
         Some(res) => res.get("result").cloned().unwrap_or(serde_json::Value::Null),
-        None => {
-            return (
-                StatusCode::SERVICE_UNAVAILABLE,
-                Json(json!({ "error": "RPC_UNAVAILABLE", "detail": "Could not query receipt; not recorded" })),
-            )
-                .into_response()
-        }
+        None => return Err(unavailable("Could not query receipt; not recorded")),
     };
     if receipt.is_null() {
-        return (
+        return Err(harvest_refusal(
             StatusCode::NOT_FOUND,
-            Json(json!({
-                "error": "RECEIPT_NOT_FOUND",
-                "detail": "Transaction not found on-chain. If the wallet shows it approved, it may still be pending broadcast in the wallet (Uniswap app quirk) - surface that state and retry once it broadcasts."
-            })),
-        )
-            .into_response();
+            "RECEIPT_NOT_FOUND",
+            "Transaction not found on-chain. If the wallet shows it approved, it may still be pending broadcast in the wallet (Uniswap app quirk) - surface that state and retry once it broadcasts.".to_string(),
+        ));
     }
     if receipt.get("status").and_then(|s| s.as_str()) != Some("0x1") {
-        return (
-            StatusCode::UNPROCESSABLE_ENTITY,
-            Json(json!({ "error": "TX_REVERTED", "detail": "Receipt status is not success; nothing recorded" })),
-        )
-            .into_response();
+        return Err(unprocessable("TX_REVERTED", "Receipt status is not success; nothing recorded".to_string()));
     }
-    // A liquidity removal that cannot be split is named as one (#156) before the claim
-    // check below: an Aero basic withdrawal also pays the LP token out of the wallet, and
-    // "swap or deposit" would be the wrong explanation.
-    if let Err(refusal) = scan_liquidity_decreases(&receipt) {
-        return (
-            StatusCode::UNPROCESSABLE_ENTITY,
-            Json(json!({ "error": refusal.code, "detail": format!("{}; nothing recorded", refusal.detail) })),
-        )
-            .into_response();
-    }
-    // A claim only pays the wallet (#157): a swap, deposit or purchase is refused. The
-    // ETH it sent is on the transaction, not the receipt.
-    let tx_payload = json!({
-        "jsonrpc": "2.0",
-        "method": "eth_getTransactionByHash",
-        "params": [if req.tx_hash.starts_with("0x") { req.tx_hash.clone() } else { format!("0x{}", req.tx_hash) }],
-        "id": 39
-    });
-    let Some(value_wei) = post_rpc_with_retry(&state.http_client, &alchemy_url, &tx_payload, 2)
-        .await
-        .and_then(|res| res.get("result").cloned())
-        .as_ref()
-        .and_then(tx_value_wei)
-    else {
-        return (
-            StatusCode::SERVICE_UNAVAILABLE,
-            Json(json!({ "error": "RPC_UNAVAILABLE", "detail": "Could not read the transaction's ETH value; not recorded" })),
-        )
-            .into_response();
-    };
-    if let Err(refusal) = check_is_claim(&receipt, value_wei, &wallet) {
-        return (
-            StatusCode::UNPROCESSABLE_ENTITY,
-            Json(json!({ "error": refusal.code, "detail": format!("{}; nothing recorded", refusal.detail) })),
-        )
-            .into_response();
-    }
-    // One row per token: several payments of one token in the transaction are summed.
-    let transfers = match merge_harvest_transfers(parse_harvest_transfers(&receipt, &wallet)) {
-        Ok(t) => t,
-        Err(e) => {
-            return (
-                StatusCode::UNPROCESSABLE_ENTITY,
-                Json(json!({ "error": "UNREADABLE_TRANSFERS", "detail": format!("Receipt transfers could not be summed; nothing recorded: {e}") })),
-            )
-                .into_response();
-        }
-    };
-    if transfers.is_empty() {
-        return (
-            StatusCode::UNPROCESSABLE_ENTITY,
-            Json(json!({ "error": "NO_TRACKED_TRANSFERS", "detail": "Receipt pays the sovereign wallet no tracked token (USDC, NOCK, WETH, AERO, or ETH unwrapped by a Uniswap position manager)" })),
-        )
-            .into_response();
-    }
-
     let block_number: i64 = receipt
         .get("blockNumber")
         .and_then(|b| b.as_str())
         .and_then(|s| i64::from_str_radix(s.trim_start_matches("0x"), 16).ok())
         .unwrap_or(0);
 
-    // Principal is not income (#156). Liquidity removed in this transaction is taken out
-    // of what the wallet received before anything is booked; principal that cannot be
-    // read from the receipt is refused with nothing recorded.
-    let (transfers, principal_excluded) = match split_principal(&state, &alchemy_url, &receipt, &wallet, block_number, transfers).await {
-        Ok(split) => (split.fees, split.principal),
-        Err((status, refusal)) => {
-            return (status, Json(json!({ "error": refusal.code, "detail": format!("{}; nothing recorded", refusal.detail) })))
-                .into_response();
+    // A refusal that still books the AERO its gauge proves (#222). The refusal stands for
+    // every other leg; without a proof it stands for all of it.
+    let proven_or = |refusal: PrincipalRefusal| -> std::result::Result<(PrincipalRefusal, ProvenAero), HarvestRefusal> {
+        match prove_aero_reward(&receipt, wallet, gauges) {
+            Ok(Some(proven)) => Ok((refusal, proven)),
+            Ok(None) => Err(unprocessable(refusal.code, format!("{}; nothing recorded", refusal.detail))),
+            Err(why) => Err(unprocessable(
+                refusal.code,
+                format!("{}; nothing recorded. The AERO in it is not provable as a gauge reward either: {why}", refusal.detail),
+            )),
         }
     };
-    if transfers.is_empty() {
-        return (
-            StatusCode::UNPROCESSABLE_ENTITY,
-            Json(json!({
-                "error": "PRINCIPAL_ONLY",
-                "detail": "The transaction only returns liquidity (principal); it pays no fees, so nothing is recorded",
-                "principal_excluded": principal_json(&principal_excluded),
-            })),
-        )
-            .into_response();
+
+    // A liquidity removal that cannot be split is named as one (#156) before the claim
+    // check below: an Aero basic withdrawal also pays the LP token out of the wallet, and
+    // "swap or deposit" would be the wrong explanation.
+    let mut only_aero = match scan_liquidity_decreases(&receipt) {
+        Ok(_) => None,
+        Err(refusal) => Some(proven_or(refusal)?),
+    };
+    // A claim only pays the wallet (#157): a swap, deposit or purchase is refused. The
+    // ETH it sent is on the transaction, not the receipt.
+    let tx_payload = json!({
+        "jsonrpc": "2.0",
+        "method": "eth_getTransactionByHash",
+        "params": [&hash_param],
+        "id": 39
+    });
+    let Some(value_wei) = post_rpc_with_retry(http, rpc_url, &tx_payload, 2)
+        .await
+        .and_then(|res| res.get("result").cloned())
+        .as_ref()
+        .and_then(tx_value_wei)
+    else {
+        return Err(unavailable("Could not read the transaction's ETH value; not recorded"));
+    };
+    if only_aero.is_none() {
+        if let Err(refusal) = check_is_claim(&receipt, value_wei, wallet) {
+            only_aero = Some(proven_or(refusal)?);
+        }
     }
 
-    // Tax-honest confirmed_at: the block timestamp (when the tx actually landed), not
-    // the wall clock at recording time — retries after the pending-broadcast quirk can
-    // record long after confirmation, which would misdate the Koinly export. Falls back
-    // to now only if the block query fails.
-    let confirmed_at: DateTime<Utc> = if block_number > 0 {
-        let block_payload = json!({
-            "jsonrpc": "2.0",
-            "id": 41,
-            "method": "eth_getBlockByNumber",
-            "params": [format!("0x{block_number:x}"), false]
-        });
-        post_rpc_with_retry(&state.http_client, &alchemy_url, &block_payload, 2)
-            .await
-            .and_then(|res| res.get("result").cloned())
-            .and_then(|blk| {
-                blk.get("timestamp")
-                    .and_then(|t| t.as_str())
-                    .and_then(|s| u64::from_str_radix(s.trim_start_matches("0x"), 16).ok())
-            })
-            .and_then(|ts| Utc.timestamp_opt(ts as i64, 0).single())
-            .unwrap_or_else(Utc::now)
-    } else {
-        Utc::now()
+    let mut fees = FeeSplit { fees: Vec::new(), principal: Vec::new() };
+    if only_aero.is_none() {
+        // One row per token: several payments of one token in the transaction are summed.
+        let transfers = merge_harvest_transfers(parse_harvest_transfers(&receipt, wallet))
+            .map_err(|e| unprocessable("UNREADABLE_TRANSFERS", format!("Receipt transfers could not be summed; nothing recorded: {e}")))?;
+        if transfers.is_empty() {
+            return Err(unprocessable(
+                "NO_TRACKED_TRANSFERS",
+                "Receipt pays the sovereign wallet no tracked token (USDC, NOCK, WETH, AERO, or ETH unwrapped by a Uniswap position manager)".to_string(),
+            ));
+        }
+        // Principal is not income (#156). Liquidity removed in this transaction is taken out
+        // of what the wallet received before anything is booked; principal that cannot be
+        // read from the receipt is refused with nothing recorded.
+        match split_principal(http, rpc_url, &receipt, wallet, block_number, transfers).await {
+            Ok(split) => fees = split,
+            Err((_, refusal)) if refusal.code == "PRINCIPAL_NOT_SEPARABLE" => only_aero = Some(proven_or(refusal)?),
+            Err((status, refusal)) => return Err(harvest_refusal(status, refusal.code, format!("{}; nothing recorded", refusal.detail))),
+        }
+    }
+    let left_out = match only_aero {
+        Some((refusal, proven)) => {
+            let left_out = left_out_of(&receipt, wallet, value_wei, &refusal, &proven).map_err(|why| {
+                unprocessable(refusal.code, format!("{}; nothing recorded: what would be left out could not be listed ({why})", refusal.detail))
+            })?;
+            fees = FeeSplit { fees: vec![proven.row], principal: Vec::new() };
+            Some(left_out)
+        }
+        None => None,
     };
+    if fees.fees.is_empty() {
+        return Err((
+            StatusCode::UNPROCESSABLE_ENTITY,
+            json!({
+                "error": "PRINCIPAL_ONLY",
+                "detail": "The transaction only returns liquidity (principal); it pays no fees, so nothing is recorded",
+                "principal_excluded": principal_json(&fees.principal),
+            }),
+        ));
+    }
+
+    // The row's date is the block's own time (when the transaction landed), which decides
+    // the tax year. There is no wall-clock fallback (#218): a claim recorded in January for
+    // a December transaction would land in the wrong year. No block, or no block time: no row.
+    if block_number <= 0 {
+        return Err(unavailable("The receipt has no block number, so the claim cannot be dated; not recorded"));
+    }
+    let Some(confirmed_at) = fetch_block_time(http, rpc_url, block_number).await else {
+        return Err(unavailable("Could not read the block timestamp; not recorded"));
+    };
+    Ok(VerifiedHarvest { transfers: fees.fees, principal_excluded: fees.principal, left_out, block_number, confirmed_at })
+}
+
+/// Records what `verify_harvest` allows: each row priced at the transaction's block and
+/// inserted once per (transaction, token). Everything record_harvest_handler does after
+/// its request checks; the RPC endpoint is a parameter so tests can serve one locally.
+pub(crate) async fn record_harvest_from(state: &AppState, alchemy_url: &str, wallet: &str, req: &RecordHarvestRequest) -> Response {
+    let gauges = {
+        let snapshot = state.latest_snapshot.lock().await;
+        known_gauges(&state.config.positions, snapshot.as_ref().map(|s| &s.data))
+    };
+    let VerifiedHarvest { transfers, principal_excluded, left_out, block_number, confirmed_at } =
+        match verify_harvest(&state.http_client, alchemy_url, wallet, &req.tx_hash, &gauges).await {
+            Ok(v) => v,
+            Err((status, body)) => return (status, Json(body)).into_response(),
+        };
 
     // USD valuation at the claim's block, never at recording time: NOCK from the stored
     // price nearest the block time, ETH/WETH from the ETH price pool read at that block,
@@ -705,7 +743,7 @@ pub(crate) async fn record_harvest_handler(
     };
     let eth_price: Option<(f64, String)> = if needs_eth && block_number > 0 {
         let pool = state.config.eth_price_pool.clone().unwrap_or_else(|| DEFAULT_ETH_PRICE_POOL.to_string());
-        fetch_eth_price_usd_at(&state.http_client, &alchemy_url, &pool, &format!("0x{block_number:x}"))
+        fetch_eth_price_usd_at(&state.http_client, alchemy_url, &pool, &format!("0x{block_number:x}"))
             .await
             .map(|p| (p, format!("eth_price_pool {pool} slot0 at block {block_number}")))
     } else {
@@ -715,7 +753,7 @@ pub(crate) async fn record_harvest_handler(
     let needs_aero = transfers.iter().any(|t| t.token_symbol == "AERO");
     let aero_price: Option<(f64, String)> = if needs_aero && block_number > 0 {
         let pool = state.config.aero_price_pool.clone().unwrap_or_else(|| DEFAULT_AERO_PRICE_POOL.to_string());
-        match fetch_aero_price_usd_at(&state.http_client, &alchemy_url, &pool, &format!("0x{block_number:x}")).await {
+        match fetch_aero_price_usd_at(&state.http_client, alchemy_url, &pool, &format!("0x{block_number:x}")).await {
             Ok(p) => Some((p, format!("aero_price_pool {pool} slot0 at block {block_number}"))),
             Err(e) => {
                 tracing::warn!("AERO price at block {block_number} unavailable; the AERO row gets no USD value: {e}");
@@ -734,9 +772,7 @@ pub(crate) async fn record_harvest_handler(
         let usd_value = harvest_usd_value(&t.amount_human, price.map(|(p, _)| p));
         let price_usd = price.map(|(p, _)| format!("{p}"));
         let price_source = price.map(|(_, s)| s.to_string());
-        let res = sqlx::query(
-            "INSERT INTO harvest_events (platform, tx_hash, token_address, token_symbol, from_address, recipient, amount_raw, amount_human, decimals, usd_value, block_number, confirmed_at, price_usd, price_source)              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)              ON CONFLICT (tx_hash, token_address) DO NOTHING",
-        )
+        let res = sqlx::query(INSERT_HARVEST_SQL)
         .bind(&req.platform)
         .bind(&req.tx_hash)
         .bind(&t.token_address)
@@ -819,19 +855,48 @@ pub(crate) async fn record_harvest_handler(
     if recorded.is_empty() && priced.is_empty() {
         return (
             StatusCode::CONFLICT,
-            Json(json!({ "error": "ALREADY_RECORDED", "detail": "All transfers from this transaction are already in the ledger", "skipped": skipped })),
+            Json(already_recorded_answer(skipped, left_out.as_ref())),
         )
             .into_response();
     }
     // `priced`: rows that were already in the ledger without a USD value and now have one.
     // `principal_excluded`: liquidity returned in the transaction, not booked (#156).
-    Json(json!({
+    Json(recorded_answer(recorded, skipped, priced, &principal_excluded, left_out.as_ref())).into_response()
+}
+
+/// The 200 answer. `left_out` is present only when just the proven AERO of a refused
+/// transaction was recorded (#222); every other answer keeps its shape. Pure.
+pub(crate) fn recorded_answer(
+    recorded: Vec<serde_json::Value>,
+    skipped: usize,
+    priced: Vec<serde_json::Value>,
+    principal_excluded: &[ParsedHarvestTransfer],
+    left_out: Option<&LeftOut>,
+) -> serde_json::Value {
+    let mut answer = json!({
         "recorded": recorded,
         "already_present": skipped,
         "priced": priced,
-        "principal_excluded": principal_json(&principal_excluded),
-    }))
-    .into_response()
+        "principal_excluded": principal_json(principal_excluded),
+    });
+    if let Some(l) = left_out {
+        answer["left_out"] = json!(l);
+    }
+    answer
+}
+
+/// The 409 answer. With legs left out it must not claim that every transfer of the
+/// transaction is in the ledger (#222). Pure.
+pub(crate) fn already_recorded_answer(skipped: usize, left_out: Option<&LeftOut>) -> serde_json::Value {
+    match left_out {
+        None => json!({ "error": "ALREADY_RECORDED", "detail": "All transfers from this transaction are already in the ledger", "skipped": skipped }),
+        Some(l) => json!({
+            "error": "ALREADY_RECORDED",
+            "detail": format!("The gauge-proven AERO of this transaction is already in the ledger; nothing changed. {}", l.statement),
+            "skipped": skipped,
+            "left_out": l,
+        }),
+    }
 }
 
 /// Response shape of the principal a recording left out (#156).
@@ -850,7 +915,7 @@ fn principal_json(principal: &[ParsedHarvestTransfer]) -> serde_json::Value {
 /// principal decreased in an earlier transaction. An ordinary fee claim passes through
 /// unchanged.
 async fn split_principal(
-    state: &AppState,
+    http: &Client,
     alchemy_url: &str,
     receipt: &serde_json::Value,
     wallet: &str,
@@ -881,7 +946,7 @@ async fn split_principal(
                     "method": "eth_call",
                     "params": [{ "to": manager, "data": format!("{V3_POSITIONS}{token_id_word}") }, tag]
                 });
-                match eth_call_allow_revert(&state.http_client, alchemy_url, &payload).await {
+                match eth_call_allow_revert(http, alchemy_url, &payload).await {
                     Ok(Some(hex)) => {
                         return decode_v3_positions_return(&hex)
                             .map_err(|e| unreadable(format!("positions() on {manager} could not be decoded: {e}")))

@@ -50,6 +50,8 @@ mod ledger;
 use ledger::*;
 mod harvest_principal;
 use harvest_principal::*;
+mod gauge_reward;
+use gauge_reward::*;
 mod ingest;
 use ingest::*;
 mod api;
@@ -3052,3 +3054,5 @@ mod tests_reserve_path;
 mod tests_untrack_many;
 #[cfg(test)]
 mod tests_ladder_reoffer;
+#[cfg(test)]
+mod tests_gauge_reward;

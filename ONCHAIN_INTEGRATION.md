@@ -856,6 +856,16 @@ Zero liquidity is "Stale AERO/USD price: price pool … has zero in-range liquid
   row (see "A claim from several gauges in one transaction" below). A row recorded with
   no USD value is filled from the same block's price when the transaction is recorded
   again; a valued row is never changed.
+- **A claim inside a withdrawal or a top-up (#222).** The Aero app claims in the same
+  transaction. Such a transaction is refused as a whole, but its AERO is booked when a
+  known gauge's `EmissionsClaimed` names the wallet and the AERO minted to the wallet from
+  the zero address is exactly the amount stated (`gauge_reward.rs`). On 2026-12-23 this
+  equality held on all 49 receipts of the wallet that carry the event (38 from
+  `0x3bf70c88…60fd`, 7 from `0xc82782ee…3526`, 4 from `0x46a9dca7…89fb`), and both
+  addresses in every event were the wallet, so which one is the recipient is not shown by
+  them. Both topics are the keccak256 of the signatures above. The third gauge is what
+  `gauge()` of the WETH/USDC CL50 pool `0x4a7af46b…366c` answers, and that pool's
+  `factory()` is the Aero CL factory `0x9cb22058…7a76`.
 - **No advice.** NockNock builds no claim transaction for AERO, sets no target, and no
   directive reads an AERO figure.
 - **Collectible earnings (#142).** The unclaimed AERO of a staked position is reported as
