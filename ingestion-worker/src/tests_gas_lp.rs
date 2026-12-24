@@ -231,12 +231,13 @@ pub(crate) fn profile() -> OperatorProfile {
         ladder_maintenance: None,
         nock_bets: None,
         below_bottom: None,
+        structural_channels: None,
     }
 }
 
 fn metrics(raw: &RawOnChainData, plan: &PlanContext) -> DerivedMetrics {
     compute_derived_metrics_with_plan(
-        raw, 0.0, &profile(), StructuralChannels { channels: vec![] }, &[],
+        raw, 0.0, &profile(), StructuralChannels::default(), &[],
         &LedgerAggregate::default(), &MarketRegime::default(), plan,
     )
 }
@@ -550,7 +551,7 @@ fn test_hold_label_names_nock_lp_when_only_gas_ranges_are_in_range() {
         p.in_range = false;
     }
     let m = compute_derived_metrics_with_plan(
-        &raw, 0.0, &profile_without_lp_target(), StructuralChannels { channels: vec![] }, &[],
+        &raw, 0.0, &profile_without_lp_target(), StructuralChannels::default(), &[],
         &LedgerAggregate::default(), &MarketRegime::default(), &PlanContext::none(),
     );
     assert_eq!(m.global_status.shot_advice_action, "HOLD & ACCRETE (No Ranged NOCK LP Confirmed In Range)");

@@ -32,62 +32,6 @@ pub(crate) fn bracket_distance_bps(spot: f64, lower: f64, upper: f64) -> i32 {
     (((nearest_edge - spot) / spot) * 10000.0).round() as i32
 }
 
-pub(crate) fn compute_structural_channels_sync(history: &[(DateTime<Utc>, f64)]) -> StructuralChannels {
-    let mut channels = Vec::new();
-
-    if history.len() >= 20 {
-        let window = 20;
-        let mut center_line = Vec::new();
-        let mut upper_1sd = Vec::new();
-        let mut lower_1sd = Vec::new();
-        let mut upper_2sd = Vec::new();
-        let mut lower_2sd = Vec::new();
-
-        // `i` is the exclusive end of the window; iterating through len+1 means the final
-        // window `[len-window..len]` includes the newest sample (off-by-one otherwise).
-        for i in window..=history.len() {
-            let window_slice = &history[i-window..i];
-            let sum: f64 = window_slice.iter().map(|(_, v)| v).sum();
-            let mean = sum / window as f64;
-            let variance: f64 = window_slice.iter()
-                .map(|(_, v)| (v - mean).powi(2))
-                .sum::<f64>() / window as f64;
-            let std_dev = variance.sqrt();
-
-            // Label the point with the timestamp of the newest sample inside the window
-            let ts = window_slice[window_slice.len() - 1].0;
-            center_line.push(LinePoint { time: ts.to_rfc3339(), value: format!("{:.2}", mean) });
-            upper_1sd.push(LinePoint { time: ts.to_rfc3339(), value: format!("{:.2}", mean + std_dev) });
-            lower_1sd.push(LinePoint { time: ts.to_rfc3339(), value: format!("{:.2}", mean - std_dev) });
-            upper_2sd.push(LinePoint { time: ts.to_rfc3339(), value: format!("{:.2}", mean + 2.0 * std_dev) });
-            lower_2sd.push(LinePoint { time: ts.to_rfc3339(), value: format!("{:.2}", mean - 2.0 * std_dev) });
-        }
-
-        if !center_line.is_empty() {
-            let last_idx = center_line.len() - 1;
-            let break_point = if last_idx > 0 {
-                Some(center_line[last_idx].time.clone())
-            } else {
-                None
-            };
-
-            channels.push(RegressionChannel {
-                start_time: center_line.first().map(|p| p.time.clone()).unwrap_or_else(|| Utc::now().to_rfc3339()),
-                end_time: None,
-                center_line,
-                upper_1sd,
-                lower_1sd,
-                upper_2sd,
-                lower_2sd,
-                is_active: true,
-                break_point,
-            });
-        }
-    }
-
-    StructuralChannels { channels }
-}
-
 pub(crate) fn compute_counterfactual_sync(
     history: &[(DateTime<Utc>, f64, f64)],
     current_portfolio: f64,

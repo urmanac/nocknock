@@ -12,9 +12,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Range records from receipts, the pure part (#188).** `records.rs` and `records_range.rs`
   read what a withdrawn Uniswap v4 USDC/NOCK range spent and bought from the wallet's own
   receipts, with fees and principal only. The first four rungs turned 664.327728 USDC into
-  63,783.6129 NOCK with fees, or 666.790144 into 61,689.0480 principal only. Nothing in the
-  worker calls this yet: no route, table or snapshot field changes. 97 real receipts and the
-  pool's `Swap` logs are in `ingestion-worker/testdata/records/`.
+  63,783.6129 NOCK with fees, or 666.790144 into 61,689.0480 principal only. No
+  route, table or snapshot field changes; the harvest ledger uses its split of one withdrawal
+  (below). 97 real receipts and the pool's `Swap` logs are in
+  `ingestion-worker/testdata/records/`.
+
+### Fixed
+
+- **The fees inside a Uniswap v4 withdrawal are booked (#222, second half; worker).** A v4
+  withdrawal pays principal and fees in one transfer per token, and its event states no
+  amounts, so `record-harvest` refused it whole. For a USDC/NOCK withdrawal the wallet sent,
+  with one liquidity change, no swap and no other transfer, the principal is now computed: what
+  the pool returns for that liquidity on those ticks at the price its last swap before the
+  withdrawal left it at, rounded down as the pool rounds it. The fees are what was received
+  less that. When one token came out as exactly zero no price is needed.
+  - The swap is read with `eth_getLogs` in at most four windows of 45,000 blocks. The answer has
+    to hold the withdrawal's own event, or the node is taken to be behind. A node that refuses
+    is 503 `POOL_PRICE_UNREADABLE`; no swap in the windows, more principal than was received, or
+    a transaction that is not the withdrawal alone is 422 `PRINCIPAL_NOT_SEPARABLE`. Nothing is
+    recorded, and the detail says why.
+  - `principal_excluded` gains `evidence` on these withdrawals: the position, the liquidity, and
+    the swap's hash, block and price. A withdrawal without fees answers `PRINCIPAL_ONLY` with
+    the same evidence.
+  - The wallet's fifteen v4 withdrawals since 2026-11-24 paid 2.555798 USDC and
+    3057.2772305530460147 NOCK in fees, twelve of them any. The pool's own fee bookkeeping gives
+    the same amounts to the last raw unit. They are not in the ledger until they are recorded;
+    the addendum of `docs/kb/reconciliation-2026-12-23-harvest-ledger.md` lists each.
+
+## [0.12.0] - 2026-12-23
+
+A minor release: snapshot spec 2.17.0 draws the structural channels on NOCK's hourly closes
+with the operator's break rule (off until set), counts a Uniswap v3 WETH/NOCK range as a
+bet, and says beside the reserve alert what happens below the ladder bottom. An emptied bet
+no longer holds back the next one. The harvest ledger was reconciled with the chain and
+books AERO paid inside a withdrawal. No database migration.
+
+### Added
 
 - **A Uniswap v3 WETH/NOCK range can be a bet, and the bet field counts it (#211).** On
   2026-12-19 the operator opened NFT #6991992 in the Uniswap v3 1% WETH/NOCK pool
@@ -63,27 +96,116 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   keys, in `specs/core/snapshot.yaml`. The #193 fixes below moved the spec to 2.16.1, which
   was not released: both ship as 2.17.0.
 
+- **The structural channels are drawn on NOCK's hourly closes, and a break rule ends a
+  channel and starts the next (#200; operator decision, 2026-12-15; snapshot spec
+  2.17.0).** The channel was a moving average of the stored total portfolio value, one
+  point per stored row, and nothing was compared with a band. Now:
+  - **The series** is NOCK's USD price on hourly closes: the last stored reading of each
+    completed UTC hour, read from the stored snapshots at most once an hour and carried
+    forward. It is the same read the below-bottom signals use; one query an hour serves
+    both. An hour with no stored reading has no close. `structural_channels.closes[]`
+    publishes the closes, each stamped with the end of its hour.
+  - **A channel** is the mean of its last 20 closes (of its closes since it started, when
+    it holds fewer) with bands at 1 and 2 standard deviations of the same closes. No
+    regression is fitted; the schema keeps the name `RegressionChannel`.
+  - **The break rule** is `operator_profile.structural_channels` {`band_sigma`,
+    `closes_outside`}. Neither has a default. Until both are set the rule is off: one
+    channel, no close compared with a band, `break_point` null, and
+    `break_rule: {state: "off", reason, band_sigma, closes_outside}` says that no break
+    is measured (`invalid` names a value out of range: `band_sigma` a number above 0,
+    `closes_outside` a whole number of 1 or more). On, a close is outside when it is
+    further than `band_sigma` deviations from the mean of the 20 closes ending at it. A
+    close on the line is inside, exactly: the side is decided in whole numbers, on the
+    closes as published (8 decimals) and `band_sigma` as the decimal it is written as,
+    because simple shapes land on the line (16 closes at one price then 4 at another are
+    exactly 2 sigma) and a float comparison called some of them outside.
+    `closes_outside` closes in a row outside, on the same side and each one hour after
+    the one before, end the channel at the first of them: `break_point` and `end_time`
+    are that close's time, `is_active` is false, `break_side` is above or below, and its
+    lines stop there. It stays in `channels[]`, and a new channel starts at that same
+    close from its own closes. A channel is not tested until it holds 20 closes
+    (`tested_from`). An hour with no stored reading ends a run; two closes outside on
+    opposite sides are not a run. Only the first close of a run can be checked against a
+    published band, the ended channel's last points: the later closes were tested against
+    the band of the 20 closes ending at each, which spans the break and is published
+    nowhere.
+  - **The windows are stated and the result is stable.** 336 hours of closes are loaded
+    and the last 168 are published (`window`). Whether a run starts at a close depends
+    only on that close, the 19 before it and the run after it, and a break is the first
+    such close at least 19 closes after the break before it. So after 19 closes in a row
+    that start no run, the next break is the same however the earlier closes are
+    counted. `window.settled` is true when such a stretch ends at or before the first
+    published close, or in a young history, when no row at all was stored before the
+    loaded window (the hourly read answers that in the same query; an hour with no
+    reading at the window's edge is not a young history). A settled block's channels are
+    the ones counted from the first stored close, so a published break does not move or
+    vanish because the window slid an hour.
+  - **It is drawn and published only.** No event, no push, never the directive, no
+    amount. The whole block is left out of the state hash, because it moves every hour
+    while the wallet does not: by itself it stores no row. A stored row keeps the rule,
+    the window and each channel's times without the line points and the closes;
+    `GET /v1/snapshot/historical` carries neither.
+  - With fewer than 20 closes there is no channel (`status: insufficient`). When the
+    stored history cannot be read and no earlier read can be carried forward, the block
+    says so (`status: unavailable`) and publishes no channel and no close.
+  - **`GET /v1/snapshot/latest` is larger.** The block is about 63 KB with the rule on at
+    2 and 2 (about 60 KB off): five lines of 168 points and 168 closes. The channel it
+    replaces was about 10 KB, so the body the dashboard, the phone cockpit and both MCP
+    transports fetch goes from about 81 KB to about 134 KB on the deployment's snapshot
+    of 2026-12-23. The worker does not compress responses. A stored row keeps about 3 KB
+    of it, and `/v1/snapshot/historical` is not larger.
+  On the stored prices of 2026-12-02 to 2026-12-23 (1973 rows, 510 hourly closes) the
+  rule at 2 and 2 ends 14 channels, five of them in the last seven days. Many follow a
+  price that sat still for hours and then stepped: a flat window has a narrow band. That
+  is the rule as decided; nothing here says a break predicts anything. Because the block
+  left the state hash, every state hash changes once: the first cycle after an upgrade
+  stores one row. The golden snapshots lose `structural_channels` from the hashed state
+  and get new hashes, nothing else. A client that sends `If-None-Match` gets the new
+  hour's channels with the next change of the wallet's state, as with the other blocks
+  left out of the hash. Tests: 1009 worker (954 + 55 MCP), 33 of them in
+  `tests_structural_channels.rs` on the stored prices
+  (`testdata/structural_channels/price_rows_2026-12-02_2026-12-23.json`), which slide the
+  window hour by hour over all 528 hours and compare every settled block, on the worker's
+  windows and five shorter ones at 2, 1.5 and 1 sigma, with the channels counted from the
+  recording's first close; golden
+  `testdata/structural_channels/golden_channels.json`, which also pins what a stored row
+  keeps, the block of an hour with 19 closes, the block of an unreadable history and the
+  week that holds the recording's one gap (18 hours with no stored reading).
+  - **The dashboard draws it against the NOCK price.** The old panel drew five lines of
+    total portfolio value on a dollar axis. The panel in its place
+    (`StructuralChannelsChart.tsx`) has one axis, USD per NOCK, on UTC time: the hourly
+    closes as the line (the dashboard's NOCK price blue), and each channel as its mean
+    with a grey wash for the 1 sigma and 2 sigma bands. It is its own chart because
+    neither chart that already shows the NOCK price fits it: the baseline chart has two
+    axes and one point per stored row, and the cost chart spans the plan's buys. A channel
+    that ended is a ghost: the same marks, dimmer and dashed, stopping at its break close,
+    where a dashed line with ▲ or ▼ says which side of the band the run closed on and a
+    dot marks that close. With the rule on, the band the rule tests is edged from each
+    channel's 20th close, so a channel still filling is visibly not tested yet. An hour
+    with no close is shaded and named, and no line crosses it. The words under the chart
+    are the worker's own sentence for the rule (`break_rule.reason`), then the count:
+    with the rule on, how many channels ended in the hours published and when, or
+    "Measured, none found"; with it off, that the one channel never ends and that this is
+    not a finding that no break happened. It says it is a measurement that never changes
+    the directive, an amount or an event and sends no push, and it says nothing about what
+    follows a break. Fewer than 20 closes: the closes there are, and "No channel yet".
+    History not readable: no chart, and the reason. A stored row (served after a restart
+    until the first cycle): the breaks in words, nothing drawn. A block from before this
+    change, on portfolio value, is never put on the NOCK price axis: the panel says what
+    it is and draws nothing. The price axis is at least 2% of the price high, so a price
+    that sat still is not drawn as a cliff. The phone cockpit never showed the channel
+    and still does not. `timeline.ts` no longer builds channel rows. When a channel ended,
+    a line under the count says that only the first close of a run is drawn against the
+    band it left. The time labels are UTC wherever the page is read; their tests run 14
+    hours east of UTC. Tests: 805 frontend (53 more than the 752 of `main` before it), on
+    `frontend/src/structuralChannels.fixture.ts`, a copy of the worker's golden that a
+    test compares with the file.
+
 ### Fixed
 
-- **The fees inside a Uniswap v4 withdrawal are booked (#222, second half; worker).** A v4
-  withdrawal pays principal and fees in one transfer per token, and its event states no
-  amounts, so `record-harvest` refused it whole. For a USDC/NOCK withdrawal the wallet sent,
-  with one liquidity change, no swap and no other transfer, the principal is now computed: what
-  the pool returns for that liquidity on those ticks at the price its last swap before the
-  withdrawal left it at, rounded down as the pool rounds it. The fees are what was received
-  less that. When one token came out as exactly zero no price is needed.
-  - The swap is read with `eth_getLogs` in at most four windows of 45,000 blocks. The answer has
-    to hold the withdrawal's own event, or the node is taken to be behind. A node that refuses
-    is 503 `POOL_PRICE_UNREADABLE`; no swap in the windows, more principal than was received, or
-    a transaction that is not the withdrawal alone is 422 `PRINCIPAL_NOT_SEPARABLE`. Nothing is
-    recorded, and the detail says why.
-  - `principal_excluded` gains `evidence` on these withdrawals: the position, the liquidity, and
-    the swap's hash, block and price. A withdrawal without fees answers `PRINCIPAL_ONLY` with
-    the same evidence.
-  - The wallet's fifteen v4 withdrawals since 2026-11-24 paid 2.555798 USDC and
-    3057.2772305530460147 NOCK in fees, twelve of them any. The pool's own fee bookkeeping gives
-    the same amounts to the last raw unit. They are not in the ledger until they are recorded;
-    the addendum of `docs/kb/reconciliation-2026-12-23-harvest-ledger.md` lists each.
+- **The tracked-positions scratch test runs again (#213, test only).** It required its own
+  migration to be the newest, so since v0.10.0 it stopped before any `tracked.rs` SQL ran
+  against PostgreSQL. All eight scratch-database tests pass on `postgres:16`.
 - **AERO claimed inside a withdrawal or a top-up is booked (#222, first half; worker).**
   The Aero app claims a staked position's AERO in the transaction that withdraws it or adds
   to it. `record-harvest` refused those transactions whole, so 7.119379 AERO in eight of them
@@ -93,10 +215,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   minted to the wallet. The answer gains `left_out`: every other leg, and why it was refused.
   A repeat (409) says the same instead of "all transfers are already in the ledger". An event
   from an unknown contract proves nothing, and amounts that differ are refused with the
-  reason. Nothing records the other legs: a repeat answers 409 and adds nothing. The
-  ledger's key (transaction, token) leaves room for them. Answers to claims accepted before are
+  reason. Nothing records the other legs yet: a repeat answers 409 and adds nothing. The
+  ledger's key (transaction, token) leaves room for them once the worker can split them
+  (#222, second half). Answers to claims accepted before are
   unchanged: the 48 claims recorded on 2026-12-23 were replayed and compared with the
-  deployed worker's own answers (all but the NOCK price, which its database holds).
+  deployed worker's own answers (all but the NOCK price, which its database holds). Fees inside a Uniswap v4 withdrawal are still refused (#222, second half).
 - **One transaction is one set of ledger rows however its hash is written (#222, worker).**
   `record-harvest` stored the hash as it was sent, and the ledger's key is case-sensitive.
   The same transaction sent again without `0x`, or in upper case, would have been verified
@@ -176,6 +299,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   goes. With a recovery under the width, a low not deep enough yet is one sentence in the
   rung's own text: on that rung, "a pull can be stated only after a low at or under
   $0.01045, about 55% of its USDC converted". No gate, amount, directive or push changes.
+- **`break_point` no longer names a break every cycle (#200, worker and spec; snapshot
+  spec 2.17.0).** `structural_channels.channels[0].break_point` was the time of the last
+  centre-line point, every cycle, and the spec called it the time the price broke out;
+  `is_active` was true beside it, and no value was compared with a band. Now a
+  `break_point` is the first close of a run that ended a channel under the operator's
+  rule, or null; with the rule off it is always null and `break_rule.state` says that
+  nothing was measured. The entry under Added says what is built. The words "old trends
+  ghosted on break" and "freezing this channel" are gone from the spec, which now
+  describes what is published. A snapshot stored before this keeps the old time in
+  `break_point`, and that includes snapshots marked 2.17.0: builds of `main` have
+  published that version with the old time since 2026-12-15, so `meta.version` does not
+  tell the two apart; `series`, `break_rule` and `window`, absent from the old ones, do.
 
 Issue #193: four dashboard defects found on 2026-12-06. Each is reproduced on the snapshot
 the deployed worker stored that day at 11:50 UTC
@@ -221,9 +356,12 @@ Display and data only: nothing here builds, signs or sends a transaction.
   the issue's comment).** The channel chart's caption was "Regression channel over
   historical portfolio values — band squeezes precede volatility expansion". The chart
   fits no regression, and the squeeze claim is tested nowhere and did not hold on NOCK's
-  hourly closes. It now reads: "20-row moving average of total portfolio value (NOCK,
-  USDC, ETH, AERO) with 1σ and 2σ bands. Rows are 5 to 30 minutes apart. Not a NOCK price
-  band." The panel title says "20-Row SMA", not "20-Period". The chip "RSI(5M)" is
+  hourly closes. Both claims are gone. The caption and the title that audit wrote (a
+  20-row moving average of total portfolio value) do not ship either: #200, in this same
+  release, moved the chart to NOCK's hourly closes (the entry under Added). The panel
+  title is "Structural Channels (NOCK Hourly Closes, 20-Close Mean, 1 and 2 Sigma Bands)"
+  and the caption begins "NOCK's USD price on hourly closes: the last stored reading of
+  each completed UTC hour, drawn at the end of that hour." The chip "RSI(5M)" is
   "RSI(14 ROWS)" with a tooltip: the value is RSI(14) over stored rows 5 to 30 minutes
   apart, not 5-minute candles; the spec's description of `rsi_14` says the same now. No
   figure changes. The wording is in `frontend/src/channelWording.ts`.
@@ -233,9 +371,10 @@ Tests: 940 worker (885 + 55 MCP; five new in `tests_closed_events.rs`) and 733 f
 were changed on purpose: the one that kept the hash field on a complete plan, and the
 source-order check that looked for the plan panel inside the cockpit's own function.
 
-Split out, not fixed here: the channel's `is_active` is always true and its `break_point` is
-always the last point's time, while the spec describes a breakout that freezes the channel.
-Whether to build that or remove the two fields is a decision, so it has its own issue (#200).
+Split out of #193 as its own issue (#200): the channel's `is_active` was always true and
+its `break_point` was always the last point's time, while the spec described a breakout
+that freezes the channel. The #200 entries above say what this release does about it:
+the break is now measured, on NOCK's hourly closes, under a rule the operator sets.
 
 Seen and not changed: the worker's record endpoint still accepts a hash on a complete plan
 (the fallback is documented; only the page stopped asking), and the "LP Positions / Range

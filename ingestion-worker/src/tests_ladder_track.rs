@@ -143,7 +143,7 @@ pub(crate) fn reserve_profile() -> OperatorProfile {
 
 fn metrics_with(raw: &RawOnChainData, profile: &OperatorProfile, plan: &PlanContext) -> DerivedMetrics {
     compute_derived_metrics_with_plan(
-        raw, 0.0, profile, StructuralChannels { channels: vec![] }, &[],
+        raw, 0.0, profile, StructuralChannels::default(), &[],
         &LedgerAggregate::default(), &MarketRegime::default(), plan,
     )
 }

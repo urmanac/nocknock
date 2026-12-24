@@ -185,9 +185,6 @@
             "1137.05"
           ]
         },
-        "structural_channels": {
-          "channels": []
-        },
         "tick_bracket_hypervisor": {
           "brackets": [
             {
@@ -325,6 +322,6 @@
         }
       ]
     },
-    "state_hash": "12cb29eb672119c27f1582e0ea78a69380cdd794db88f0d4af419a6635f2b98c"
+    "state_hash": "4ee5453a9d7f94b69a2f854995466fa802b57a83f604fc01781ba3df7f64bbb4"
   }
 }
