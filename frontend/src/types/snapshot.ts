@@ -127,6 +127,8 @@ export interface AccumulationPlanStatus {
   completed_by?: 'target' | 'budget';
   /** The dip rule at this snapshot's price (2.18.0, #228); absent without one. */
   dip_rule?: DipRuleStatus;
+  /** A buy that is not due yet, before guardrails, with what limits it in words (2.18.0, #228). */
+  next_buy?: { usdc: string; note?: string };
 }
 
 /** What the operator's dip rule asks for, before guardrails; the advice is `tranche_usdc`. */

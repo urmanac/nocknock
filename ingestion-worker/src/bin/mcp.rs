@@ -446,15 +446,17 @@ fn format_accumulation_plan(data: &Value) -> String {
                     "{} of {} — ${} due now (nominal ${})",
                     n("tranche_index"), n("tranches_total"), s("tranche_usdc"), s("nominal_tranche_usdc")
                 ),
-                _ => format!(
-                    "{} of {} — ${} when due{}",
-                    n("tranche_index"), n("tranches_total"), s("nominal_tranche_usdc"), plan_rules_text::when_due_note(plan)
-                ),
+                _ => {
+                    let (usdc, note) = plan_rules_text::next_buy(plan);
+                    format!("{} of {} — ${usdc} when due{note}", n("tranche_index"), n("tranches_total"))
+                }
             };
             // The NOCK target and the dip rule (issue #228), with what a guardrail took off;
-            // empty without the settings.
+            // empty without the settings. An invalid plan always says why: a bad setting leaves
+            // no target or dip line to go by.
             let mut rules = plan_rules_text::plan_rule_lines(plan);
-            if let (false, Some(c)) = (rules.is_empty(), plan.get("binding_constraint").and_then(|v| v.as_str())) {
+            let says_why = !rules.is_empty() || s("status") == "invalid";
+            if let (true, Some(c)) = (says_why, plan.get("binding_constraint").and_then(|v| v.as_str())) {
                 rules.push_str(&format!("• Constraint: {c}\n"));
             }
             format!(

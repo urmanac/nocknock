@@ -446,6 +446,7 @@ database_url: "postgresql://localhost/test"
             cash_reserve_usdc: None,
             target_nock: None,
             dip_rule: None,
+            unknown_settings: Default::default(),
         }
     }
 
@@ -2845,6 +2846,7 @@ eth_price_pool: "0xd0b53d9277642d899df5c87a3966a349a798f224"
             cash_reserve_usdc: None,
             target_nock: None,
             dip_rule: None,
+            unknown_settings: Default::default(),
         }
     }
 

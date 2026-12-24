@@ -756,6 +756,7 @@ fn test_historical_rows_keep_the_cost_basis_figures_and_drop_the_repeated_prose(
             cash_reserve_usdc: None,
             target_nock: None,
             dip_rule: None,
+            unknown_settings: Default::default(),
         },
         &PlanFills::default(),
         &PlanDirective::TrancheDue { usdc: 20.0, limited_by: None },

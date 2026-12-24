@@ -103,7 +103,11 @@ pub(crate) fn plan_directive(
     // start from what the dip rule asks for: the nominal amount without one.
     let mut usdc = nominal * rules.multiple(guards.spot_price);
     let mut limited_by: Option<String> = None;
+    let mut smallest: Option<(f64, String)> = None;
     let mut cap = |limit: f64, label: String| {
+        if smallest.as_ref().map_or(true, |(s, _)| limit < *s) {
+            smallest = Some((limit, label.clone()));
+        }
         if limit < usdc - 0.005 {
             usdc = limit;
             limited_by = Some(label);
@@ -157,6 +161,15 @@ pub(crate) fn plan_directive(
             ),
         );
     }
+    // The amount is shown and swapped in cents. With a target or a dip rule, rounding never
+    // takes it over any limit by a fraction of one: not the budget or the target, and not a
+    // reserve or the wallet either.
+    if let Some((limit, label)) = smallest.filter(|_| rules.any()) {
+        if (usdc * 100.0).round() / 100.0 > limit + 1e-9 {
+            usdc = floor_cents(limit);
+            limited_by.get_or_insert(format!("{label}, rounded down to whole cents"));
+        }
+    }
     if usdc < PLAN_DUST_USDC {
         return PlanDirective::Blocked {
             reason: format!(
@@ -164,14 +177,6 @@ pub(crate) fn plan_directive(
                 limited_by.unwrap_or_else(|| "tranche size is below $1".to_string())
             ),
         };
-    }
-    // The amount is shown and swapped in cents. With a target or a dip rule, rounding never
-    // takes it over the budget or the target by a fraction of one.
-    if rules.any() {
-        let ceiling = target.map_or(remaining, |(_, cost)| remaining.min(cost));
-        if (usdc * 100.0).round() / 100.0 > ceiling + 1e-9 {
-            usdc = floor_cents(ceiling);
-        }
     }
     PlanDirective::TrancheDue { usdc, limited_by }
 }
@@ -255,6 +260,7 @@ pub(crate) fn build_plan_status(
         }),
         // Attached by the directive engine, which knows this cycle's price (#228).
         dip_rule: None,
+        next_buy: None,
     }
 }
 
@@ -336,6 +342,7 @@ pub(crate) fn plan_advice_with(ps: &AccumulationPlanStatus, spot_price: f64, lad
     // A guardrail can take a dip buy back under the nominal amount: it is not larger then.
     let usd = |v: &str| v.parse::<f64>().unwrap_or(0.0);
     let above_nominal = usd(&ps.tranche_usdc) > usd(&ps.nominal_tranche_usdc);
+    let (next_usdc, next_note) = plan_rules_text::next_buy(&rules);
     let n = format!("{} of {}", ps.tranche_index, ps.tranches_total);
     let (action, details) = match ps.status.as_str() {
         "tranche_due" => (
@@ -366,8 +373,8 @@ pub(crate) fn plan_advice_with(ps: &AccumulationPlanStatus, spot_price: f64, lad
             format!("DCA ON SCHEDULE ({n} next)"),
             format!(
                 "Nothing to buy yet: the next ${} tranche{} is due at {}. {}",
-                ps.nominal_tranche_usdc,
-                plan_rules_text::when_due_note(&rules),
+                next_usdc,
+                next_note,
                 ps.next_due_at.clone().unwrap_or_default(),
                 progress
             ),

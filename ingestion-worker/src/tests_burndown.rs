@@ -148,6 +148,7 @@ fn burndown_plan_cfg() -> AccumulationPlanConfig {
         cash_reserve_usdc: None,
         target_nock: None,
         dip_rule: None,
+        unknown_settings: Default::default(),
     }
 }
 

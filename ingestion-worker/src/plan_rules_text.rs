@@ -67,14 +67,14 @@ pub fn plan_end_sentence(plan: &Value) -> Option<String> {
     ))
 }
 
-/// What to add after "$X when due" for a tranche that is not due yet: its size is decided
-/// at the price then.
-pub fn when_due_note(plan: &Value) -> &'static str {
-    if plan.get("dip_rule").is_some_and(|d| !d.is_null()) {
-        " (more on a dip, by your dip rule)"
-    } else {
-        ""
-    }
+/// The amount of a tranche that is not due yet, and what to add after it: " (note)" or
+/// nothing. The worker sizes it with what is left of the budget and the target (`next_buy`);
+/// without the settings it is the nominal amount alone.
+pub fn next_buy(plan: &Value) -> (String, String) {
+    let next = plan.get("next_buy").filter(|n| !n.is_null());
+    let usdc = next.and_then(|n| text(n, "usdc")).or(text(plan, "nominal_tranche_usdc")).unwrap_or("n/a");
+    let note = next.and_then(|n| text(n, "note")).map(|n| format!(" ({n})")).unwrap_or_default();
+    (usdc.to_string(), note)
 }
 
 /// The get_accumulation_plan lines, each ending in a newline. Empty with neither setting.
@@ -95,15 +95,16 @@ pub fn plan_rule_lines(plan: &Value) -> String {
         .flatten()
         .map(|s| format!("{} times nominal (${}) at or below ${} ({}% under)", g(s, "multiple"), g(s, "asks_usdc"), g(s, "price_usd"), g(s, "below_pct")))
         .collect();
-    out.push_str(&format!("• Dip rule, from your ${} reference: {}\n", g(dip, "reference_price_usd"), steps.join("; ")));
+    out.push_str(&format!("• Dip rule, from your ${} reference, asks for {}\n", g(dip, "reference_price_usd"), steps.join("; ")));
     if text(plan, "status") == Some("complete") {
         return out;
     }
+    // No amount here when the rule adds nothing: the buy can still be under the nominal one.
     let now = match (dip_reason(plan), text(dip, "spot_price_usd"), text(dip, "reached_below_pct")) {
         (Some(why), ..) => why,
         (None, None, _) => "the spot price could not be read, so no step applies".to_string(),
-        (None, Some(spot), None) => format!("spot ${spot} is above every step, so a buy is the nominal ${}", g(plan, "nominal_tranche_usdc")),
-        (None, Some(spot), Some(b)) => format!("spot ${spot} reaches the {b}% step, whose multiple is 1, so a buy is the nominal ${}", g(plan, "nominal_tranche_usdc")),
+        (None, Some(spot), None) => format!("spot ${spot} is above every step, so your dip rule does not enlarge the buy"),
+        (None, Some(spot), Some(b)) => format!("spot ${spot} reaches the {b}% step, whose multiple is 1, so your dip rule does not enlarge the buy"),
     };
     out.push_str(&format!("• Dip rule now: {now}\n"));
     out

@@ -360,8 +360,8 @@ pub(crate) fn compute_derived_metrics_with_fills(raw: &RawOnChainData, prev_hwm:
             }
         }
         status.fill_detection = fill_detection.cloned();
-        // The dip rule at this cycle's price (#228), the price the directive was sized at.
-        status.dip_rule = dip_rule_status(cfg, spot_price);
+        // At this cycle's price (#228), the one the directive was sized at.
+        attach_plan_rules(&mut status, cfg, &plan.fills, spot_price);
         status
     });
     // While a plan exists it owns the buy decision: the lump-sum dip arms are retired

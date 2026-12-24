@@ -46,6 +46,7 @@ fn plan(cash_reserve: Option<f64>) -> AccumulationPlanConfig {
         cash_reserve_usdc: cash_reserve,
         target_nock: None,
         dip_rule: None,
+        unknown_settings: Default::default(),
     }
 }
 

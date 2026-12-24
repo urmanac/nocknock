@@ -28,7 +28,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     after the rule. A shrunk buy names its limit against what the rule asked for. With no
     readable price a buy is never enlarged, and with a target none is advised.
   - An empty, half-filled or impossible setting makes the plan `invalid` with every problem
-    named; nothing is completed with a default.
+    named; nothing is completed with a default. So does any setting of `accumulation_plan`
+    that NockNock does not know, with or without the two new ones: a misspelt
+    `target_nock` was dropped silently and left nothing to stop the buying. A plan that
+    carries a stray key today reads `invalid` until the key is removed.
+  - With either setting the printed amount is rounded down whenever rounding to the cent
+    would take it past a limit: the budget, the target, a reserve or the wallet.
+  - A buy that is not due yet is stated with what can still limit it (`next_buy`): "$1.20
+    when due (at this cycle's price, what buys the last 120 NOCK of the target)", never the
+    nominal amount when less is left.
+  - The ladder's stated lines count nothing of a plan that reached its target as money
+    still to be spent.
   - Route quotes ask for the enlarged amount. A step crossed back and forth changes the
     amount shown and pushes nothing: the push compares directive titles, which carry no
     amount.
@@ -36,8 +46,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     whole budget the plan may not need.
 
   New fields on the snapshot's `accumulation_plan`: `target_nock`, `target_remaining_nock`,
-  `target_progress_pct`, `completed_by` and `dip_rule`, each absent without its setting. A
-  plan with neither setting is published and worded exactly as before.
+  `target_progress_pct`, `completed_by`, `dip_rule` and `next_buy`, each absent without its
+  setting. A plan with neither setting, and no unknown one, is published and worded exactly
+  as before.
 
 - **Range records from receipts, the pure part (#188).** `records.rs` and `records_range.rs`
   read what a withdrawn Uniswap v4 USDC/NOCK range spent and bought from the wallet's own

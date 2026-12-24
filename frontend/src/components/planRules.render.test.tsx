@@ -35,13 +35,32 @@ describe('#228: a NOCK target and larger buys on a dip', () => {
   it('lists the price each step starts at, and marks the one that applies', () => {
     const t = text(golden.due_on_a_dip.plan);
     expect(t).toContain('DIP RULE · FROM YOUR $0.01004 REFERENCE');
-    expect(t).toContain('At or below $0.009538 (5% under): 1.5 times nominal, $75.00 · APPLIES NOW');
-    expect(t).toContain('At or below $0.009036 (10% under): 2 times nominal, $100.00');
+    expect(t).toContain('At or below $0.009538 (5% under): asks for 1.5 times nominal, $75.00 · APPLIES NOW');
+    expect(t).toContain('At or below $0.009036 (10% under): asks for 2 times nominal, $100.00');
     expect(t.match(/APPLIES NOW/g)).toHaveLength(1);
     const waiting = text(golden.waiting.plan);
-    expect(waiting).toContain('($50.00, more on a dip) is due');
-    expect(waiting).toContain('Spot $0.0105 is above every step: a buy is the nominal $50.00.');
+    expect(waiting).toContain('($50.00; more on a dip, by your dip rule, up to $100.00) is due');
+    expect(waiting).toContain('Spot $0.0105 is above every step: the rule does not enlarge the buy.');
     expect(waiting).not.toContain('APPLIES NOW');
+  });
+
+  it('never states a buy larger than what is left can make it', () => {
+    const next = text(golden.waiting_for_the_last_buy.plan);
+    expect(next).toContain(
+      "Tranche 9 of 9 ($1.20; at this cycle's price, what buys the last 120 NOCK of the target) is due",
+    );
+    expect(next).not.toContain('$50.00');
+    // The last buy: $35.80 is due, and no line beside it calls a buy the nominal $50.00.
+    const last = text(golden.last_buy.plan);
+    expect(last).toContain('Buy $35.80 of NOCK');
+    expect(last).toContain('Spot $0.01004 is above every step: the rule does not enlarge the buy.');
+    expect(last).not.toContain('a buy is the nominal');
+    // A plan without the settings has no next_buy and reads as it did.
+    const plan = { ...golden.waiting.plan };
+    delete plan.next_buy;
+    delete plan.dip_rule;
+    delete plan.target_nock;
+    expect(text(plan)).toContain('Tranche 4 of 8 ($50.00) is due');
   });
 
   it('measures a shrunk dip buy against what the rule asked for', () => {

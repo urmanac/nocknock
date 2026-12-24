@@ -20,8 +20,19 @@ const TARGET_YAML: &str = "target_nock: 38566\n";
 const DIP_YAML: &str =
     "dip_rule:\n  reference_price_usd: 0.01004\n  steps:\n    - {below_pct: 5, multiple: 1.5}\n    - {below_pct: 10, multiple: 2}\n";
 
+/// The plan as the worker reads it: a config.yaml on disk through `load_app_config`, whose
+/// YAML reader is the `config` crate's and not serde_yaml.
+fn load(plan_yaml: &str) -> anyhow::Result<AccumulationPlanConfig> {
+    let path = std::env::temp_dir().join(format!("nocknock-plan-rules-{}.yaml", Uuid::now_v7()));
+    let indented: String = plan_yaml.lines().map(|l| format!("  {l}\n")).collect();
+    std::fs::write(&path, format!("accumulation_plan:\n{indented}")).unwrap();
+    let loaded = load_app_config("/nonexistent/example", Some(path.to_str().unwrap()), false);
+    std::fs::remove_file(&path).unwrap();
+    Ok(loaded?.accumulation_plan.expect("the plan is configured"))
+}
+
 fn cfg(extra: &str) -> AccumulationPlanConfig {
-    serde_yaml::from_str(&format!("{BASE}{extra}")).unwrap()
+    load(&format!("{BASE}{extra}")).unwrap()
 }
 
 fn full() -> AccumulationPlanConfig {
@@ -65,7 +76,7 @@ fn invalid(extra: &str) -> String {
 /// The status as the directive engine publishes it.
 fn status(cfg: &AccumulationPlanConfig, f: &PlanFills, g: &PlanGuards) -> AccumulationPlanStatus {
     let mut ps = build_plan_status(cfg, f, &decide(cfg, f, g));
-    ps.dip_rule = dip_rule_status(cfg, g.spot_price);
+    attach_plan_rules(&mut ps, cfg, f, g.spot_price);
     ps
 }
 
@@ -78,8 +89,8 @@ fn test_half_filled_or_impossible_settings_make_the_plan_invalid() {
         ("target_nock:\n".to_string(), "target_nock is empty"),
         ("target_nock: 0\n".to_string(), "target_nock must be greater than zero (it is 0)"),
         ("target_nock: -5\n".to_string(), "must be greater than zero"),
-        ("target_nock: .nan\n".to_string(), "target_nock"),
-        ("target_nock: .inf\n".to_string(), "target_nock"),
+        ("target_nock: \".nan\"\n".to_string(), "target_nock"),
+        ("target_nock: inf\n".to_string(), "target_nock"),
         ("target_nock: \"38,566\"\n".to_string(), "must be a number greater than zero (it is \"38,566\")"),
         ("target_nock: [1]\n".to_string(), "must be a number"),
         ("dip_rule:\n".to_string(), "dip_rule needs reference_price_usd and steps"),
@@ -98,7 +109,7 @@ fn test_half_filled_or_impossible_settings_make_the_plan_invalid() {
         (steps("[{below_pct: 100, multiple: 2}]"), "below_pct"),
         (steps("[{below_pct: -5, multiple: 2}]"), "below_pct"),
         (steps("[{below_pct: 5, multiple: 0.99}]"), "multiple"),
-        (steps("[{below_pct: 5, multiple: .inf}]"), "multiple"),
+        (steps("[{below_pct: 5, multiple: inf}]"), "multiple"),
         (steps("[{below_pct: 5, multiple: 1.0e+308}]"), "multiple"),
         (steps("[{below_pct: 5, multiple: 2}, {below_pct: 5.0, multiple: 3}]"), "two steps at below_pct 5"),
         (steps("[{below_pct: 10, multiple: 1.5}, {below_pct: 5, multiple: 2}]"), "the deeper step at below_pct 10 has a smaller multiple (1.5) than the one at 5 (2)"),
@@ -120,6 +131,53 @@ fn test_half_filled_or_impossible_settings_make_the_plan_invalid() {
     // Every problem is listed at once.
     let both = invalid("target_nock: 0\ndip_rule: {}\n");
     assert!(both.contains("target_nock") && both.contains("reference_price_usd") && both.contains("steps"));
+}
+
+#[test]
+fn test_a_setting_written_twice_or_not_a_number_never_loads() {
+    // The worker's own YAML reader refuses the file and names the key, at every depth, so
+    // the last of two values is never used silently.
+    let steps = |s: &str| format!("dip_rule:\n  reference_price_usd: 0.01004\n  steps:\n    - {s}\n");
+    for (extra, key) in [
+        (steps("{below_pct: 5, multiple: 1.5, multiple: 8}"), "multiple"),
+        (steps("{below_pct: 5, below_pct: 1, multiple: 1.5}"), "below_pct"),
+        (format!("{}  reference_price_usd: 0.02\n", steps("{below_pct: 5, multiple: 1.5}")), "reference_price_usd"),
+        (format!("{}  steps:\n    - {{below_pct: 1, multiple: 8}}\n", steps("{below_pct: 5, multiple: 1.5}")), "steps"),
+        (format!("{DIP_YAML}{DIP_YAML}"), "dip_rule"),
+        (format!("{TARGET_YAML}target_nock: 99999\n"), "target_nock"),
+    ] {
+        let e = load(&format!("{BASE}{extra}")).expect_err(&extra).to_string();
+        assert!(e.contains("duplicated key") && e.contains(key), "{extra:?}: {e}");
+    }
+    for bad in ["target_nock: .nan\n", "target_nock: .inf\n"] {
+        assert!(load(&format!("{BASE}{bad}")).is_err(), "{bad:?}");
+    }
+}
+
+#[test]
+fn test_a_misspelt_plan_setting_makes_the_plan_invalid_and_is_named() {
+    // 41,176 NOCK for $350 is past the 38,566 the operator meant to stop at.
+    let f = fills(7, 350.0, 41176.0);
+    for (extra, key) in [
+        ("target_nocks: 38566\n", "target_nocks"),
+        ("target-nock: 38566\n", "target-nock"),
+        ("target_nock: 38566\ndip_rules: {reference_price_usd: 0.01004}\n", "dip_rules"),
+        ("reference_price_usd: 0.01004\n", "reference_price_usd"),
+        ("cash_reserve: 688\n", "cash_reserve"),
+        ("target_nocks:\n", "target_nocks"),
+    ] {
+        match decide(&cfg(extra), &f, &guards(0.0085)) {
+            PlanDirective::Invalid { reason } => {
+                assert_eq!(reason, format!("accumulation_plan has a setting NockNock does not know: {key}"))
+            }
+            other => panic!("{extra:?}: {other:?}"),
+        }
+    }
+    // The loader folds case, so this one is the setting itself.
+    assert_eq!(decide(&cfg("Target_NOCK: 38566\n"), &f, &guards(0.0085)), PlanDirective::Complete);
+    // Every setting the example documents is known.
+    let every = "starts_at: \"2026-12-24T00:00:00Z\"\nvenue: Aero\nmax_price_usd: 0.02\npause_when_overextended: true\nrespect_cash_target: true\ncash_reserve_usdc: 688\n";
+    assert!(resolve_plan_rules(&cfg(&format!("{every}{TARGET_YAML}{DIP_YAML}"))).is_ok());
 }
 
 #[test]
@@ -249,6 +307,37 @@ fn test_the_budget_is_a_hard_cap_to_the_cent() {
     let (usdc, limit) = due(&c, &fills(5, 340.0, 30000.0), &guards(0.009));
     assert_eq!((usdc, limit.as_deref()), (60.0, Some("only $60.00 of the plan budget remains")));
     assert_eq!(decide(&c, &fills(5, 399.5, 30000.0), &guards(0.009)), PlanDirective::Complete);
+}
+
+#[test]
+fn test_the_printed_amount_never_passes_a_reserve_or_the_wallet_by_a_part_of_a_cent() {
+    let reserve = |wallet: f64| PlanGuards { standing_reserve_usdc: Some(688.0), wallet_usdc: wallet, ..guards(0.01004) };
+    for (wallet, printed) in [(727.9982, "39.99"), (737.9951, "49.99"), (738.0, "50.00"), (737.99, "49.99"), (700.0049, "12.00")] {
+        let ps = status(&full(), &PlanFills::default(), &reserve(wallet));
+        assert_eq!(ps.tranche_usdc, printed, "wallet {wallet}");
+        let named = ps.binding_constraint.is_some_and(|c| c.contains("protected cash reserve"));
+        assert_eq!(named, printed != "50.00", "wallet {wallet}: the limit is named whenever it takes something off");
+    }
+    // Every guardrail, over a run of fractions of a cent.
+    for i in 0..2000 {
+        let x = 1.0 + i as f64 * 0.0437 + 0.0001 * (i % 7) as f64;
+        for g in [
+            PlanGuards { wallet_usdc: x, ..guards(0.009) },
+            PlanGuards { tax_reserve_usd: 5000.0 - x, ..guards(0.009) },
+            PlanGuards { cash_target_usd: 5000.0 - x, ..guards(0.009) },
+            PlanGuards { standing_reserve_usdc: Some(5000.0 - x), ..guards(0.009) },
+        ] {
+            let printed: f64 = status(&full(), &PlanFills::default(), &g).tranche_usdc.parse().unwrap();
+            assert!(printed <= x + 1e-9 && printed > x.min(100.0) - 0.01 - 1e-9, "${printed} with ${x} spendable");
+        }
+    }
+    // Rounding down can leave less than the smallest buy: nothing is advised, with the reason.
+    let mut small = full();
+    (small.budget_usdc, small.tranches) = (400.0, 400);
+    match decide(&small, &PlanFills::default(), &PlanGuards { wallet_usdc: 0.996, ..guards(0.01004) }) {
+        PlanDirective::Blocked { reason } => assert!(reason.contains("wallet USDC"), "{reason}"),
+        other => panic!("{other:?}"),
+    }
 }
 
 // ---------------- The NOCK target ----------------
@@ -395,20 +484,139 @@ fn test_every_whole_plan_ends_inside_its_budget_whatever_the_price_and_the_swap_
 
 // ---------------- What the surfaces say ----------------
 
+/// The status three hours after the last buy: the next one is not due.
+fn waiting(c: &AccumulationPlanConfig, f: &PlanFills, spot: f64) -> AccumulationPlanStatus {
+    let now = t(START) + chrono::Duration::hours(3);
+    let mut ps = build_plan_status(c, f, &plan_directive(c, f, &guards(spot), false, now));
+    assert_eq!(ps.status, "waiting");
+    attach_plan_rules(&mut ps, c, f, spot);
+    ps
+}
+
+#[test]
+fn test_a_buy_that_is_not_due_yet_is_never_stated_larger_than_what_is_left() {
+    let next = |c: &AccumulationPlanConfig, f: &PlanFills, spot: f64, says: &str| {
+        let ps = waiting(c, f, spot);
+        let advice = plan_advice(&ps, spot).1;
+        let (usdc, note) = says.split_once(' ').unwrap_or((says, ""));
+        let sp = if note.is_empty() { "" } else { " " };
+        assert!(advice.contains(&format!("the next {usdc} tranche{sp}{note} is due at")), "{says}: {advice}");
+        let mcp = format_accumulation_plan_text(&json!({ "derived_metrics": { "accumulation_plan": plan_as_json(&ps) } }));
+        assert!(mcp.contains(&format!("— {usdc} when due{sp}{note}\n")), "{says}: {mcp}");
+    };
+    let c = full();
+    let dip = |up_to: &str| format!("$50.00 (more on a dip, by your dip rule, up to ${up_to})");
+    next(&c, &fills(3, 150.0, 14940.0), 0.0105, &dip("100.00"));
+    // The rest of the budget, and the rest of the target, stop a dip buy short of its step.
+    next(&c, &fills(5, 320.0, 30000.0), 0.01004, &dip("77.40"));
+    next(&c, &fills(5, 320.0, 20000.0), 0.01004, &dip("80.00"));
+    next(&c, &fills(6, 300.0, 33000.0), 0.01004, &dip("53.08"));
+    // $51.20 of NOCK is left at spot and less than $50 at every step: a dip adds nothing.
+    next(&c, &fills(6, 300.0, 33466.0), 0.01004, "$50.00");
+    // The reviewers' case: $14 of budget and 120 NOCK left.
+    let last = fills(8, 386.0, 38446.0);
+    next(&c, &last, 0.01004, "$1.20 (at this cycle's price, what buys the last 120 NOCK of the target)");
+    next(&c, &last, 0.005, "$1.00 (the smallest buy NockNock advises: the last 120 NOCK of the target are worth about that or less)");
+    next(&c, &fills(8, 386.0, 30000.0), 0.01004, "$14.00 (all that is left of the budget)");
+    next(&c, &fills(7, 350.0, 34860.0), 0.01004, "$37.20 (at this cycle's price, what buys the last 3706 NOCK of the target)");
+    // No readable price: the most it can be at any price, and it says so.
+    next(&c, &fills(3, 150.0, 14940.0), f64::NAN, "$100.00 (at most: what is left of the NOCK target cannot be priced this cycle)");
+    next(&c, &last, f64::NAN, "$14.00 (at most: what is left of the NOCK target cannot be priced this cycle)");
+    // Each setting alone, and neither: the nominal amount as it always was.
+    next(&cfg(TARGET_YAML), &fills(3, 150.0, 14940.0), 0.009, "$50.00");
+    next(&cfg(DIP_YAML), &fills(8, 386.0, 30000.0), 0.009, "$14.00 (all that is left of the budget)");
+    next(&cfg(""), &fills(8, 386.0, 30000.0), 0.009, "$50.00");
+
+    // Whatever is stated, no price makes the buy larger: the due amount at each of them.
+    for f in [fills(3, 150.0, 14940.0), fills(5, 320.0, 30000.0), fills(6, 300.0, 33000.0), fills(6, 300.0, 33466.0)] {
+        let nb = waiting(&c, &f, 0.01004).next_buy.unwrap();
+        let most: f64 = nb.note.as_deref().and_then(|n| n.split_once("up to $")).map_or(nb.usdc.as_str(), |x| x.1).parse().unwrap();
+        let largest = (1..4000).map(|i| due(&c, &f, &guards(i as f64 * 0.00001)).0).fold(0.0, f64::max);
+        assert!(largest <= most + 0.005 && largest > most - 0.1, "stated up to ${most}, sized ${largest}");
+    }
+}
+
+#[test]
+fn test_no_line_calls_a_shrunk_buy_the_nominal_amount() {
+    let one = "dip_rule: {reference_price_usd: 0.01004, steps: [{below_pct: 5, multiple: 1}, {below_pct: 10, multiple: 2}]}\n";
+    let f = fills(7, 350.0, 34860.0);
+    for (c, spot, says) in [
+        (full(), 0.01004, "spot $0.01004 is above every step, so your dip rule does not enlarge the buy"),
+        (cfg(&format!("{TARGET_YAML}{one}")), 0.0095, "spot $0.0095 reaches the 5% step, whose multiple is 1, so your dip rule does not enlarge the buy"),
+    ] {
+        let ps = status(&c, &f, &guards(spot));
+        assert!(ps.status == "tranche_due" && ps.tranche_usdc != "50.00");
+        let lines = plan_rules_text::plan_rule_lines(&plan_as_json(&ps));
+        assert!(lines.contains(says), "{lines}");
+        assert!(!lines.contains("nominal $50.00"), "{lines}");
+    }
+}
+
+#[test]
+fn test_the_printed_spot_agrees_with_the_step_that_applies() {
+    let c = cfg(DIP_YAML);
+    for (spot, reached, printed) in [
+        (0.0095380049, false, "0.009538005"),
+        (0.009538, true, "0.009538"),
+        (0.00953800000000001, true, "0.009538"),
+        (0.0095, true, "0.0095"),
+        (0.00903600002, true, "0.00903600002"), // under 5%, a hair over 10%
+        (0.0104567891234, false, "0.01045679"),
+    ] {
+        let d = dip_rule_status(&c, spot).unwrap();
+        assert_eq!(d.reached_below_pct.is_some(), reached, "{spot}");
+        assert_eq!(d.spot_price_usd.as_deref(), Some(printed));
+        let n = |s: &str| s.parse::<f64>().unwrap();
+        for s in &d.steps {
+            let applies = d.reached_below_pct.as_ref().is_some_and(|r| n(r) >= n(&s.below_pct));
+            assert_eq!(n(printed) <= n(&s.price_usd), applies, "{spot} against {}", s.price_usd);
+        }
+    }
+}
+
+#[test]
+fn test_a_plan_that_reached_its_target_has_no_budget_left_to_spend_on_the_ladder_lines() {
+    let mut env = tests_ladder_suggest::live();
+    let mut lines = |f: PlanFills, c: &AccumulationPlanConfig| {
+        env.data.derived_metrics.accumulation_plan = Some(status(c, &f, &guards(0.0089)));
+        let v = ladder_suggestion(&env, Ok(Some(0.01)));
+        v["stated"]["lines"][0].as_str().unwrap().to_string()
+    };
+    assert_eq!(
+        lines(fills(6, 348.5, 38500.0), &full()),
+        "Plan budget not yet spent: $0.00 (stated, not a gate): the plan reached its NOCK target and $51.50 of its budget was not needed."
+    );
+    assert!(lines(fills(6, 387.0, 38600.0), &full()).ends_with("target and $13.00 of its budget was not needed."));
+    // A plan that is running, and one its budget ended, read as before.
+    assert_eq!(lines(fills(3, 150.0, 14940.0), &full()), "Plan budget not yet spent: $250.00 (stated, not a gate).");
+    assert_eq!(lines(fills(8, 399.6, 14940.0), &cfg("")), "Plan budget not yet spent: $0.40 (stated, not a gate).");
+
+    // The simulator's own line, on both transports.
+    let mut env = tests_ladder::fixture();
+    let mut text = |f: PlanFills| {
+        env.data.derived_metrics.accumulation_plan = Some(status(&full(), &f, &guards(0.0089)));
+        let ask = [("usdc", "741"), ("low", "0.01"), ("high", "spot")].map(|(k, v)| (k.to_string(), v.to_string()));
+        let request = LadderRequest::from_params(&ask.into_iter().collect()).unwrap();
+        ladder_text::ladder_text(&simulate_ladder(&env, &request, t(START), "ok").unwrap())
+    };
+    assert!(text(fills(6, 348.5, 38500.0))
+        .contains("the accumulation plan's unspent $0.00 (the plan reached its NOCK target and $51.50 of its budget was not needed);"));
+    assert!(text(fills(3, 150.0, 14940.0)).contains("the accumulation plan's unspent $250.00;"));
+}
+
 /// The plan statuses the MCP and dashboard tests read, from the worker's own code.
 fn golden_statuses() -> Vec<(&'static str, AccumulationPlanStatus)> {
     let c = full();
     let f = fills(3, 150.0, 14940.0);
     let shrunk = PlanGuards { standing_reserve_usdc: Some(4940.0), ..guards(0.0089) };
-    let mut waiting = build_plan_status(&c, &f, &plan_directive(&c, &f, &guards(0.0105), false, t(START) + chrono::Duration::hours(3)));
-    waiting.dip_rule = dip_rule_status(&c, 0.0105);
     let mut unread = build_plan_status(&c, &PlanFills::default(), &plan_directive(&c, &PlanFills::default(), &guards(0.0094), true, t(START)));
-    unread.dip_rule = dip_rule_status(&c, 0.0094);
+    attach_plan_rules(&mut unread, &c, &PlanFills::default(), 0.0094);
     vec![
         ("due_on_a_dip", status(&c, &f, &guards(0.0094))),
         ("due_on_a_dip_shrunk", status(&c, &f, &shrunk)),
         ("last_buy", status(&c, &fills(7, 350.0, 35000.0), &guards(0.01004))),
-        ("waiting", waiting),
+        ("waiting", waiting(&c, &f, 0.0105)),
+        ("waiting_for_the_last_buy", waiting(&c, &fills(8, 386.0, 38446.0), 0.01004)),
         ("complete_at_target", status(&c, &fills(6, 348.5, 38500.0), &guards(0.0089))),
         ("complete_at_budget", status(&c, &fills(8, 400.0, 35000.0), &guards(0.0125))),
         ("ledger_unread", unread),
@@ -475,11 +683,10 @@ fn test_without_the_settings_every_output_is_what_it_was() {
     for (f, g) in states {
         let ps = status(&c, &f, &g);
         let plan = plan_as_json(&ps);
-        for key in ["target_nock", "target_remaining_nock", "target_progress_pct", "completed_by", "dip_rule"] {
+        for key in ["target_nock", "target_remaining_nock", "target_progress_pct", "completed_by", "dip_rule", "next_buy"] {
             assert!(plan.get(key).is_none(), "{key} is absent without its setting");
         }
         assert_eq!(plan_rules_text::plan_rule_lines(&plan), "");
-        assert_eq!(plan_rules_text::when_due_note(&plan), "");
         let (_, details) = plan_advice(&ps, g.spot_price);
         assert!(!details.contains("target") && !details.contains("dip"), "{details}");
         // A price that cannot be read changes nothing for such a plan.

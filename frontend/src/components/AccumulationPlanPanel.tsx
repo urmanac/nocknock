@@ -183,8 +183,8 @@ export function AccumulationPlanPanel({
             )}
             {plan.status === 'waiting' && (
               <>
-                Tranche {plan.tranche_index} of {plan.tranches_total} (${plan.nominal_tranche_usdc}
-                {dip ? ', more on a dip' : ''}) is due {due ?? '—'}.
+                Tranche {plan.tranche_index} of {plan.tranches_total} (${plan.next_buy?.usdc ?? plan.nominal_tranche_usdc}
+                {plan.next_buy?.note ? `; ${plan.next_buy.note}` : ''}) is due {due ?? '—'}.
               </>
             )}
             {plan.status === 'pending' && <>Starts {due ?? '—'}.</>}
@@ -282,14 +282,14 @@ export function AccumulationPlanPanel({
               const now = plan.status !== 'complete' && s.below_pct === dip.reached_below_pct;
               return (
                 <div key={s.below_pct} style={{ color: now ? '#38bdf8' : '#8b949e' }}>
-                  At or below ${s.price_usd} ({s.below_pct}% under): {s.multiple} times nominal, ${s.asks_usdc}
+                  At or below ${s.price_usd} ({s.below_pct}% under): asks for {s.multiple} times nominal, ${s.asks_usdc}
                   {now ? ' · APPLIES NOW' : ''}
                 </div>
               );
             })}
             {plan.status !== 'complete' &&
               (dip.spot_price_usd
-                ? !dip.reached_below_pct && `Spot $${dip.spot_price_usd} is above every step: a buy is the nominal $${plan.nominal_tranche_usdc}.`
+                ? !dip.reached_below_pct && `Spot $${dip.spot_price_usd} is above every step: the rule does not enlarge the buy.`
                 : 'The spot price could not be read, so no step applies.')}
           </div>
         </div>

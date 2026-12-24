@@ -545,6 +545,11 @@ pub struct AccumulationPlanConfig {
     /// Optional, no default for any number; read and checked like `target_nock`.
     #[serde(default, deserialize_with = "present_value", skip_serializing_if = "Option::is_none")]
     pub dip_rule: Option<serde_json::Value>,
+    /// Settings here that NockNock does not know. A misspelt `target_nock` would leave
+    /// nothing to stop the buying, so any of them makes the plan `invalid` and is named
+    /// (`resolve_plan_rules`), as inside `dip_rule`.
+    #[serde(flatten, skip_serializing)]
+    pub unknown_settings: std::collections::BTreeMap<String, serde::de::IgnoredAny>,
 }
 
 /// A setting whose key is present, kept even when its value is empty: `dip_rule:` with
@@ -1676,6 +1681,20 @@ struct AccumulationPlanStatus {
     /// The dip rule read at this cycle's price (2.18.0, #228); absent without `dip_rule`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     dip_rule: Option<DipRuleStatus>,
+    /// The next buy while none is due (2.18.0, #228); absent without either setting.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    next_buy: Option<NextBuyStatus>,
+}
+
+/// The size of a buy that is not due yet, from the nominal amount, the dip rule and what
+/// is left of the budget and the target, before guardrails (#228). The words beside the
+/// amount are here so that every surface says the same.
+#[derive(Serialize, Deserialize, Debug, Default, Clone, PartialEq)]
+struct NextBuyStatus {
+    usdc: String,
+    /// Why it is not simply the nominal amount, or how far a dip can take it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    note: Option<String>,
 }
 
 /// The operator's dip rule and what it asks for at this cycle's spot price (#228). It says

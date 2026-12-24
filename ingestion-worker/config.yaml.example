@@ -489,7 +489,9 @@ operator_profile:
 #                                  # budget_usdc stays the hard cap (larger buys mean fewer of
 #                                  # them) and every limit above still applies after the rule.
 #                                  # An empty or half-filled target_nock or dip_rule is
-#                                  # reported as a configuration error and nothing is advised.
+#                                  # reported as a configuration error and nothing is advised,
+#                                  # and so is any setting of this plan with a name NockNock
+#                                  # does not know.
 
 # ============================================================
 # Fill detection for the accumulation plan (v0.6.0, issue #118)

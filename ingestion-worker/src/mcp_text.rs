@@ -208,6 +208,7 @@ pub fn format_accumulation_plan_text(data: &serde_json::Value) -> String {
     let quotes = plan.map(route_quote_lines).unwrap_or_default();
     // The NOCK target and the dip rule (issue #228); empty without the settings.
     let rules = plan.map(crate::plan_rules_text::plan_rule_lines).unwrap_or_default();
+    let (next_usdc, next_note) = plan.map(crate::plan_rules_text::next_buy).unwrap_or_default();
     // The operator's venue label, when set; none is chosen for them (issue #132).
     let venue_label = plan
         .and_then(|p| p.get("venue"))
@@ -248,8 +249,7 @@ pub fn format_accumulation_plan_text(data: &serde_json::Value) -> String {
             // not "$0.00 due now".
             format!(
                 "{} of {} — ${} when due{}",
-                n("tranche_index"), n("tranches_total"), s(plan, "nominal_tranche_usdc"),
-                plan.map(crate::plan_rules_text::when_due_note).unwrap_or_default()
+                n("tranche_index"), n("tranches_total"), next_usdc, next_note
             )
         } else {
             format!(

@@ -38,13 +38,17 @@ impl DipRule {
         self.reference_price_usd * (100.0 - step.below_pct) / 100.0
     }
 
+    fn at_step(&self, step: &DipStep, spot: f64) -> bool {
+        spot <= self.step_price(step) * (1.0 + STEP_PRICE_TOLERANCE)
+    }
+
     /// The deepest step reached at `spot`. None above every step, and None for a price that
     /// is not a positive number: an unreadable price never enlarges a buy.
     pub(crate) fn reached(&self, spot: f64) -> Option<&DipStep> {
         if !readable_price(spot) {
             return None;
         }
-        self.steps.iter().rev().find(|s| spot <= self.step_price(s) * (1.0 + STEP_PRICE_TOLERANCE))
+        self.steps.iter().rev().find(|s| self.at_step(s, spot))
     }
 }
 
@@ -74,6 +78,7 @@ pub(crate) fn readable_price(p: f64) -> bool {
 /// Check both settings. Every problem is listed, none is completed with a default.
 pub(crate) fn resolve_plan_rules(cfg: &AccumulationPlanConfig) -> std::result::Result<PlanRules, String> {
     let mut problems: Vec<String> = Vec::new();
+    unknown_keys(cfg.unknown_settings.keys(), &[], "accumulation_plan", &mut problems);
     let target_nock = cfg
         .target_nock
         .as_ref()
@@ -99,8 +104,8 @@ fn positive(v: &serde_json::Value, key: &str, what: &str, problems: &mut Vec<Str
 }
 
 /// Settings in a mapping that NockNock does not read: a misspelt one must not be dropped.
-fn unknown_keys(map: &serde_json::Map<String, serde_json::Value>, known: &[&str], at: &str, problems: &mut Vec<String>) {
-    for k in map.keys().filter(|k| !known.contains(&k.as_str())) {
+fn unknown_keys<'a>(keys: impl Iterator<Item = &'a String>, known: &[&str], at: &str, problems: &mut Vec<String>) {
+    for k in keys.filter(|k| !known.contains(&k.as_str())) {
         problems.push(format!("{at} has a setting NockNock does not know: {k}"));
     }
 }
@@ -112,7 +117,7 @@ fn resolve_dip_rule(v: &serde_json::Value, nominal: f64, problems: &mut Vec<Stri
         problems.push(format!("{AT} needs reference_price_usd and steps, each with below_pct and multiple"));
         return None;
     };
-    unknown_keys(map, &["reference_price_usd", "steps"], AT, problems);
+    unknown_keys(map.keys(), &["reference_price_usd", "steps"], AT, problems);
     let reference = positive(
         map.get("reference_price_usd").unwrap_or(&empty),
         &format!("{AT}.reference_price_usd"),
@@ -130,7 +135,7 @@ fn resolve_dip_rule(v: &serde_json::Value, nominal: f64, problems: &mut Vec<Stri
             problems.push(format!("{at} needs below_pct and multiple"));
             continue;
         };
-        unknown_keys(step, &["below_pct", "multiple"], &at, problems);
+        unknown_keys(step.keys(), &["below_pct", "multiple"], &at, problems);
         let below = step.get("below_pct").and_then(config_number).filter(|x| *x > 0.0 && *x < 100.0);
         if below.is_none() {
             problems.push(format!("{at}.below_pct must be a number between 0 and 100, neither included"));
@@ -210,18 +215,24 @@ pub(crate) fn dip_rule_status(cfg: &AccumulationPlanConfig, spot: f64) -> Option
     let nominal = cfg.budget_usdc / cfg.tranches as f64;
     let asks = |m: f64| format!("{:.2}", nominal * m);
     let multiple = rules.multiple(spot);
-    // Spot and the step prices are cut at the same decimals, so the printed pair never
-    // contradicts the step that applies.
+    // Spot and the step prices are printed with the same decimals: 8, or as many more as it
+    // takes for the printed pair to agree with the step that applies. Only the printing
+    // follows the comparison, never the other way: rounding must not enlarge a buy.
+    let printed = |v: f64, dp: usize| plain_number(v, dp).parse::<f64>().unwrap_or(v);
+    let agrees = |dp: &usize| {
+        dip.steps.iter().all(|s| (printed(spot, *dp) <= printed(dip.step_price(s), *dp)) == dip.at_step(s, spot))
+    };
+    let dp = if readable_price(spot) { (8..=20).find(agrees).unwrap_or(8) } else { 8 };
     Some(DipRuleStatus {
         reference_price_usd: plain_number(dip.reference_price_usd, 8),
-        spot_price_usd: readable_price(spot).then(|| plain_number(spot, 8)),
+        spot_price_usd: readable_price(spot).then(|| plain_number(spot, dp)),
         steps: dip
             .steps
             .iter()
             .map(|s| DipStepStatus {
                 below_pct: s.below_pct.to_string(),
                 multiple: s.multiple.to_string(),
-                price_usd: plain_number(dip.step_price(s), 8),
+                price_usd: plain_number(dip.step_price(s), dp),
                 asks_usdc: asks(s.multiple),
             })
             .collect(),
@@ -229,4 +240,53 @@ pub(crate) fn dip_rule_status(cfg: &AccumulationPlanConfig, spot: f64) -> Option
         multiple: multiple.to_string(),
         asks_usdc: asks(multiple),
     })
+}
+
+/// What only the caller that knows this cycle's price can state (#228): the dip rule read
+/// at it, and the size of a buy that is not due yet.
+pub(crate) fn attach_plan_rules(ps: &mut AccumulationPlanStatus, cfg: &AccumulationPlanConfig, fills: &PlanFills, spot: f64) {
+    ps.dip_rule = dip_rule_status(cfg, spot);
+    let open = matches!(ps.status.as_str(), "waiting" | "pending" | "paused" | "blocked") && !ps.progress_unknown;
+    ps.next_buy = if open { next_buy_status(cfg, fills, spot) } else { None };
+}
+
+/// The next buy of a plan that is not due: never stated larger than what is left of the
+/// budget or the target can make it, because a person may prepare the amount they read.
+/// None without either setting. Guardrails are not in it, as they are not in the nominal
+/// amount: they are applied when the buy comes due.
+fn next_buy_status(cfg: &AccumulationPlanConfig, fills: &PlanFills, spot: f64) -> Option<NextBuyStatus> {
+    let rules = resolve_plan_rules(cfg).ok().filter(PlanRules::any)?;
+    let nominal = cfg.budget_usdc / cfg.tranches as f64;
+    let remaining = cfg.budget_usdc - fills.spent_usdc;
+    let cost = |price: f64| rules.target_nock.map_or(f64::INFINITY, |t| target_cost_usdc(t, fills, price));
+    // A step asks for its amount from its own price down, and what is left of the target
+    // costs the most at that price.
+    let on_a_dip = rules
+        .dip
+        .iter()
+        .flat_map(|d| d.steps.iter().map(|s| (nominal * s.multiple).min(remaining).min(cost(d.step_price(s)))))
+        .fold(0.0, f64::max);
+    let cents = |v: f64| format!("{:.2}", floor_cents(v));
+    let said = |usdc: String, note: Option<String>| Some(NextBuyStatus { usdc, note });
+    if rules.target_nock.is_some() && !readable_price(spot) {
+        return said(
+            cents(nominal.min(remaining).max(on_a_dip)),
+            Some("at most: what is left of the NOCK target cannot be priced this cycle".to_string()),
+        );
+    }
+    let left = remaining.min(cost(spot));
+    // As the directive rounds it: the nominal amount in cents, unless that is over what is left.
+    if (nominal * 100.0).round() / 100.0 > left + 1e-9 {
+        let short = rules.target_nock.map_or(0.0, |t| target_shortfall(t, fills));
+        let note = if left >= remaining {
+            "all that is left of the budget".to_string()
+        } else if left <= PLAN_DUST_USDC {
+            format!("the smallest buy NockNock advises: the last {short:.0} NOCK of the target are worth about that or less")
+        } else {
+            format!("at this cycle's price, what buys the last {short:.0} NOCK of the target")
+        };
+        return said(cents(left), Some(note));
+    }
+    let larger = on_a_dip > nominal + 0.005;
+    said(format!("{nominal:.2}"), larger.then(|| format!("more on a dip, by your dip rule, up to ${}", cents(on_a_dip))))
 }
