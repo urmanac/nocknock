@@ -1,6 +1,6 @@
 .PHONY: setup build-brain test-brain lint-brain generate-types validate-specs \
         build-worker test-worker run-worker \
-        build-frontend test-frontend dev-frontend \
+        build-frontend test-frontend dev-frontend test-koinly \
         test-contract clean all \
         tmux tmux-start tmux-stop tmux-attach tmux-status dev \
         release dist release-notes
@@ -74,6 +74,12 @@ test-frontend:
 
 dev-frontend:
 	cd frontend && npm run dev
+
+# ============================================================
+# KOINLY MERGE PLAN (tools/koinly) — standard library only, synthetic data
+# ============================================================
+test-koinly:
+	cd tools/koinly/tests && python3 -B -m unittest discover
 
 # ============================================================
 # CONTRACT TESTS — verify backend ↔ frontend contract
